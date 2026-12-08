@@ -16,6 +16,22 @@
   var S = req ? require('./search.js') : root.ChessSearch;
   var L = req ? require('./learner.js') : root.ChessLearner;
   var M = req ? require('./mentor.js') : root.ChessMentor;
+  var C = req ? require('./concepts.js') : root.ChessConcepts;
+
+  // A chance worth naming: the best move clearly beats the usual
+  // alternatives and a detector can say why. Guess thresholds (cp).
+  var CHANCE_MARGIN = 150, FOUND_LOSS = 60;
+
+  function opportunity(pos, scored, playerUci) {
+    if (scored.length < 2) return null;
+    var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
+    if (best.score - typical.score < CHANCE_MARGIN) return null;
+    var x = C.explain(pos, best.move, best.score);
+    if (!x) return null;
+    var played = scored.filter(function (s) { return s.uci === playerUci; })[0];
+    var found = !!played && (played.uci === best.uci || best.score - played.score < FOUND_LOSS);
+    return { concept: x.concept, label: x.label, detail: x.detail, difficulty: C.CONCEPTS[x.concept].rating, found: found, gain: best.score - typical.score };
+  }
 
   function budget() { return { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth }; }
 
@@ -39,6 +55,7 @@
       var quality = L.moveQuality(scored, q.playerUci);
       out.quality = quality;
       out.bestUci = scored.length ? scored[0].uci : null;
+      out.opportunity = opportunity(pos, scored, q.playerUci);
       out.frustration = M.updateFrustration(out.frustration, quality ? quality.loss : 0);
       lastMove = E.fromUCI(pos, q.playerUci);
       pos = E.play(pos, q.playerUci);
@@ -52,7 +69,7 @@
     return out;
   }
 
-  var api = { handle: handle };
+  var api = { handle: handle, opportunity: opportunity };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

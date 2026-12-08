@@ -28,10 +28,13 @@ pieces instead of Unicode glyphs, deploy to guavachess.com.
 Out of scope for M1: concept bait, Maia-2, apps, sounds.
 
 ## M2 — Invisible teaching
-- `concepts.js` detectors: hanging piece, knight fork, pawn fork, pin,
-  skewer, back-rank mate, mate in 1/2, trapped piece.
-- Per-concept Elo learner; focus concept choice; bait term in mentor.
-- Turning-point picker uses concepts ("here a fork was waiting").
+- [x] `concepts.js` detectors: loose piece, winning trade, fork, pin,
+      skewer, discovered attack, back-rank mate, mate. (Trapped piece: later.)
+- [x] Per-concept Elo learner, fed by every chance the player had.
+- [x] Turning-point picker names the pattern ("a fork was waiting").
+- [ ] Focus concept choice and the bait term in the mentor, with a
+      simulation showing synthetic players meet weak concepts more often
+      without the score drifting from target.
 - Optional "tension pulse" when a big chance is on the board (off by default).
 
 ## M3 — Human-like opponent with Maia-2

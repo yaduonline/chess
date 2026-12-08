@@ -116,6 +116,7 @@
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; }
         last.bestUci = r.bestUci;
+        if (r.opportunity) last.opp = r.opportunity;
         g.frustration = r.frustration;
       }
       g.seed = r.seed;
@@ -154,6 +155,7 @@
         busy = false;
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }
+        if (r.opportunity) last.opp = r.opportunity;
         afterMove();
       });
       return;
@@ -195,6 +197,9 @@
     g.over = { result: result, reason: reason, score: score };
     g.plies.forEach(function (x) {
       if (x.by === 'p' && typeof x.loss === 'number') p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of || 2 });
+    });
+    g.plies.forEach(function (x) {
+      if (x.by === 'p' && x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found);
     });
     p = L.recordResult(p, score);
     store.profiles[p.id] = p;
@@ -241,7 +246,9 @@
       var oppSlip = prev && prev.by === 'o' && prev.loss >= 200 ? prev.loss : 0;
       var decided = Math.abs(x.best) > 900 && !oppSlip;
       if (decided) continue;
-      if (oppSlip && x.loss >= 150) consider({ kind: 'missed', i: i, weight: oppSlip + x.loss, gain: x.loss });
+      if (x.opp && !x.opp.found) consider({ kind: 'missed', i: i, weight: x.opp.gain + x.loss, gain: x.loss });
+      else if (x.opp && x.opp.found) consider({ kind: 'found', i: i, weight: x.opp.gain * 0.8, gain: x.opp.gain });
+      else if (oppSlip && x.loss >= 150) consider({ kind: 'missed', i: i, weight: oppSlip + x.loss, gain: x.loss });
       else if (x.loss >= 200) consider({ kind: 'turned', i: i, weight: x.loss, gain: x.loss });
       else if (oppSlip && x.loss < 60) consider({ kind: 'found', i: i, weight: oppSlip * 0.8, gain: oppSlip });
     }
@@ -252,22 +259,29 @@
     var prevMove = prevUci ? { from: E.parseSquare(prevUci.slice(0, 2)), to: E.parseSquare(prevUci.slice(2, 4)) } : null;
     var san = E.toSAN(before, played), bsan = better ? E.toSAN(before, better) : '';
     var moveNo = before.fullmove + (before.turn === E.BLACK ? '…' : '.');
-    var frames;
+    var frames, opp = x2.opp;
+    // What Guava did next, named if a detector can (for "the game turned").
+    var reply = plies[best.i + 1], answer = null;
+    if (best.kind === 'turned' && reply && reply.by === 'o') {
+      var rm = E.fromUCI(P[best.i + 1], reply.uci);
+      answer = rm ? window.ChessConcepts.explain(P[best.i + 1], rm) : null;
+    }
     if (best.kind === 'found') {
-      best.teaser = 'Nice: on move ' + moveNo + ' you spotted ' + san + ' and won ' + worth(best.gain) + '.';
+      best.teaser = 'Nice: on move ' + moveNo + ' you spotted ' + san +
+        (opp ? ', ' + opp.label + '.' : ' and won ' + worth(best.gain) + '.');
       frames = [
-        { pos: before, last: prevMove, msg: 'Move ' + moveNo + ' Guava just slipped. What would you play?' },
-        { pos: P[best.i + 1], last: played, msg: 'You found ' + san + ', worth ' + worth(best.gain) + '.' }
+        { pos: before, last: prevMove, msg: 'Move ' + moveNo + ' What would you play?' },
+        { pos: P[best.i + 1], last: played, msg: 'You found ' + san + (opp ? ': ' + opp.detail + '.' : ', worth ' + worth(best.gain) + '.') }
       ];
     } else {
       var lead = best.kind === 'missed'
-        ? 'Your big chance came on move ' + moveNo + ' Guava had just slipped.'
-        : 'The game turned on move ' + moveNo;
+        ? (opp ? 'On move ' + moveNo + ' ' + opp.label + ' was waiting for you.' : 'Your big chance came on move ' + moveNo + ' Guava had just slipped.')
+        : (answer ? 'The game turned on move ' + moveNo.replace(/\.$/, '') + ', when Guava found ' + answer.label + '.' : 'The game turned on move ' + moveNo);
       best.teaser = lead + ' Want to see it?';
       frames = [
-        { pos: before, last: prevMove, msg: best.kind === 'missed' ? 'Move ' + moveNo + ' Guava\'s last move left something. Look again.' : 'Move ' + moveNo + ' Take a look before you move.' },
-        { pos: P[best.i + 1], last: played, msg: 'You played ' + san + '.' },
-        { pos: better ? E.play(before, better) : before, last: better, msg: bsan + ' was the move: worth ' + worth(best.gain) + '.' }
+        { pos: before, last: prevMove, msg: best.kind === 'missed' ? 'Move ' + moveNo + ' Look for ' + (opp ? opp.label : 'something good') + '.' : 'Move ' + moveNo + ' Take a look before you move.' },
+        { pos: P[best.i + 1], last: played, msg: 'You played ' + san + '.' + (answer ? ' Guava found ' + answer.label + ': ' + answer.detail + '.' : '') },
+        { pos: better ? E.play(before, better) : before, last: better, msg: bsan + ' was the move' + (opp && best.kind === 'missed' ? ': ' + opp.detail + '.' : ', worth ' + worth(best.gain) + '.') }
       ];
     }
     best.frames = frames;

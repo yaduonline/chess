@@ -37,7 +37,11 @@
     targetScore: 0.55,      // DECISIONS D9: draws count half
     edgeStep: 90,           // Elo nudge per game per unit of (score - target)
     edgeMax: 450,
-    resultsKept: 12
+    resultsKept: 12,
+    // Per-concept ratings (Elo-style learner model, Pelánek; PLAN §2).
+    // Expected find rate = 1 / (1 + 10^((difficulty - rating) / 400)).
+    conceptK: 40,            // update size per opportunity. Guess.
+    conceptStartOffset: 0    // new concept rating = strength + offset
   };
 
   function newProfile(name, opts) {
@@ -135,7 +139,32 @@
     return n;
   }
 
+  // The player had a chance to use `concept` (difficulty `difficulty`) and
+  // either found it or not. Returns a new profile.
+  function recordOpportunity(profile, concept, difficulty, found, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var p = merge(profile);
+    p.concepts = merge(profile.concepts || {});
+    var c = p.concepts[concept] ? merge(p.concepts[concept]) : { r: profile.strength + cfg.conceptStartOffset, seen: 0, found: 0, last: 0 };
+    var expected = 1 / (1 + Math.pow(10, (difficulty - c.r) / 400));
+    c.r = Math.round(c.r + cfg.conceptK * ((found ? 1 : 0) - expected));
+    c.seen++;
+    if (found) c.found++;
+    c.last = Date.now();
+    p.concepts[concept] = c;
+    return p;
+  }
+
+  // Probability the player finds `concept` at `difficulty` right now.
+  function findChance(profile, concept, difficulty) {
+    var c = (profile.concepts || {})[concept];
+    var r = c ? c.r : profile.strength;
+    return 1 / (1 + Math.pow(10, (difficulty - r) / 400));
+  }
+
   var api = {
+    recordOpportunity: recordOpportunity,
+    findChance: findChance,
     DEFAULTS: DEFAULTS,
     newProfile: newProfile,
     moveQuality: moveQuality,

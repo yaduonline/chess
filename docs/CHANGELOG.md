@@ -1,0 +1,11 @@
+# Changelog
+
+## 2026-12-08
+- M1 kickoff merged (PR 1): rules engine, search, learner, adaptive opponent,
+  playable web game with profiles and an end-of-game turning point.
+- Factory: role skills (architect, engineer, reviewer, QA, release),
+  `tools/qa.js` browser QA driver.
+- QA fixes: game no longer hangs if the web worker fails to load (falls back
+  to the main thread); title no longer wraps on a 360px phone; the replay's
+  first frame highlights the move that set up the chance; the back link is
+  hidden inside the apps.

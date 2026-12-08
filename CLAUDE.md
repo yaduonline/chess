@@ -20,8 +20,10 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
 - **Tests run in Node and the browser** against the same files the game runs:
   `node tests/run.js`. No test framework. Add a test with every rule or
   behaviour change. Perft numbers are the contract for move generation.
-- **Browser only, offline, no accounts, no ads, no tracking, no analytics.**
-  Everything a player does stays on their device (`localStorage`).
+- **Plays offline, no ads, no tracking, no analytics.** All chess runs on
+  the device. A signed-in player's games sync to their own account so
+  progress follows them across devices (DECISIONS D27); nothing else
+  leaves the device, and playing without an account stays possible.
 - **Site look and feel.** Three-state theme tokens (`:root`, the dark media
   query, `[data-theme="dark"]`), canvas or SVG colours read from CSS custom
   properties and re-read on theme change, the shared `.game-back` link, full
@@ -29,11 +31,11 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   phone at 360px wide, respects `prefers-reduced-motion`.
 - **Apps are thin shells.** iOS and Android wrap `web/` in a web view, like
   Guava Merge. Native code only for haptics and storage bridging. The apps
-  are paid once: no accounts, no subscriptions, no ads, no network.
-- **Cloud only when needed, and then Cloudflare.** The MVP needs none: the web
-  game is static files on guavachess.com (Cloudflare, like the main site). A
-  future backend (sign-in, sync, large files) is a Worker + D1/KV/R2 on the
-  same account (DECISIONS D22).
+  are paid once: no subscriptions, no ads; network only for account sync
+  (D27). Native code only for haptics, storage and passkey sign-in (D29).
+- **Cloud only when needed, and then Cloudflare.** The game is static files
+  on guavachess.com. The only backend is accounts and sync: a Worker + D1
+  on the same Cloudflare account (DECISIONS D22, D27). No chess on servers.
 
 ## Chess-specific rules
 

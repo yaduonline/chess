@@ -48,5 +48,18 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - iOS and Android web-view shells (like Guava Merge), haptics bridge,
   paid once, no network permission. Store listings, privacy page on the site.
 
+## M6 — Game records (PLAN §6.2, D28)
+- Every finished game stored as an immutable record (moves, per-move
+  quality, chances, focus and its reason, bait moves, result, device).
+- Profile recomputed from records; migration from `guavachess.v1`.
+
+## M7 — Accounts and sync (D27, D29)
+- Worker + D1 on `guavachess.com/api/*`; passkey sign-in; sync of game
+  records and the game in progress; web first, then the iOS bridge.
+
+## M8 — Report card and "why this game" (PLAN §6.3, D30)
+- Rating estimate with range (two methods), phase scores 0–10, pattern
+  record, why each game's focus was chosen, past games with replay.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.

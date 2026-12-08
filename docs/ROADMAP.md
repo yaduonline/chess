@@ -66,6 +66,10 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Rating estimate with range (two methods), phase scores 0–10, pattern
   record, why each game's focus was chosen, past games with replay.
 
+- [x] v1 (D36): Your progress card: rating with a range, phases 0–10, patterns
+  and principles, what the game is working on and why, past games with
+  replay. Next: Maia-2 match as the second rating method.
+
 ## M9 — Principles, not only tactics (catalogue doc, 2026-12-08)
 - Split the evaluation into named terms (centre, development, king safety,
   pawn structure, piece activity, passed pawns, endgame king).

@@ -147,6 +147,21 @@
     .promo .pc { width: 52px; height: 52px; }
     .card .code { font: 600 1.15rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; text-align: center; padding: 10px; border: 1px dashed var(--edge); border-radius: 8px; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
     .card .row.left p input { width: 100%; margin: 6px 0; box-sizing: border-box; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
+    .card .box.wide { max-width: 520px; }
+    .rep h3 { margin: 16px 0 6px; font-size: 1rem; }
+    .rep .big { font-size: 1.5rem; font-weight: 700; margin: 2px 0; }
+    .rep .phase { display: grid; grid-template-columns: 6.5em 1fr 2.6em; gap: 8px; align-items: center; margin: 6px 0; font-size: .95rem; }
+    .rep .meter { height: 8px; border-radius: 4px; background: var(--edge); overflow: hidden; }
+    .rep .meter i { display: block; height: 100%; background: var(--accent, #5b7f6a); border-radius: 4px; }
+    .rep .phase .n { text-align: right; font-variant-numeric: tabular-nums; }
+    .rep .sub { color: var(--muted); font-size: .85rem; margin: 0 0 2px 0; grid-column: 1 / -1; }
+    .rep ul { list-style: none; margin: 4px 0; padding: 0; }
+    .rep li { padding: 7px 0; border-bottom: 1px solid var(--edge); font-size: .92rem; line-height: 1.4; }
+    .rep li .t { display: flex; gap: 8px; align-items: baseline; }
+    .rep li .t b { flex: 1; font-weight: 600; }
+    .rep .chip { font-size: .75rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--edge); color: var(--muted); white-space: nowrap; }
+    .rep .chip.learning { color: var(--ink); }
+    .rep li .btn { padding: 3px 9px; font-size: .85rem; }
     .card h3.sub { margin: 14px 0 4px; font-size: 1rem; }
     .card .row.left { justify-content: flex-start; flex-wrap: wrap; align-items: center; }
     .card .row.left input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
@@ -185,7 +200,7 @@
       <div class="card" id="promoCard" role="dialog" aria-label="Choose promotion"><div class="box"><h2>Promote to</h2><div class="promo" id="promoChoices"></div></div></div>
       <div class="card" id="endCard" role="dialog" aria-labelledby="endTitle"><div class="box">
         <h2 id="endTitle"></h2><p id="endText"></p>
-        <div class="row"><button class="btn" id="replayBtn">Show me</button><button class="btn primary" id="againBtn">Play again</button></div>
+        <div class="row"><button class="btn" id="endProgress">Your progress</button><button class="btn" id="replayBtn">Show me</button><button class="btn primary" id="againBtn">Play again</button></div>
       </div></div>
       <div class="card" id="profileCard" role="dialog" aria-labelledby="profTitle"><div class="box">
         <h2 id="profTitle">Who's playing?</h2>
@@ -196,6 +211,11 @@
         <p class="muted" id="acctText"></p>
         <div class="row left" id="acctBtns"></div>
         <div class="row"><button class="btn primary" id="closeProfiles">Done</button></div>
+      </div></div>
+      <div class="card" id="progressCard" role="dialog" aria-labelledby="progTitle"><div class="box wide">
+        <h2 id="progTitle">Your progress</h2>
+        <div id="progBody"></div>
+        <div class="row"><button class="btn primary" id="closeProgress">Back to the game</button></div>
       </div></div>
       <div class="card" id="codeCard" role="dialog" aria-labelledby="codeTitle"><div class="box">
         <h2 id="codeTitle">Your recovery code</h2>
@@ -209,7 +229,7 @@
         <p>Just play chess. Tap a piece and then a square, or drag it.</p>
         <p><b>Your opponent adapts to you.</b> It plays like a person near your level and keeps games close: a little tougher when you are winning easily, a little gentler after a rough patch. It never breaks the rules and never sees anything you can't.</p>
         <p>It doesn't hand you pieces. When a game goes badly it plays more openly, so you have chances to fight back.</p>
-        <p>After each game you get one moment worth a second look. That's all: no lessons, no ratings.</p>
+        <p>After each game you get one moment worth a second look. No lessons. If you want to know how you are doing, <b>Progress</b> shows your level, your phases, the patterns you find and miss, and why the game gives you the chances it does.</p>
         <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
         <p class="muted">Your games stay on this device unless you sign in. If you do, your finished games and the game you are playing are kept in your account so they follow you to your other devices. Besides those, only your name and your passkey's public key are kept: no email, no tracking, no ads. You can delete the account and everything in it under Who's playing.</p>
         <p class="muted">Keys: arrows move, Enter picks up and drops, Esc cancels, U takes back, F flips, N new game.</p>
@@ -221,6 +241,7 @@
     <div class="bar">
       <button class="btn" id="undoBtn">Take back</button>
       <button class="btn" id="flipBtn">Flip</button>
+      <button class="btn" id="progressBtn">Progress</button>
       <span style="flex:1"></span>
       <button class="btn" id="resignBtn">Resign</button>
     </div>
@@ -235,6 +256,7 @@
   <script src="principles.js"></script>
   <script src="records.js"></script>
   <script src="sync.js"></script>
+  <script src="report.js"></script>
   <script src="turn.js"></script>
   <script src="game.js"></script>
 </body>

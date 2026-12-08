@@ -1,0 +1,71 @@
+// QA for the report card (M8) in Chromium: a player with a few recorded
+// games opens Your progress at phone and desktop sizes, light and dark,
+// replays a past game from its key moment, and comes back.
+// Dev tooling only. Run: node tools/qa-report.js   (screenshots in /tmp/qa)
+'use strict';
+var path = require('path'), fs = require('fs'), http = require('http');
+var chromium = require('playwright').chromium;
+var E = require('../web/engine.js'), L = require('../web/learner.js'), R = require('../web/records.js');
+var WEB = path.join(__dirname, '..', 'web'), failures = [];
+function check(ok, msg) { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) failures.push(msg); }
+
+var MOVES = 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4 a5c6 d2b3 a6a5 c1e3 a5a4 b3d2 c8d7 a1c1 c7b7 d2f1 f8c8 f1g3 c6b4 c2b1 a8a5'.split(' ');
+function seed() {
+  var p = L.newProfile('Yad'), s = { v: 1, profiles: {}, order: [p.id], current: p.id, game: null, seenHelp: true, records: [] };
+  for (var n = 0; n < 8; n++) {
+    var plies = [];
+    for (var i = 0; i < MOVES.length; i += 2) {
+      var x = { by: 'p', uci: MOVES[i], loss: i < 20 ? 15 + n : 70 + 5 * n, best: 30, of: 5 };
+      if (i === 24) x.opp = { concept: n % 3 ? 'fork' : 'pin', difficulty: 1000, found: n % 2 === 0, gain: 300, label: 'a fork' };
+      if (i === 4 && n % 2) x.prin = [{ concept: 'develop', difficulty: 750, found: false, detail: '3 pieces were still at home' }];
+      if (i === 30) x.prin = [{ concept: 'threats', difficulty: 1100, found: n > 3, detail: n > 3 ? 'dealt with a threat of a fork' : 'missed a threat of a fork' }];
+      plies.push(x, { by: 'o', uci: MOVES[i + 1], loss: 0 });
+    }
+    var g = { id: n, start: E.START_FEN, moves: MOVES.slice(), plies: plies, player: E.WHITE, strength: 1000, playerStrength: 1000,
+      shortlist: ['fork', 'pin', 'skewer'], why: R.whyAll(p, ['fork', 'pin', 'skewer'], { fork: { rating: 900 }, pin: { rating: 1100 }, skewer: { rating: 1200 } }),
+      met: ['fork'], over: { result: n % 3 ? '1-0' : '0-1', reason: 'resign', score: n % 3 ? 1 : 0 } };
+    var rec = R.fromGame(g, p.id, { id: 'g' + n, ended: Date.now() - (8 - n) * 3600e3, device: n % 2 ? 'iPhone' : 'Mac' });
+    s.records.push(rec); p = R.apply(p, rec);
+  }
+  s.profiles[p.id] = p;
+  return s;
+}
+
+(async function () {
+  var server = http.createServer(function (req, res) {
+    var f = path.join(WEB, decodeURIComponent(req.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
+    if (!f.startsWith(WEB) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml' }[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise(function (r) { server.listen(0, r); });
+  var base = 'http://localhost:' + server.address().port + '/', browser = await chromium.launch(), s = JSON.stringify(seed());
+  for (var v of [{ n: 'phone-light', w: 360, h: 780, dark: false }, { n: 'phone-dark', w: 390, h: 844, dark: true }, { n: 'desktop-light', w: 1280, h: 860, dark: false }]) {
+    var ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, colorScheme: v.dark ? 'dark' : 'light' });
+    await ctx.addInitScript(function (x) { if (!localStorage.getItem('guavachess.v1')) localStorage.setItem('guavachess.v1', x); }, s);
+    var page = await ctx.newPage(), errors = [];
+    page.on('pageerror', function (e) { errors.push(e.message); });
+    await page.goto(base);
+    await page.click('#progressBtn');
+    await page.waitForSelector('#progressCard.open');
+    var text = await page.textContent('#progBody');
+    check(/About \d+/.test(text), v.n + ': shows a rating estimate');
+    check(/Opening/.test(text) && /\d+\/10/.test(text), v.n + ': phase scores');
+    check(/A fork: you had found|Fork|a fork/i.test(text), v.n + ': patterns and the brain\'s reasons');
+    check(/Won in 20 moves/.test(text), v.n + ': past games listed');
+    var overflow = await page.evaluate(function () { return document.documentElement.scrollWidth > window.innerWidth + 1; });
+    check(!overflow, v.n + ': no sideways scroll');
+    await page.screenshot({ path: '/tmp/qa/progress-' + v.n + '.png' });
+    await page.locator('#progBody li button', { hasText: 'Replay' }).first().click();
+    var msg = await page.textContent('#replayMsg');
+    check(/Move 13\. You played/.test(msg) && /fork|pin/.test(msg), v.n + ': replay opens at the key moment (' + msg + ')');
+    await page.screenshot({ path: '/tmp/qa/progress-replay-' + v.n + '.png' });
+    await page.click('#rDone');
+    check(await page.isVisible('#progressCard.open'), v.n + ': Back returns to progress');
+    check(!errors.length, v.n + ': no page errors ' + errors.join(' | '));
+    await ctx.close();
+  }
+  await browser.close(); server.close();
+  console.log(failures.length ? '\n' + failures.length + ' FAILED' : '\nReport QA passed.');
+  process.exit(failures.length ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

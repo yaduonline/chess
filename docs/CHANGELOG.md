@@ -24,3 +24,4 @@
   game in progress), Worker + D1 at /api, `tools/qa-sync.js` two-device QA.
 - Accounts: names (PR 15), extra passkeys per account (PR 16), recovery codes (D35).
 - M9 part 1 (D34): opening principles and defence judged per move and rated.
+- M8 v1 (D36): Your progress report card.

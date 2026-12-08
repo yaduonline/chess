@@ -1,0 +1,584 @@
+/*
+ * Guava Chess — the page: board, input, profiles, storage, the end-of-game
+ * moment and the native bridge. All chess logic is in engine.js, search.js,
+ * learner.js and mentor.js; the opponent runs in worker.js (or on the main
+ * thread when workers are unavailable, e.g. opened from disk).
+ */
+(function () {
+  'use strict';
+
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor;
+  var KEY = 'guavachess.v1';
+  var GLYPH = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
+  var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
+  var VS = '︎';
+  var OPP_MIN_MS = 450; // a reply that comes too fast feels robotic
+
+  var $ = function (id) { return document.getElementById(id); };
+  var boardEl = $('board');
+
+  // ---------- storage ----------
+
+  var store = load();
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.v === 1) return s;
+    } catch (e) { /* fresh start */ }
+    return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* full or private */ } }
+  function profile() { return store.profiles[store.current]; }
+
+  function ensureProfile() {
+    if (store.current && store.profiles[store.current]) return;
+    var p = L.newProfile('You');
+    store.profiles[p.id] = p; store.order.push(p.id); store.current = p.id;
+  }
+
+  // ---------- game state ----------
+
+  var pos = null;          // current position (engine JSON)
+  var busy = false;        // waiting for the opponent
+  var requestId = 0;
+  var flipped = false;
+  var selected = -1;
+  var cursor = -1;
+  var replay = null;       // { frames: [{pos, last, msg}], i }
+
+  function rebuild() {
+    var g = store.game;
+    pos = E.fromFEN(g.start);
+    for (var i = 0; i < g.moves.length; i++) pos = E.play(pos, g.moves[i]);
+  }
+
+  function newGame() {
+    ensureProfile();
+    var p = profile();
+    store.game = {
+      id: Date.now(),
+      start: E.START_FEN,
+      moves: [],
+      plies: [],
+      player: p.games % 2 === 0 ? E.WHITE : E.BLACK,
+      strength: Math.round(L.opponentStrength(p)),
+      cruising: L.recentScore(p) > p.targetScore + 0.15,
+      frustration: 0,
+      seed: (Math.random() * 4294967296) >>> 0,
+      takebacks: 0,
+      over: null
+    };
+    flipped = store.game.player === E.BLACK;
+    selected = -1; replay = null; busy = false; requestId++;
+    $('replayBar').classList.remove('open');
+    closeCards();
+    rebuild(); save(); render();
+    if (pos.turn !== store.game.player) askOpponent('opening', null);
+  }
+
+  // ---------- opponent (worker or main thread) ----------
+
+  var worker = null, pending = {};
+  try {
+    if (location.protocol !== 'file:' && window.Worker) {
+      worker = new Worker('worker.js');
+      worker.onmessage = function (e) { var cb = pending[e.data.id]; delete pending[e.data.id]; if (cb) cb(e.data.result); };
+      worker.onerror = function () { worker = null; };
+    }
+  } catch (e) { worker = null; }
+
+  function runTurn(req, cb) {
+    req.id = ++requestId;
+    if (worker) { pending[req.id] = cb; worker.postMessage(req); }
+    else setTimeout(function () { cb(window.GuavaTurn.handle(req)); }, 30);
+    return req.id;
+  }
+
+  function askOpponent(kind, playerUci, posBefore) {
+    var g = store.game, gameId = g.id, started = Date.now();
+    busy = true; render();
+    var id = runTurn({
+      kind: kind, pos: posBefore || pos, playerUci: playerUci,
+      ctx: { strength: g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed }
+    }, function (r) {
+      if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
+      if (kind === 'reply') {
+        var last = g.plies[g.plies.length - 1];
+        if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; }
+        last.bestUci = r.bestUci;
+        g.frustration = r.frustration;
+      }
+      g.seed = r.seed;
+      var wait = Math.max(0, OPP_MIN_MS - (Date.now() - started));
+      setTimeout(function () {
+        if (!store.game || store.game.id !== gameId || id !== requestId) return;
+        busy = false;
+        if (r.opp) {
+          g.moves.push(r.opp.uci);
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best });
+          pos = E.play(pos, r.opp.uci);
+          haptic('move');
+        }
+        afterMove();
+      }, wait);
+    });
+  }
+
+  // ---------- moves ----------
+
+  function playerMove(m) {
+    var g = store.game;
+    if (busy || g.over || pos.turn !== g.player) return;
+    var before = pos;
+    var uci = E.toUCI(m);
+    g.moves.push(uci);
+    g.plies.push({ by: 'p', uci: uci });
+    pos = E.play(pos, uci);
+    selected = -1;
+    haptic(m.captured ? 'capture' : 'move');
+    var st = E.status(pos);
+    if (st.over) {
+      // Still score the move for the learner, then finish.
+      busy = true; render();
+      runTurn({ kind: 'reply', pos: before, playerUci: uci, ctx: { strength: g.strength, frustration: g.frustration, seed: g.seed } }, function (r) {
+        busy = false;
+        var last = g.plies[g.plies.length - 1];
+        if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }
+        afterMove();
+      });
+      return;
+    }
+    save(); render();
+    askOpponent('reply', uci, before);
+  }
+
+  function afterMove() {
+    save();
+    var st = E.status(pos);
+    if (st.over) finish(st.result, st.reason);
+    else render();
+  }
+
+  function takeBack() {
+    var g = store.game;
+    if (!g || g.over || busy) return;
+    // Undo back to the player's last move, inclusive.
+    var k = g.plies.length - 1;
+    while (k >= 0 && g.plies[k].by !== 'p') k--;
+    if (k < 0) return;
+    g.moves.length = k; g.plies.length = k;
+    g.takebacks++;
+    selected = -1; rebuild(); save(); render();
+  }
+
+  function resign() {
+    var g = store.game;
+    if (!g || g.over || !g.plies.some(function (x) { return x.by === 'p'; })) return;
+    finish(g.player === E.WHITE ? '0-1' : '1-0', 'resign');
+  }
+
+  // ---------- end of game ----------
+
+  function finish(result, reason) {
+    var g = store.game, p = profile();
+    var score = result === '1/2-1/2' ? 0.5 : ((result === '1-0') === (g.player === E.WHITE) ? 1 : 0);
+    g.over = { result: result, reason: reason, score: score };
+    g.plies.forEach(function (x) {
+      if (x.by === 'p' && typeof x.loss === 'number') p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of || 2 });
+    });
+    p = L.recordResult(p, score);
+    store.profiles[p.id] = p;
+    save(); render();
+    haptic(score === 1 ? 'win' : 'end');
+    var tp = turningPoint();
+    var title = score === 1 ? 'You won!' : score === 0 ? (reason === 'resign' ? 'You resigned' : 'Guava won') : 'Draw';
+    var why = { checkmate: 'by checkmate', stalemate: 'by stalemate', insufficient: 'not enough pieces left to mate',
+                fifty: 'by the fifty-move rule', repetition: 'by repetition', resign: '' }[reason] || '';
+    $('endTitle').textContent = title;
+    $('endText').textContent = (why ? capital(why) + '. ' : '') + (tp ? tp.teaser : 'A clean game: no single moment stood out.');
+    $('replayBtn').style.display = tp ? '' : 'none';
+    $('replayBtn').onclick = function () { startReplay(tp); };
+    setTimeout(function () { openCard('endCard'); }, 500);
+  }
+
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  function worth(cp) {
+    if (cp >= 800) return 'the game';
+    if (cp >= 450) return 'a rook or more';
+    if (cp >= 250) return 'a piece';
+    if (cp >= 120) return 'a pawn or two';
+    return 'a little';
+  }
+
+  // Positions before each ply.
+  function positionsBefore() {
+    var g = store.game, out = [], p = E.fromFEN(g.start);
+    for (var i = 0; i < g.moves.length; i++) { out.push(p); p = E.play(p, g.moves[i]); }
+    out.push(p);
+    return out;
+  }
+
+  // One moment from the game: a chance the player missed, the move where it
+  // turned against them, or a chance they took. Picks the biggest.
+  function turningPoint() {
+    var g = store.game, plies = g.plies, best = null;
+    function consider(c) { if (!best || c.weight > best.weight) best = c; }
+    for (var i = 0; i < plies.length; i++) {
+      var x = plies[i];
+      if (x.by !== 'p' || typeof x.loss !== 'number' || !x.bestUci) continue;
+      var prev = plies[i - 1];
+      var oppSlip = prev && prev.by === 'o' && prev.loss >= 200 ? prev.loss : 0;
+      var decided = Math.abs(x.best) > 900 && !oppSlip;
+      if (decided) continue;
+      if (oppSlip && x.loss >= 150) consider({ kind: 'missed', i: i, weight: oppSlip + x.loss, gain: x.loss });
+      else if (x.loss >= 200) consider({ kind: 'turned', i: i, weight: x.loss, gain: x.loss });
+      else if (oppSlip && x.loss < 60) consider({ kind: 'found', i: i, weight: oppSlip * 0.8, gain: oppSlip });
+    }
+    if (!best) return null;
+    var P = positionsBefore(), before = P[best.i], x2 = plies[best.i];
+    var played = E.fromUCI(before, x2.uci), better = E.fromUCI(before, x2.bestUci);
+    var san = E.toSAN(before, played), bsan = better ? E.toSAN(before, better) : '';
+    var moveNo = before.fullmove + (before.turn === E.BLACK ? '…' : '.');
+    var frames;
+    if (best.kind === 'found') {
+      best.teaser = 'Nice: on move ' + moveNo + ' you spotted ' + san + ' and won ' + worth(best.gain) + '.';
+      frames = [
+        { pos: before, last: null, msg: 'Move ' + moveNo + ' Guava just slipped. What would you play?' },
+        { pos: P[best.i + 1], last: played, msg: 'You found ' + san + ', worth ' + worth(best.gain) + '.' }
+      ];
+    } else {
+      var lead = best.kind === 'missed'
+        ? 'Your big chance came on move ' + moveNo + ' Guava had just slipped.'
+        : 'The game turned on move ' + moveNo;
+      best.teaser = lead + ' Want to see it?';
+      frames = [
+        { pos: before, last: null, msg: best.kind === 'missed' ? 'Move ' + moveNo + ' Guava\'s last move left something. Look again.' : 'Move ' + moveNo + ' Take a look before you move.' },
+        { pos: P[best.i + 1], last: played, msg: 'You played ' + san + '.' },
+        { pos: better ? E.play(before, better) : before, last: better, msg: bsan + ' was the move: worth ' + worth(best.gain) + '.' }
+      ];
+    }
+    best.frames = frames;
+    return best;
+  }
+
+  function startReplay(tp) {
+    closeCards();
+    replay = { frames: tp.frames, i: 0 };
+    flipped = store.game.player === E.BLACK;
+    $('replayBar').classList.add('open');
+    showFrame();
+  }
+
+  function showFrame() {
+    var f = replay.frames[replay.i];
+    $('replayMsg').textContent = f.msg;
+    $('rPrev').disabled = replay.i === 0;
+    $('rNext').disabled = replay.i === replay.frames.length - 1;
+    render();
+  }
+
+  // ---------- rendering ----------
+
+  var squares = [];
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    squares = [];
+    for (var i = 0; i < 64; i++) {
+      var b = document.createElement('button');
+      b.className = 'sq';
+      b.setAttribute('role', 'gridcell');
+      b.tabIndex = -1;
+      b.dataset.i = i;
+      boardEl.appendChild(b);
+      squares.push(b);
+    }
+  }
+
+  // Visual index (0 top-left) → 0x88 square.
+  function sqAt(i) {
+    var row = i >> 3, col = i & 7;
+    var rank = flipped ? row : 7 - row, file = flipped ? 7 - col : col;
+    return rank * 16 + file;
+  }
+  function indexOf(sq) {
+    var rank = sq >> 4, file = sq & 7;
+    var row = flipped ? rank : 7 - rank, col = flipped ? 7 - file : file;
+    return row * 8 + col;
+  }
+
+  function lastMove() {
+    var g = store.game;
+    if (!g || !g.moves.length) return null;
+    var u = g.moves[g.moves.length - 1];
+    return { from: E.parseSquare(u.slice(0, 2)), to: E.parseSquare(u.slice(2, 4)) };
+  }
+
+  function render() {
+    var g = store.game;
+    var view = replay ? replay.frames[replay.i].pos : pos;
+    var last = replay ? replay.frames[replay.i].last : lastMove();
+    var targets = {};
+    if (!replay && selected >= 0) {
+      E.legalMoves(view).forEach(function (m) { if (m.from === selected) targets[m.to] = m.captured ? 'cap' : 'q'; });
+    }
+    var checkSq = E.inCheck(view) ? view.kings[view.turn ? 1 : 0] : -1;
+    for (var i = 0; i < 64; i++) {
+      var sq = sqAt(i), el = squares[i], p = view.board[sq];
+      var cls = 'sq ' + (((sq >> 4) + (sq & 7)) % 2 ? 'l' : 'd');
+      if (last && (sq === last.from || sq === last.to)) cls += ' last';
+      if (sq === selected) cls += ' sel';
+      if (sq === checkSq) cls += ' check';
+      if (targets[sq]) cls += ' hint' + (targets[sq] === 'cap' ? ' cap' : '');
+      el.className = cls;
+      var html = '';
+      if (p) html += '<span class="pc ' + (p & 8 ? 'b' : 'w') + '">' + GLYPH[p & 7] + VS + '</span>';
+      var row = i >> 3, col = i & 7;
+      if (col === 0) html += '<span class="coord r">' + ((sq >> 4) + 1) + '</span>';
+      if (row === 7) html += '<span class="coord f">' + 'abcdefgh'.charAt(sq & 7) + '</span>';
+      el.innerHTML = html;
+      el.setAttribute('aria-label', E.squareName(sq) + (p ? ' ' + (p & 8 ? 'black ' : 'white ') + NAMES[p & 7] : ''));
+      el.tabIndex = (i === (cursor >= 0 ? indexOf(cursor) : 0)) ? 0 : -1;
+    }
+    var you = g.player;
+    $('youDot').className = 'dot ' + (you === E.WHITE ? 'w' : 'b');
+    $('oppDot').className = 'dot ' + (you === E.WHITE ? 'b' : 'w');
+    $('youName').textContent = profile().name;
+    $('profileBtn').textContent = profile().name;
+    var status = '';
+    if (replay) status = 'Replay';
+    else if (g.over) status = g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
+    else if (busy && pos.turn !== you) status = '';
+    else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
+    $('status').textContent = status;
+    $('oppNote').textContent = busy && !g.over ? 'thinking' : '';
+    $('oppNote').className = 'note' + (busy && !g.over ? ' thinking' : '');
+    $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
+    $('resignBtn').disabled = !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
+  }
+
+  // ---------- input ----------
+
+  var drag = null; // { from, x, y, ghost, moved }
+
+  function canMoveNow() {
+    var g = store.game;
+    return !replay && !busy && !g.over && pos.turn === g.player;
+  }
+
+  function movesFrom(sq) { return E.legalMoves(pos).filter(function (m) { return m.from === sq; }); }
+
+  function tryMove(from, to) {
+    var ms = movesFrom(from).filter(function (m) { return m.to === to; });
+    if (!ms.length) return false;
+    if (ms.length > 1) { askPromotion(ms); return true; }
+    playerMove(ms[0]);
+    return true;
+  }
+
+  function tapSquare(sq) {
+    if (!canMoveNow()) return;
+    var p = pos.board[sq];
+    if (selected >= 0 && selected !== sq && tryMove(selected, sq)) return;
+    if (p && (p & 8) === store.game.player && movesFrom(sq).length) selected = selected === sq ? -1 : sq;
+    else selected = -1;
+    render();
+  }
+
+  boardEl.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.sq');
+    if (!el) return;
+    var sq = sqAt(+el.dataset.i);
+    cursor = sq;
+    if (!canMoveNow()) return;
+    var p = pos.board[sq];
+    var wasSelected = selected;
+    tapSquare(sq);
+    if (p && (p & 8) === store.game.player && selected === sq) {
+      drag = { from: sq, x: e.clientX, y: e.clientY, ghost: null, wasSelected: wasSelected === sq };
+      boardEl.setPointerCapture(e.pointerId);
+    }
+  });
+
+  boardEl.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    if (!drag.ghost) {
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) return;
+      var g = document.createElement('span');
+      var p = pos.board[drag.from];
+      g.className = 'pc ghost ' + (p & 8 ? 'b' : 'w');
+      g.textContent = GLYPH[p & 7] + VS;
+      document.body.appendChild(g);
+      drag.ghost = g;
+      squares[indexOf(drag.from)].classList.add('dragfrom');
+    }
+    drag.ghost.style.left = e.clientX + 'px';
+    drag.ghost.style.top = e.clientY + 'px';
+  });
+
+  function endDrag(e) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.ghost) {
+      d.ghost.remove();
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      el = el && el.closest ? el.closest('.sq') : null;
+      if (el && !tryMove(d.from, sqAt(+el.dataset.i))) render();
+      else if (!el) render();
+    }
+  }
+  boardEl.addEventListener('pointerup', endDrag);
+  boardEl.addEventListener('pointercancel', function () { if (drag && drag.ghost) drag.ghost.remove(); drag = null; render(); });
+
+  function askPromotion(moves) {
+    var box = $('promoChoices');
+    box.innerHTML = '';
+    [5, 4, 3, 2].forEach(function (t) {
+      var m = moves.filter(function (x) { return x.promo === t; })[0];
+      var b = document.createElement('button');
+      b.setAttribute('aria-label', NAMES[t]);
+      b.innerHTML = '<span class="pc ' + (store.game.player ? 'b' : 'w') + '">' + GLYPH[t] + VS + '</span>';
+      b.onclick = function () { closeCards(); playerMove(m); };
+      box.appendChild(b);
+    });
+    openCard('promoCard');
+    box.firstChild.focus();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var open = document.querySelector('.card.open');
+    if (e.key === 'Escape') {
+      if (open && open.id !== 'endCard') { closeCards(); return; }
+      selected = -1; render(); return;
+    }
+    if (open || e.target.tagName === 'INPUT') return;
+    var k = e.key;
+    if (k === 'u' || k === 'U') { takeBack(); return; }
+    if (k === 'f' || k === 'F') { flipped = !flipped; render(); return; }
+    if (k === 'n' || k === 'N') { confirmNew(); return; }
+    if (k === '?' || k === 'h' || k === 'H') { openCard('helpCard'); return; }
+    if (replay) {
+      if (k === 'ArrowLeft' && replay.i > 0) { replay.i--; showFrame(); }
+      if (k === 'ArrowRight' && replay.i < replay.frames.length - 1) { replay.i++; showFrame(); }
+      return;
+    }
+    var dir = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+    if (dir) {
+      e.preventDefault();
+      if (cursor < 0) cursor = selected >= 0 ? selected : (store.game.player === E.WHITE ? 0x14 : 0x64);
+      var i = indexOf(cursor), row = (i >> 3) + dir[0], col = (i & 7) + dir[1];
+      if (row >= 0 && row < 8 && col >= 0 && col < 8) cursor = sqAt(row * 8 + col);
+      render(); squares[indexOf(cursor)].focus();
+      return;
+    }
+    if ((k === 'Enter' || k === ' ') && cursor >= 0) { e.preventDefault(); tapSquare(cursor); squares[indexOf(cursor)].focus(); }
+  });
+
+  // ---------- cards, profiles, buttons ----------
+
+  function openCard(id) { closeCards(); $(id).classList.add('open'); var b = $(id).querySelector('.btn.primary'); if (b) b.focus(); }
+  function closeCards() { Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { c.classList.remove('open'); }); }
+
+  var newArmed = 0;
+  function confirmNew() {
+    var g = store.game;
+    var inProgress = g && !g.over && g.plies.some(function (x) { return x.by === 'p'; });
+    if (inProgress && Date.now() - newArmed > 2500) {
+      newArmed = Date.now();
+      $('newBtn').textContent = 'Sure?';
+      setTimeout(function () { $('newBtn').textContent = 'New game'; }, 2500);
+      return;
+    }
+    // An abandoned game counts as a loss for flow, gently: half weight.
+    if (inProgress) { var p = L.recordResult(profile(), 0.25); store.profiles[p.id] = p; }
+    $('newBtn').textContent = 'New game';
+    newGame();
+  }
+
+  function renderProfiles() {
+    var list = $('profileList');
+    list.innerHTML = '';
+    store.order.forEach(function (id) {
+      var p = store.profiles[id];
+      var li = document.createElement('li');
+      var name = document.createElement('span');
+      name.className = 'grow';
+      name.textContent = p.name + (id === store.current ? ' (playing)' : '');
+      var games = document.createElement('span');
+      games.className = 'muted';
+      games.textContent = p.games + (p.games === 1 ? ' game' : ' games');
+      li.appendChild(name); li.appendChild(games);
+      if (id !== store.current) {
+        var b = document.createElement('button');
+        b.className = 'btn'; b.textContent = 'Play';
+        b.onclick = function () { store.current = id; save(); newGame(); };
+        li.appendChild(b);
+      }
+      list.appendChild(li);
+    });
+  }
+
+  $('addProfile').onclick = function () {
+    var name = $('newName').value.trim();
+    if (!name) { $('newName').focus(); return; }
+    var p = L.newProfile(name);
+    store.profiles[p.id] = p; store.order.push(p.id); store.current = p.id;
+    $('newName').value = '';
+    save(); newGame();
+  };
+  $('newName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('addProfile').onclick(); });
+  $('profileBtn').onclick = function () { renderProfiles(); openCard('profileCard'); };
+  $('closeProfiles').onclick = closeCards;
+  $('helpBtn').onclick = function () { openCard('helpCard'); };
+  $('closeHelp').onclick = closeCards;
+  $('newBtn').onclick = confirmNew;
+  $('againBtn').onclick = newGame;
+  $('rDone').onclick = newGame;
+  $('rPrev').onclick = function () { if (replay.i > 0) { replay.i--; showFrame(); } };
+  $('rNext').onclick = function () { if (replay.i < replay.frames.length - 1) { replay.i++; showFrame(); } };
+  $('undoBtn').onclick = takeBack;
+  $('flipBtn').onclick = function () { flipped = !flipped; render(); };
+  $('resignBtn').onclick = function () {
+    if ($('resignBtn').textContent !== 'Sure?') {
+      $('resignBtn').textContent = 'Sure?';
+      setTimeout(function () { $('resignBtn').textContent = 'Resign'; }, 2500);
+      return;
+    }
+    $('resignBtn').textContent = 'Resign';
+    resign();
+  };
+
+  // ---------- native bridge (apps) ----------
+
+  function haptic(kind) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) window.webkit.messageHandlers.haptic.postMessage(kind);
+      else if (window.AndroidBridge && window.AndroidBridge.haptic) window.AndroidBridge.haptic(kind);
+    } catch (e) { /* no shell */ }
+  }
+
+  // ---------- start ----------
+
+  buildBoard();
+  ensureProfile();
+  if (store.game && store.profiles[store.current]) {
+    try { rebuild(); } catch (e) { store.game = null; }
+  }
+  if (!store.game) newGame();
+  else {
+    flipped = store.game.player === E.BLACK;
+    render();
+    if (store.game.over) {
+      // Back on a finished game: offer the next one.
+      $('endTitle').textContent = store.game.over.score === 1 ? 'You won!' : store.game.over.score === 0 ? 'Guava won' : 'Draw';
+      $('endText').textContent = 'Ready for another?';
+      $('replayBtn').style.display = 'none';
+      openCard('endCard');
+    } else if (pos.turn !== store.game.player) {
+      // The opponent was thinking when the page closed.
+      askOpponent('opening', null);
+    }
+  }
+  if (!store.seenHelp) { store.seenHelp = true; save(); openCard('helpCard'); }
+  if (location.hash === '#rules') openCard('helpCard');
+})();

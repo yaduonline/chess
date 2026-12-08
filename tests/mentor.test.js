@@ -100,6 +100,15 @@
       assert.equal(JSON.stringify(JSON.parse(JSON.stringify(p))), JSON.stringify(p));
     },
 
+    'turn: scores the player move and returns a legal reply': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      var pos = E.newGame();
+      var r = T.handle({ kind: 'reply', pos: pos, playerUci: 'e2e4', ctx: { strength: 900, frustration: 0, seed: 3 } });
+      assert.ok(r.quality && typeof r.quality.loss === 'number');
+      assert.ok(E.fromUCI(E.play(pos, 'e2e4'), r.opp.uci), 'legal reply ' + r.opp.uci);
+      assert.ok(typeof r.seed === 'number');
+    },
+
     'learner: strength mapping round-trips': function () {
       [400, 1000, 1800].forEach(function (s) { assert.ok(Math.abs(L.strengthFor(L.acplFor(s)) - s) < 1e-6); });
     }

@@ -1,6 +1,6 @@
-# Chess — game prompt
+# Guava Chess — game prompt
 
-_Working title. In development; see `docs/ROADMAP.md`. This file describes the
+_In development; see `docs/ROADMAP.md`. This file describes the
 game as it will ship and is kept current as pieces land._
 
 A game of chess against an opponent who adapts to you. It plays like a person
@@ -40,5 +40,6 @@ no ratings to chase.
 ## Structure
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM.
-- `game.js`: drawing, input, storage, native bridge.
+- `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
+- `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `tests/run.js` in Node; `tests/index.html` in a browser.

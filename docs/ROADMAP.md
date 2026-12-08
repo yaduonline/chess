@@ -9,18 +9,21 @@ Scope:
 - [x] `engine.js`: full rules (castling, en passant, promotion, check, mate,
       stalemate, 50-move, threefold, insufficient material), FEN, UCI, SAN.
       Perft-tested.
-- [ ] `search.js`: alpha-beta + quiescence, material + piece-square eval,
+- [x] `search.js`: alpha-beta + quiescence, material + piece-square eval,
       iterative deepening with a time/node budget, multi-PV scores.
-- [ ] `mentor.js`: strength dial + flow controller + guardrails (no concept
+- [x] `mentor.js`: strength dial + flow controller + guardrails (no concept
       bait yet). Simulation shows win rate converging near target for
       synthetic players of several strengths.
-- [ ] `learner.js`: profile, strength from move quality, flow state.
-- [ ] `game.js` + `index.html`: board, tap-tap and drag moves, promotion
+- [x] `learner.js`: profile, strength from move quality, flow state.
+- [x] `game.js` + `index.html`: board, tap-tap and drag moves, promotion
       picker, last-move and check highlights, flip, undo of one move pair
       (counts as a "takeback" in the learner), resign, new game, profiles
       (name only), site theme + `.game-back`, phone layout.
-- [ ] End of game: one turning point, replay the three moves on the board.
-- [ ] How to play page that says the opponent adapts.
+- [x] End of game: one turning point, replay the three moves on the board.
+- [x] How to play page that says the opponent adapts.
+
+Left for M1: real-device check on a mid-range phone (search time), SVG
+pieces instead of Unicode glyphs, deploy to guavachess.com.
 
 Out of scope for M1: concept bait, Maia-2, apps, sounds.
 

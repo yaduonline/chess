@@ -145,6 +145,8 @@
     .promo { display: flex; gap: 6px; justify-content: center; }
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .promo .pc { width: 52px; height: 52px; }
+    .card h3.sub { margin: 14px 0 4px; font-size: 1rem; }
+    .card .row.left { justify-content: flex-start; flex-wrap: wrap; }
     .profiles { list-style: none; margin: 8px 0; padding: 0; }
     .profiles li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
     .profiles li .grow { flex: 1; }
@@ -183,9 +185,12 @@
       </div></div>
       <div class="card" id="profileCard" role="dialog" aria-labelledby="profTitle"><div class="box">
         <h2 id="profTitle">Who's playing?</h2>
-        <p class="muted">Each player on this device gets their own opponent, which learns how they play. Nothing leaves this device.</p>
+        <p class="muted">Each player on this device gets their own opponent, which learns how they play.</p>
         <ul class="profiles" id="profileList"></ul>
         <ul class="profiles"><li><input id="newName" maxlength="24" placeholder="New player's name" aria-label="New player's name"><button class="btn" id="addProfile">Add</button></li></ul>
+        <h3 class="sub">Your account</h3>
+        <p class="muted" id="acctText"></p>
+        <div class="row left" id="acctBtns"></div>
         <div class="row"><button class="btn primary" id="closeProfiles">Done</button></div>
       </div></div>
       <div class="card" id="helpCard" role="dialog" aria-labelledby="helpTitle"><div class="box">
@@ -194,7 +199,8 @@
         <p><b>Your opponent adapts to you.</b> It plays like a person near your level and keeps games close: a little tougher when you are winning easily, a little gentler after a rough patch. It never breaks the rules and never sees anything you can't.</p>
         <p>It doesn't hand you pieces. When a game goes badly it plays more openly, so you have chances to fight back.</p>
         <p>After each game you get one moment worth a second look. That's all: no lessons, no ratings.</p>
-        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device; nothing you play is sent anywhere.</p>
+        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
+        <p class="muted">Your games stay on this device unless you sign in. If you do, your finished games and the game you are playing are kept in your account so they follow you to your other devices. Besides those, only your name and your passkey's public key are kept: no email, no tracking, no ads. You can delete the account and everything in it under Who's playing.</p>
         <p class="muted">Keys: arrows move, Enter picks up and drops, Esc cancels, U takes back, F flips, N new game.</p>
         <div class="row"><button class="btn primary" id="closeHelp">Play</button></div>
       </div></div>
@@ -216,6 +222,7 @@
   <script src="concepts.js"></script>
   <script src="curriculum.js"></script>
   <script src="records.js"></script>
+  <script src="sync.js"></script>
   <script src="turn.js"></script>
   <script src="game.js"></script>
 </body>

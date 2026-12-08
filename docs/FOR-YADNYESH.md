@@ -19,3 +19,8 @@ Things only you can do, batched. Each has a recommendation; newest last.
    quarter of a second on a fast computer, longer on a phone. The first
    visit downloads a 20 MB model (once). If replies take over a second,
    I'll speed it up (D24 says how).
+5. **Try sign-in on guavachess.com** (Who's playing → Create account) on
+   your Mac, then *Sign in* on your iPhone in Safari: your games and the
+   game you're playing should be there. Passkeys sync through iCloud
+   Keychain, so no password or email. The iOS app will get native sign-in
+   once the Apple developer account is approved.

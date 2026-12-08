@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -39,7 +39,15 @@
     } catch (e) { /* fresh start */ }
     return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false, records: [] };
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* full or private */ } }
+  // gameAt: when the game in progress last changed, so the newest device
+  // wins when a player switches mid-game (sync.js).
+  var gameSig = sigOf(store.game);
+  function sigOf(g) { return g ? g.id + ':' + g.moves.length + ':' + (g.over ? 1 : 0) : ''; }
+  function save() {
+    var sig = sigOf(store.game);
+    if (sig !== gameSig) { gameSig = sig; store.gameAt = Date.now(); if (store.account) syncSoon(); }
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* full or private */ }
+  }
   function profile() { return store.profiles[store.current]; }
 
   function ensureProfile() {
@@ -258,6 +266,7 @@
     store.records.push(rec);
     p = R.apply(p, rec);
     store.profiles[p.id] = p;
+    if (store.account) syncSoon(0);
   }
 
   function deviceName() {
@@ -573,7 +582,95 @@
     newGame();
   }
 
+  // ---------- account and sync (D27-D29, sync.js) ----------
+
+  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '';
+  var canAccount = Y.available(location, navigator);
+
+  function syncSoon(ms) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, ms == null ? 4000 : ms);
+  }
+  function syncNow(keepalive) {
+    if (!store.account || syncing) return;
+    syncing = true;
+    client.sync(store, keepalive).then(function (c) {
+      syncing = false;
+      gameSig = sigOf(store.game);
+      try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* full */ }
+      if (c.game) resumeRemote();
+      else if (c.records) render();
+      if ($('profileCard').classList.contains('open')) renderProfiles();
+    }, function (e) {
+      syncing = false;
+      if (e && e.status === 401) { Y.unlink(store); save(); acctMsg = 'You were signed out. Sign in again to keep syncing.'; renderAccount(); }
+      // Offline or the server is away: try again later; play goes on.
+    });
+  }
+  // Another device moved on in this game: show it here.
+  function resumeRemote() {
+    requestId++; busy = false; selected = -1; replay = null;
+    $('replayBar').classList.remove('open');
+    closeCards();
+    rebuild();
+    flipped = store.game.player === E.BLACK;
+    render();
+    if (!store.game.over && pos.turn !== store.game.player) askOpponent('opening', null);
+  }
+
+  function signedIn(res, fromProfile) {
+    Y.link(store, res.account, res.token, fromProfile);
+    acctMsg = '';
+    if (!store.game) newGame(); else { save(); render(); }
+    syncNow();
+    renderProfiles();
+  }
+  function failed(e) {
+    acctMsg = e && e.name === 'NotAllowedError' ? 'Cancelled.' : 'That didn\'t work' + (e && e.message ? ' (' + e.message + ')' : '') + '. Try again in a moment.';
+    renderAccount();
+  }
+
+  function button(text, fn, primary) {
+    var b = document.createElement('button');
+    b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = text; b.onclick = fn;
+    return b;
+  }
+
+  function renderAccount() {
+    var t = $('acctText'), row = $('acctBtns');
+    row.innerHTML = '';
+    if (!canAccount) {
+      t.textContent = 'To keep your games on all your devices, play at guavachess.com and sign in there.';
+      return;
+    }
+    var a = store.account;
+    if (a) {
+      var when = a.at ? ' Last synced ' + new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '';
+      t.textContent = 'Signed in as ' + a.name + '. Your games follow you to any device where you sign in.' + when + (acctMsg ? ' ' + acctMsg : '');
+      row.appendChild(button('Sync now', function () { syncNow(); }));
+      row.appendChild(button('Sign out', function () { client.logout(store); Y.unlink(store); save(); renderProfiles(); }));
+      var del = button('Delete account', function () {
+        if (del.textContent !== 'Sure? This can\'t be undone') { del.textContent = 'Sure? This can\'t be undone'; return; }
+        client.remove(store).then(function () { Y.unlink(store); acctMsg = 'Account deleted. Your games are still on this device.'; save(); renderProfiles(); }, failed);
+      });
+      row.appendChild(del);
+      return;
+    }
+    var p = profile();
+    t.textContent = 'Sign in with a passkey (Face ID, Touch ID or your device PIN) to keep your games on all your devices. No email, no password. ' +
+      (p && p.games ? 'The ' + p.games + (p.games === 1 ? ' game' : ' games') + ' you played here as ' + p.name + ' come with you.' : '') + (acctMsg ? ' ' + acctMsg : '');
+    row.appendChild(button('Create account', function () {
+      var p = profile();
+      client.register(p.name, R.identityOf(p)).then(function (res) { signedIn(res, null); }, failed);
+    }, true));
+    row.appendChild(button('Sign in', function () {
+      var from = store.current;
+      client.login().then(function (res) { signedIn(res, from); }, failed);
+    }));
+  }
+
   function renderProfiles() {
+    renderAccount();
     var list = $('profileList');
     list.innerHTML = '';
     store.order.forEach(function (id) {
@@ -581,7 +678,10 @@
       var li = document.createElement('li');
       var name = document.createElement('span');
       name.className = 'grow';
-      name.textContent = p.name + (id === store.current ? ' (playing)' : '');
+      var tags = [];
+      if (id === store.current) tags.push('playing');
+      if (store.account && store.account.profile === id) tags.push('synced');
+      name.textContent = p.name + (tags.length ? ' (' + tags.join(', ') + ')' : '');
       var games = document.createElement('span');
       games.className = 'muted';
       games.textContent = p.games + (p.games === 1 ? ' game' : ' games');
@@ -663,5 +763,11 @@
     }
   }
   if (!store.seenHelp) { store.seenHelp = true; save(); openCard('helpCard'); }
+  if (store.account) syncNow();
+  document.addEventListener('visibilitychange', function () {
+    if (!store.account) return;
+    if (document.visibilityState === 'visible') syncNow();
+    else { syncing = false; syncNow(true); }
+  });
   if (location.hash === '#rules') openCard('helpCard');
 })();

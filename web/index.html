@@ -27,7 +27,7 @@
       --white-piece: #fbf8f1;
       --white-edge: #2f2b27;
       --black-piece: #2f2b27;
-      --black-edge: #2f2b27;
+      --piece-shadow: rgba(20, 24, 28, 0.38);
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
@@ -120,14 +120,12 @@
     .sq .coord { position: absolute; font-size: clamp(8px, 1.6vmin, 11px); font-weight: 700; opacity: .55; pointer-events: none; color: var(--ink); }
     .sq .coord.f { right: 3px; bottom: 1px; } .sq .coord.r { left: 3px; top: 1px; }
     .pc {
-      position: relative; z-index: 1; pointer-events: none; line-height: 1;
-      font-size: min(10.5vmin, 66px);
-      font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", serif;
-      font-variant-emoji: text;
+      position: relative; z-index: 1; pointer-events: none; user-select: none; -webkit-user-select: none;
+      width: 90%; height: 90%; object-fit: contain;
+      /* A soft contact shadow lifts the shaded artwork off the board. */
+      filter: drop-shadow(0 1.5px 1.5px var(--piece-shadow));
     }
-    .pc.w { color: var(--white-piece); -webkit-text-stroke: 1.4px var(--white-edge); paint-order: stroke fill; }
-    .pc.b { color: var(--black-piece); -webkit-text-stroke: 1px var(--black-edge); }
-    .ghost { position: fixed; z-index: 30; pointer-events: none; transform: translate(-50%, -60%); }
+    .ghost { position: fixed; z-index: 30; transform: translate(-50%, -58%); filter: drop-shadow(0 6px 5px var(--piece-shadow)); }
     .sq.dragfrom .pc { opacity: .3; }
 
     .card {
@@ -145,7 +143,7 @@
     .card .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
     .promo { display: flex; gap: 6px; justify-content: center; }
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .promo .pc { font-size: 46px; }
+    .promo .pc { width: 52px; height: 52px; }
     .profiles { list-style: none; margin: 8px 0; padding: 0; }
     .profiles li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
     .profiles li .grow { flex: 1; }

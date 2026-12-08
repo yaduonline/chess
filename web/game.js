@@ -9,9 +9,13 @@
 
   var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor;
   var KEY = 'guavachess.v1';
-  var GLYPH = { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' };
+  var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
-  var VS = '︎';
+  // Piece artwork: SVG files in pieces/ (Celtic set, MIT; see DECISIONS D23).
+  function pieceSrc(p) { return 'pieces/' + (p & 8 ? 'b' : 'w') + LETTER[p & 7] + '.svg'; }
+  function pieceHTML(p) { return '<img class="pc" src="' + pieceSrc(p) + '" alt="" draggable="false">'; }
+  // Decode all twelve up front so the first render and every drag are instant.
+  [1, 2, 3, 4, 5, 6].forEach(function (t) { [0, 8].forEach(function (c) { new Image().src = pieceSrc(t | c); }); });
   var OPP_MIN_MS = 450; // a reply that comes too fast feels robotic
 
   var $ = function (id) { return document.getElementById(id); };
@@ -358,7 +362,7 @@
       if (targets[sq]) cls += ' hint' + (targets[sq] === 'cap' ? ' cap' : '');
       el.className = cls;
       var html = '';
-      if (p) html += '<span class="pc ' + (p & 8 ? 'b' : 'w') + '">' + GLYPH[p & 7] + VS + '</span>';
+      if (p) html += pieceHTML(p);
       var row = i >> 3, col = i & 7;
       if (col === 0) html += '<span class="coord r">' + ((sq >> 4) + 1) + '</span>';
       if (row === 7) html += '<span class="coord f">' + 'abcdefgh'.charAt(sq & 7) + '</span>';
@@ -430,10 +434,13 @@
     if (!drag) return;
     if (!drag.ghost) {
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) return;
-      var g = document.createElement('span');
-      var p = pos.board[drag.from];
-      g.className = 'pc ghost ' + (p & 8 ? 'b' : 'w');
-      g.textContent = GLYPH[p & 7] + VS;
+      var g = document.createElement('img');
+      var from = squares[indexOf(drag.from)];
+      g.className = 'pc ghost';
+      g.alt = '';
+      g.draggable = false;
+      g.src = pieceSrc(pos.board[drag.from]);
+      g.style.width = g.style.height = (from.getBoundingClientRect().width * 1.08) + 'px';
       document.body.appendChild(g);
       drag.ghost = g;
       squares[indexOf(drag.from)].classList.add('dragfrom');
@@ -463,7 +470,7 @@
       var m = moves.filter(function (x) { return x.promo === t; })[0];
       var b = document.createElement('button');
       b.setAttribute('aria-label', NAMES[t]);
-      b.innerHTML = '<span class="pc ' + (store.game.player ? 'b' : 'w') + '">' + GLYPH[t] + VS + '</span>';
+      b.innerHTML = pieceHTML(t | (store.game.player ? 8 : 0));
       b.onclick = function () { closeCards(); playerMove(m); };
       box.appendChild(b);
     });

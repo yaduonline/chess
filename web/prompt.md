@@ -37,11 +37,12 @@ no ratings to chase.
 
 ## Visual design
 - Site theme tokens in the three-state shape, `.game-back` link, full screen.
-- Board in muted sage and cream; pieces drawn as SVG.
+- Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
+- `pieces/`: the twelve piece SVGs and their MIT licence.
 - `tests/run.js` in Node; `tests/index.html` in a browser.

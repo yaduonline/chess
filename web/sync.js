@@ -33,7 +33,7 @@
     if (store.order.indexOf(pid) < 0) store.order.push(pid);
     store.profiles[pid] = R.rebuild(ident, store.records);
     store.current = pid;
-    store.account = { id: account.id, name: account.name, profile: pid, token: token, cursor: 0, sent: {}, at: 0 };
+    store.account = { id: account.id, name: account.name, profile: pid, token: token, cursor: 0, sent: {}, at: 0, recovery: !!account.recovery };
     return store;
   }
 
@@ -193,6 +193,12 @@
       });
     }).then(function (res) { store.account.passkeys = res.passkeys; return res.passkeys; });
   };
+  // Recovery codes (D35): a new one for the signed-in account, or sign in
+  // with one after losing every passkey (the reply carries a fresh code).
+  Client.prototype.newRecoveryCode = function (store) {
+    return this.call('POST', '/recovery', {}, store.account.token).then(function (r) { store.account.recovery = true; return r.code; });
+  };
+  Client.prototype.recover = function (code) { return this.call('POST', '/recover', { code: code }); };
   // Change the account's name; the profile follows on every device.
   Client.prototype.rename = function (store, name, rpId) {
     return this.call('POST', '/name', { name: name }, store.account.token).then(function (res) {

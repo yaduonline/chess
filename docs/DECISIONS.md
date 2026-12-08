@@ -275,3 +275,18 @@ the game elsewhere and the iOS app until it has native passkeys say so.
 _Revisit:_ if players want to pick which local profile joins, or real
 conflicts appear (two devices playing different games at once: the newer
 wins and the other becomes an abandoned record only if it ends locally).
+
+**D35. Accounts work across ecosystems, with two ways back in.** Yadnyesh,
+2026-12-08, asked what happens to people without a Mac or iPhone, and chose
+"both" for recovery. Passkeys are not Apple-only: Windows Hello, Google
+Password Manager, Chrome, 1Password and Bitwarden all hold them, and any
+browser can sign in with a phone's passkey by QR code. An account can hold
+several passkeys (*Add a passkey*, one per device or ecosystem). If every
+passkey is lost: (1) a **recovery code** shown once at sign-up (20
+characters, ~100 bits, stored as a hash, replaced on use and on request),
+and (2) an **optional email** sign-in link, for players who add one. Email
+needs Cloudflare Email Service sending on guavachess.com (dashboard
+onboarding, FOR-YADNYESH) and is built next; it is the only personal data
+we would hold and only if the player adds it. _Alternatives:_ email
+required (breaks "no email needed"); code only (people lose codes).
+_Revisit:_ if support requests show players lose both.

@@ -22,3 +22,4 @@
   Lichess themes in `web/curriculum.js`, coverage review in docs/CURRICULUM.md.
 - M7 web: accounts with passkeys and sync across devices (records and the
   game in progress), Worker + D1 at /api, `tools/qa-sync.js` two-device QA.
+- Accounts: names (PR 15), extra passkeys per account (PR 16), recovery codes (D35).

@@ -6,8 +6,10 @@ CREATE TABLE IF NOT EXISTS accounts (
   identity TEXT NOT NULL,         -- records.identityOf(profile) JSON
   game TEXT,                      -- game in progress JSON, last writer wins
   game_at INTEGER,
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL,
+  recovery TEXT                   -- sha256 hex of the recovery code (D35)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_recovery ON accounts(recovery);
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,            -- credential id, base64url
   account TEXT NOT NULL,

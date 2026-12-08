@@ -145,6 +145,8 @@
     .promo { display: flex; gap: 6px; justify-content: center; }
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .promo .pc { width: 52px; height: 52px; }
+    .card .code { font: 600 1.15rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; text-align: center; padding: 10px; border: 1px dashed var(--edge); border-radius: 8px; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+    .card .row.left p input { width: 100%; margin: 6px 0; box-sizing: border-box; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
     .card h3.sub { margin: 14px 0 4px; font-size: 1rem; }
     .card .row.left { justify-content: flex-start; flex-wrap: wrap; align-items: center; }
     .card .row.left input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
@@ -194,6 +196,13 @@
         <p class="muted" id="acctText"></p>
         <div class="row left" id="acctBtns"></div>
         <div class="row"><button class="btn primary" id="closeProfiles">Done</button></div>
+      </div></div>
+      <div class="card" id="codeCard" role="dialog" aria-labelledby="codeTitle"><div class="box">
+        <h2 id="codeTitle">Your recovery code</h2>
+        <p id="codeLead"></p>
+        <p class="code" id="codeText"></p>
+        <p class="muted">Save it somewhere safe: a password manager, a note, or on paper. If you ever lose every passkey (a lost phone, a switch from iPhone to Android), this code gets you back in. It is shown only now; you can make a new one any time under Who's playing.</p>
+        <div class="row"><button class="btn" id="copyCode">Copy</button><button class="btn primary" id="codeDone">I've saved it</button></div>
       </div></div>
       <div class="card" id="helpCard" role="dialog" aria-labelledby="helpTitle"><div class="box">
         <h2 id="helpTitle">How to play</h2>

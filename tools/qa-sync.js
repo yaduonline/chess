@@ -80,6 +80,12 @@ async function main() {
   await a.page.fill('#acctName', 'Ann B');
   await a.page.click('#acctBtns button.primary');
   await a.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
+  await a.page.waitForSelector('#codeCard.open', { timeout: 5000 }).catch(function () {});
+  var code = (await a.page.textContent('#codeText')) || '';
+  check(/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(code), 'a recovery code is shown once after sign-up (' + code + ')');
+  await a.page.screenshot({ path: '/tmp/qa/sync-code.png' });
+  await a.page.click('#codeDone');
+  await openAccount(a);
   sa = await store(a);
   check(!!sa.account && sa.account.profile === p.id && sa.account.name === 'Ann B', 'A created an account named Ann B with a passkey');
   check(/Signed in as Ann B/.test(await a.page.textContent('#acctText')), 'A shows who is signed in');
@@ -144,7 +150,23 @@ async function main() {
   await a.page.screenshot({ path: '/tmp/qa/sync-renamed.png' });
   await a.page.click('#closeProfiles');
 
+  // Device C: no passkey at all, signs in with the recovery code.
+  var c3 = await device('C', null);
+  await openAccount(c3);
+  await c3.page.locator('#acctBtns button', { hasText: 'Use a recovery code' }).click();
+  await c3.page.fill('#recoveryInput', code.toLowerCase());
+  await c3.page.locator('#acctBtns button', { hasText: /^Sign in$/ }).click();
+  await c3.page.waitForSelector('#codeCard.open', { timeout: 10000 }).catch(function () {});
+  var code2 = (await c3.page.textContent('#codeText')) || '';
+  var sc = await store(c3);
+  check(sc.account && sc.account.name === 'Yad' && code2 && code2 !== code, 'C signed in with the recovery code and got a new one');
+  await c3.page.waitForTimeout(800);
+  sc = await store(c3);
+  check(sc.profiles[p.id] && sc.profiles[p.id].games === 2, 'C has the account\'s games');
+  check(!c3.errors.length, 'C: no page errors ' + c3.errors.join(' | '));
+
   // Delete the account from A.
+  await a.page.evaluate(function () { document.querySelectorAll('.card.open').forEach(function (c) { c.classList.remove('open'); }); });
   await openAccount(a);
   var del = a.page.locator('#acctBtns button', { hasText: 'Delete account' });
   await del.click(); await a.page.locator('#acctBtns button', { hasText: 'Sure?' }).click();

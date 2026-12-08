@@ -14,6 +14,8 @@
  *   POST /api/sync              { cursor, records, game? } → { cursor, records, more, game, identity }
  *   POST /api/passkey/options {}                  → creation options for another passkey
  *   POST /api/passkey/verify  { challengeId, credential } → { passkeys }
+ *   POST /api/recovery          {}                  → { code } (new recovery code; the old one stops working)
+ *   POST /api/recover           { code }            → { token, account, code } (sign in; the code is replaced)
  *   POST /api/name              { name }            → { account } (rename)
  *   POST /api/logout
  *   DELETE /api/account                             (deletes everything)
@@ -158,7 +160,7 @@ async function sessionAccount(env, request) {
   return { account: a, hash };
 }
 
-function publicAccount(a) { return { id: a.id, name: a.name, profile: a.profile, identity: JSON.parse(a.identity) }; }
+function publicAccount(a) { return { id: a.id, name: a.name, profile: a.profile, identity: JSON.parse(a.identity), recovery: !!a.recovery }; }
 
 // ---------- routes ----------
 
@@ -219,7 +221,8 @@ async function registerVerify(env, req) {
     insertPasskey(env, ch.account, pk)
   ]);
   const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(ch.account).first();
-  return { token: await newSession(env, a.id), account: publicAccount(a) };
+  const code = await setRecovery(env, a.id);
+  return { token: await newSession(env, a.id), account: publicAccount(a), code };
 }
 
 // Another passkey for a signed-in account: a second device or another
@@ -321,6 +324,33 @@ async function sync(env, a, req) {
   };
 }
 
+// Recovery codes (D35): 20 characters from an alphabet without look-alikes
+// (100 bits), shown once, stored only as a hash. They let a player who lost
+// every passkey back in; using one replaces it.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode() {
+  const r = random(20);
+  let s = '';
+  for (let i = 0; i < 20; i++) s += CODE_ALPHABET[r[i] & 31] + (i % 5 === 4 && i < 19 ? '-' : '');
+  return s;
+}
+function normalCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+async function codeHash(code) { return hex(await sha256('guava-recovery:' + normalCode(code))); }
+
+async function setRecovery(env, accountId) {
+  const code = newCode();
+  await env.DB.prepare('UPDATE accounts SET recovery = ? WHERE id = ?').bind(await codeHash(code), accountId).run();
+  return code;
+}
+
+async function recover(env, req) {
+  if (normalCode(req.code).length !== 20) fail(400, 'that code is not complete');
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE recovery = ?').bind(await codeHash(req.code)).first();
+  if (!a) fail(401, 'that code did not match an account');
+  const code = await setRecovery(env, a.id);
+  return { token: await newSession(env, a.id), account: publicAccount(a), code };
+}
+
 async function rename(env, a, req) {
   const name = String(req.name || '').trim().slice(0, LIMITS.name);
   if (!name) fail(400, 'name needed');
@@ -355,6 +385,8 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/sync') { const s = await sessionAccount(env, request); out = await sync(env, s.account, await body(request)); }
     else if (request.method === 'POST' && path === '/api/passkey/options') out = await addOptions(env, (await sessionAccount(env, request)).account);
     else if (request.method === 'POST' && path === '/api/passkey/verify') { const s = await sessionAccount(env, request); out = await addVerify(env, s.account, await body(request)); }
+    else if (request.method === 'POST' && path === '/api/recovery') out = { code: await setRecovery(env, (await sessionAccount(env, request)).account.id) };
+    else if (request.method === 'POST' && path === '/api/recover') out = await recover(env, await body(request));
     else if (request.method === 'POST' && path === '/api/name') out = await rename(env, (await sessionAccount(env, request)).account, await body(request));
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);

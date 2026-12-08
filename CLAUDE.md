@@ -30,8 +30,10 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
 - **Apps are thin shells.** iOS and Android wrap `web/` in a web view, like
   Guava Merge. Native code only for haptics and storage bridging. The apps
   are paid once: no accounts, no subscriptions, no ads, no network.
-- **Cloud only when needed, and then Google Cloud.** v1 needs none: the web
-  game is static files on guavachess.com (Cloudflare, like the main site).
+- **Cloud only when needed, and then Cloudflare.** The MVP needs none: the web
+  game is static files on guavachess.com (Cloudflare, like the main site). A
+  future backend (sign-in, sync, large files) is a Worker + D1/KV/R2 on the
+  same account (DECISIONS D22).
 
 ## Chess-specific rules
 

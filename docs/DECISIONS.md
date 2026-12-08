@@ -128,7 +128,9 @@ web and app, or cross-device progress: sign-in plus a small profile store
 (a learner profile is kilobytes of JSON). Opt-in play data for tuning: an
 upload endpoint and a bucket. _Revisit:_ when pricing is decided.
 
-**D22. Open: where a backend lives, if we build one.** Recommended:
-Cloudflare (Worker + D1 or KV, R2 for large files), the same vendor and
-domain as the site, with no egress fees on R2. The house rule in CLAUDE.md
-says Google Cloud (Cloud Run + Firestore or Firebase). Yadnyesh to choose.
+**D22. A backend, if we build one, lives on Cloudflare.** Worker + D1 or KV
+on guavachess.com, R2 for large files: the same vendor, domain and bill as
+the site, with no egress fees on R2. Yadnyesh chose this on 2026-12-08 over
+Google Cloud (Cloud Run + Firestore or Firebase); this replaces "then Google
+Cloud" in CLAUDE.md and D8. _Revisit:_ if we need something Cloudflare lacks
+(for example GPU inference or a managed service only Google offers).

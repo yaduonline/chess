@@ -39,7 +39,7 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Quantised model, size and latency budget on a mid-range phone.
 - Below-1000 weakening on top of Maia's lowest bucket.
 
-## M4 — Apps
+## M4 — Apps (iOS shell written 2026-12-08, awaiting first Xcode build)
 - iOS and Android web-view shells (like Guava Merge), haptics bridge,
   paid once, no network permission. Store listings, privacy page on the site.
 

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -70,7 +70,10 @@
     // This game's shortlist (D31): patterns the player is nearly ready to
     // see. The opponent quietly prefers moves that leave one on the board,
     // until the player has met M.DEFAULTS.chancesPerGame of them.
-    var list = L.shortlist(p, C.CONCEPTS, Math.random, p.lastFocus);
+    // Drawn from the curriculum (D32): its live entries, those a detector
+    // can see today. New detectors join here with no other change.
+    var catalogue = K.live(C.CONCEPTS);
+    var list = L.shortlist(p, catalogue, Math.random, p.lastFocus);
     store.game = {
       id: Date.now(),
       start: E.START_FEN,
@@ -80,7 +83,7 @@
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
       shortlist: list,
-      why: R.whyAll(p, list, C.CONCEPTS),
+      why: R.whyAll(p, list, catalogue),
       met: [],
       cruising: L.recentScore(p) > p.targetScore + 0.15,
       frustration: 0,

@@ -1,0 +1,146 @@
+// Accounts and sync Worker (api/worker.mjs), in Node with a fake D1 and a
+// simulated passkey (WebCrypto ES256). Node only: tests/index.html skips it.
+(function () {
+  'use strict';
+  if (typeof require === 'undefined') return;
+  var assert = require('./assert.js');
+  var fakeD1 = require('./d1-fake.js');
+  var path = require('path');
+  var url = require('url');
+  var subtle = globalThis.crypto.subtle;
+
+  var ENV = { RP_ID: 'guavachess.com', ORIGINS: 'https://guavachess.com,https://www.guavachess.com', APP_ORIGINS: 'guava://app' };
+  var ORIGIN = 'https://guavachess.com';
+  var W = null;
+  async function worker() { return W || (W = await import(url.pathToFileURL(path.join(__dirname, '../api/worker.mjs')).href)); }
+  function env() { return Object.assign({ DB: fakeD1() }, ENV); }
+
+  async function call(e, method, p, data, token, origin) {
+    var mod = await worker();
+    var headers = { 'Content-Type': 'application/json', Origin: origin || ORIGIN };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    var res = await mod.handleApi(new Request('https://guavachess.com' + p, { method: method, headers: headers, body: data ? JSON.stringify(data) : undefined }), e);
+    return { status: res.status, body: await res.json(), headers: res.headers };
+  }
+
+  async function sha(b) { return new Uint8Array(await subtle.digest('SHA-256', b)); }
+  function cat() { var n = 0, i; for (i = 0; i < arguments.length; i++) n += arguments[i].length; var o = new Uint8Array(n), k = 0; for (i = 0; i < arguments.length; i++) { o.set(arguments[i], k); k += arguments[i].length; } return o; }
+  function rawToDer(raw) {
+    function int(b) { var i = 0; while (i < b.length - 1 && b[i] === 0) i++; b = b.subarray(i); if (b[0] & 0x80) b = cat(new Uint8Array([0]), b); return cat(new Uint8Array([2, b.length]), b); }
+    var r = int(raw.subarray(0, 32)), s = int(raw.subarray(32));
+    return cat(new Uint8Array([0x30, r.length + s.length]), r, s);
+  }
+
+  // A passkey on a simulated device.
+  async function device(mod, rpId, origin) {
+    var keys = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    var spki = new Uint8Array(await subtle.exportKey('spki', keys.publicKey));
+    var id = mod.b64url(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+    var count = 0;
+    async function authData(flags) { var c = new Uint8Array(4); new DataView(c.buffer).setUint32(0, count); return cat(await sha(new TextEncoder().encode(rpId)), new Uint8Array([flags]), c); }
+    function clientData(type, challenge) { return new TextEncoder().encode(JSON.stringify({ type: type, challenge: challenge, origin: origin || ORIGIN })); }
+    return {
+      id: id,
+      bump: function () { count++; },
+      create: async function (opts) {
+        return { id: id, clientDataJSON: mod.b64url(clientData('webauthn.create', opts.publicKey.challenge)), authenticatorData: mod.b64url(await authData(0x45)), publicKey: mod.b64url(spki), publicKeyAlgorithm: -7 };
+      },
+      get: async function (opts, tamper) {
+        var cd = clientData('webauthn.get', opts.publicKey.challenge), ad = await authData(0x05);
+        var sig = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, cat(ad, await sha(cd))));
+        if (tamper) sig[5] ^= 1;
+        return { id: id, clientDataJSON: mod.b64url(cd), authenticatorData: mod.b64url(ad), signature: mod.b64url(rawToDer(sig)) };
+      }
+    };
+  }
+
+  function rec(id, ended, profile) { return { v: 1, id: id, profile: profile || 'pA', ended: ended, moves: ['e2e4'], plies: [], bait: [], score: 1 }; }
+
+  async function signUp(e, mod) {
+    var dev = await device(mod, 'guavachess.com');
+    var o = await call(e, 'POST', '/api/register/options', { name: 'Ana' });
+    assert.equal(o.status, 200);
+    var r = await call(e, 'POST', '/api/register/verify', { challengeId: o.body.challengeId, name: 'Ana', credential: await dev.create(o.body), identity: { id: 'pA', name: 'Ana', created: 1 } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return { dev: dev, token: r.body.token, account: r.body.account };
+  }
+
+  module.exports = {
+    'api: register with a passkey, then sign in on another device': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      assert.equal(s.account.profile, 'pA');
+      var me = await call(e, 'GET', '/api/me', null, s.token);
+      assert.equal(me.body.account.name, 'Ana');
+      var o = await call(e, 'POST', '/api/login/options', {});
+      var l = await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body) });
+      assert.equal(l.status, 200, JSON.stringify(l.body));
+      assert.equal(l.body.account.id, s.account.id);
+      // A challenge works once.
+      var again = await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body) });
+      assert.equal(again.status, 400);
+    },
+
+    'api: rejects a bad signature, a wrong origin and a wrong relying party': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var o = await call(e, 'POST', '/api/login/options', {});
+      assert.equal((await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body, true) })).status, 401);
+      var evil = await device(mod, 'guavachess.com', 'https://evil.example');
+      var o2 = await call(e, 'POST', '/api/register/options', { name: 'X' });
+      var r2 = await call(e, 'POST', '/api/register/verify', { challengeId: o2.body.challengeId, credential: await evil.create(o2.body), identity: { id: 'pX', name: 'X' } });
+      assert.equal(r2.status, 400); assert.equal(r2.body.error, 'wrong origin');
+      var other = await device(mod, 'evil.example');
+      var o3 = await call(e, 'POST', '/api/register/options', { name: 'Y' });
+      var r3 = await call(e, 'POST', '/api/register/verify', { challengeId: o3.body.challengeId, credential: await other.create(o3.body), identity: { id: 'pY', name: 'Y' } });
+      assert.equal(r3.body.error, 'wrong rp');
+      assert.equal((await call(e, 'POST', '/api/sync', { cursor: 0 }, 'not-a-real-token-at-all-xx')).status, 401);
+    },
+
+    'api: a counter that goes backwards is refused (cloned key)': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      s.dev.bump(); s.dev.bump();
+      var o = await call(e, 'POST', '/api/login/options', {});
+      assert.equal((await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body) })).status, 200);
+      var o2 = await call(e, 'POST', '/api/login/options', {});
+      assert.equal((await call(e, 'POST', '/api/login/verify', { challengeId: o2.body.challengeId, credential: await s.dev.get(o2.body) })).status, 401);
+    },
+
+    'api: sync unions records from two devices and pages by cursor': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var a = await call(e, 'POST', '/api/sync', { cursor: 0, records: [rec('g1', 10), rec('g2', 20), rec('bad', 5, 'someoneElse')] }, s.token);
+      assert.equal(a.body.records.length, 2, 'other profiles are ignored');
+      var b = await call(e, 'POST', '/api/sync', { cursor: 0, records: [rec('g2', 20), rec('g3', 30)] }, s.token);
+      assert.equal(b.body.records.map(function (r) { return r.id; }).join(','), 'g1,g2,g3');
+      var c = await call(e, 'POST', '/api/sync', { cursor: a.body.cursor, records: [] }, s.token);
+      assert.equal(c.body.records.map(function (r) { return r.id; }).join(','), 'g3', 'only what device A lacks');
+      assert.equal(c.body.identity.id, 'pA');
+    },
+
+    'api: the newest game in progress wins': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      await call(e, 'POST', '/api/sync', { cursor: 0, game: { at: 100, body: { moves: ['e2e4'] } } }, s.token);
+      var old = await call(e, 'POST', '/api/sync', { cursor: 0, game: { at: 50, body: { moves: ['d2d4'] } } }, s.token);
+      assert.equal(old.body.game.body.moves[0], 'e2e4');
+      var cleared = await call(e, 'POST', '/api/sync', { cursor: 0, game: { at: 200, body: null } }, s.token);
+      assert.equal(cleared.body.game.body, null);
+    },
+
+    'api: CORS only for our origins and the app; delete removes everything': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var app = await call(e, 'GET', '/api/me', null, s.token, 'guava://app');
+      assert.equal(app.headers.get('Access-Control-Allow-Origin'), 'guava://app');
+      var evil = await call(e, 'GET', '/api/me', null, s.token, 'https://evil.example');
+      assert.equal(evil.headers.get('Access-Control-Allow-Origin'), null);
+      await call(e, 'POST', '/api/sync', { cursor: 0, records: [rec('g1', 1)] }, s.token);
+      assert.equal((await call(e, 'DELETE', '/api/account', null, s.token)).status, 200);
+      assert.equal((await call(e, 'GET', '/api/me', null, s.token)).status, 401);
+      assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM records').get().n, 0);
+      assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM passkeys').get().n, 0);
+    }
+  };
+})();

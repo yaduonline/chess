@@ -657,7 +657,8 @@
       t.innerHTML = '';
       t.appendChild(document.createTextNode('Signed in as '));
       var b = document.createElement('b'); b.textContent = a.name; t.appendChild(b);
-      t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when + (acctMsg ? ' ' + acctMsg : '')));
+      t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when +
+        ' Signed in by scanning a QR code with your phone, or switching between Apple, Google and Windows? Add a passkey here so this device can sign in on its own.' + (acctMsg ? ' ' + acctMsg : '')));
       // Accounts made before names were asked for are called "You": ask.
       if (a.name === 'You' && !renaming) { renaming = true; acctMsg = 'Choose the name you want to play under.'; }
       if (renaming) {
@@ -675,6 +676,14 @@
         return;
       }
       row.appendChild(button('Change name', function () { renaming = true; renderAccount(); }));
+      row.appendChild(button('Add a passkey', function () {
+        client.addPasskey(store).then(function (n) {
+          acctMsg = 'Passkey added. This account now has ' + n + ' passkeys.'; save(); renderAccount();
+        }, function (e) {
+          if (e && e.name === 'InvalidStateError') { acctMsg = 'This device already has a passkey for this account.'; renderAccount(); }
+          else failed(e);
+        });
+      }));
       row.appendChild(button('Sync now', function () { syncNow(); }));
       row.appendChild(button('Sign out', function () { client.logout(store); Y.unlink(store); save(); renderProfiles(); }));
       var del = button('Delete account', function () {

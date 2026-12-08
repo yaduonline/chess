@@ -12,6 +12,8 @@
  *   POST /api/login/verify      { challengeId, credential } → { token, account }
  *   GET  /api/me                                    → { account }
  *   POST /api/sync              { cursor, records, game? } → { cursor, records, more, game, identity }
+ *   POST /api/passkey/options {}                  → creation options for another passkey
+ *   POST /api/passkey/verify  { challengeId, credential } → { passkeys }
  *   POST /api/name              { name }            → { account } (rename)
  *   POST /api/logout
  *   DELETE /api/account                             (deletes everything)
@@ -189,10 +191,9 @@ function cleanIdentity(identity, name) {
   return out;
 }
 
-async function registerVerify(env, req) {
-  const ch = await takeChallenge(env, req.challengeId, 'register');
-  const cr = req.credential || {};
-  await checkClientData(env, cr.clientDataJSON, 'webauthn.create', ch.challenge);
+// Check a new passkey from navigator.credentials.create().
+async function newPasskey(env, cr, challenge) {
+  await checkClientData(env, cr.clientDataJSON, 'webauthn.create', challenge);
   const ad = await checkAuthData(env, cr.authenticatorData);
   if (!(ad.flags & 0x40)) fail(400, 'no credential data');
   const alg = +cr.publicKeyAlgorithm;
@@ -200,15 +201,58 @@ async function registerVerify(env, req) {
   await importKey(spki, alg); // throws on a malformed key
   const credId = String(cr.id || '');
   if (!/^[A-Za-z0-9_-]{16,1400}$/.test(credId)) fail(400, 'bad credential id');
+  return { id: credId, spki: b64url(spki), alg, count: ad.count };
+}
+
+function insertPasskey(env, account, pk) {
+  return env.DB.prepare('INSERT INTO passkeys (id, account, spki, alg, sign_count, created) VALUES (?, ?, ?, ?, ?, ?)').bind(pk.id, account, pk.spki, pk.alg, pk.count, Date.now());
+}
+
+async function registerVerify(env, req) {
+  const ch = await takeChallenge(env, req.challengeId, 'register');
+  const pk = await newPasskey(env, req.credential || {}, ch.challenge);
   const name = String(req.name || (req.identity && req.identity.name) || 'Player').trim().slice(0, LIMITS.name) || 'Player';
   const identity = cleanIdentity(req.identity, name);
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare('INSERT INTO accounts (id, name, profile, identity, created) VALUES (?, ?, ?, ?, ?)').bind(ch.account, name, identity.id, JSON.stringify(identity), now),
-    env.DB.prepare('INSERT INTO passkeys (id, account, spki, alg, sign_count, created) VALUES (?, ?, ?, ?, ?, ?)').bind(credId, ch.account, b64url(spki), alg, ad.count, now)
+    insertPasskey(env, ch.account, pk)
   ]);
   const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(ch.account).first();
   return { token: await newSession(env, a.id), account: publicAccount(a) };
+}
+
+// Another passkey for a signed-in account: a second device or another
+// ecosystem (an iPhone account used on a Windows PC, say).
+async function addOptions(env, a) {
+  const c = await newChallenge(env, 'add', a.id);
+  const have = await env.DB.prepare('SELECT id FROM passkeys WHERE account = ?').bind(a.id).all();
+  return {
+    challengeId: c.id,
+    publicKey: {
+      challenge: c.challenge,
+      rp: { id: env.RP_ID, name: 'Guava Chess' },
+      user: { id: a.id, name: a.name, displayName: a.name },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      excludeCredentials: (have.results || []).map((r) => ({ type: 'public-key', id: r.id })),
+      attestation: 'none',
+      timeout: CHALLENGE_MS
+    }
+  };
+}
+
+async function addVerify(env, a, req) {
+  const ch = await takeChallenge(env, req.challengeId, 'add');
+  if (ch.account !== a.id) fail(400, 'challenge expired');
+  const pk = await newPasskey(env, req.credential || {}, ch.challenge);
+  if (await env.DB.prepare('SELECT id FROM passkeys WHERE id = ?').bind(pk.id).first()) fail(409, 'passkey already added');
+  await insertPasskey(env, a.id, pk).run();
+  return { passkeys: await passkeyCount(env, a.id) };
+}
+
+async function passkeyCount(env, account) {
+  return (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE account = ?').bind(account).first()).n;
 }
 
 async function loginOptions(env) {
@@ -307,8 +351,10 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/register/verify') out = await registerVerify(env, await body(request));
     else if (request.method === 'POST' && path === '/api/login/options') out = await loginOptions(env);
     else if (request.method === 'POST' && path === '/api/login/verify') out = await loginVerify(env, await body(request));
-    else if (request.method === 'GET' && path === '/api/me') out = { account: publicAccount((await sessionAccount(env, request)).account) };
+    else if (request.method === 'GET' && path === '/api/me') { const s = await sessionAccount(env, request); out = { account: publicAccount(s.account), passkeys: await passkeyCount(env, s.account.id) }; }
     else if (request.method === 'POST' && path === '/api/sync') { const s = await sessionAccount(env, request); out = await sync(env, s.account, await body(request)); }
+    else if (request.method === 'POST' && path === '/api/passkey/options') out = await addOptions(env, (await sessionAccount(env, request)).account);
+    else if (request.method === 'POST' && path === '/api/passkey/verify') { const s = await sessionAccount(env, request); out = await addVerify(env, s.account, await body(request)); }
     else if (request.method === 'POST' && path === '/api/name') out = await rename(env, (await sessionAccount(env, request)).account, await body(request));
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);

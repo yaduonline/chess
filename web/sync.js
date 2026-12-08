@@ -171,6 +171,28 @@
     }
     return round(0);
   };
+  // Another passkey for the signed-in account, made on this device (or on
+  // a phone, through the browser's QR code). Resolves to the passkey count.
+  Client.prototype.addPasskey = function (store) {
+    var self = this, token = store.account.token;
+    return self.call('POST', '/passkey/options', {}, token).then(function (o) {
+      var pk = o.publicKey;
+      pk.challenge = unb64url(pk.challenge);
+      pk.user.id = unb64url(pk.user.id);
+      pk.excludeCredentials = (pk.excludeCredentials || []).map(function (c) { return { type: c.type, id: unb64url(c.id) }; });
+      return navigator.credentials.create({ publicKey: pk }).then(function (c) {
+        var r = c.response;
+        return self.call('POST', '/passkey/verify', {
+          challengeId: o.challengeId,
+          credential: {
+            id: b64url(c.rawId), clientDataJSON: b64url(r.clientDataJSON),
+            authenticatorData: b64url(r.getAuthenticatorData()),
+            publicKey: b64url(r.getPublicKey()), publicKeyAlgorithm: r.getPublicKeyAlgorithm()
+          }
+        }, token);
+      });
+    }).then(function (res) { store.account.passkeys = res.passkeys; return res.passkeys; });
+  };
   // Change the account's name; the profile follows on every device.
   Client.prototype.rename = function (store, name, rpId) {
     return this.call('POST', '/name', { name: name }, store.account.token).then(function (res) {

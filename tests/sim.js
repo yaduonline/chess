@@ -2,7 +2,7 @@
 //   node tests/sim.js calibrate        ACPL of synthetic players by strength
 //   node tests/sim.js flow [games]     synthetic players vs the mentor
 //   node tests/sim.js bait [games]     teaching bait on vs off: how often the
-//                                      player meets this game's focus concept
+//                                      player meets patterns on the shortlist
 // Add --maia to give both sides the Maia-2 prior from ply 10 (slow: ~0.25 s a
 // move; run one strength per process with --only=1500 to use every core).
 // Synthetic players use mentor.humanMove at a fixed "true" strength, so they
@@ -115,7 +115,7 @@ function flow(games) {
 }
 
 // Same players, same seeds, bait on and off. Counts the player's chances
-// (turn.js opportunity) whose concept is the game's focus.
+// (turn.js opportunity) whose pattern was on the game's shortlist (D31).
 function bait(games) {
   games = games || 16;
   var C = require('../web/concepts.js');
@@ -123,17 +123,19 @@ function bait(games) {
     [0, M.DEFAULTS.wBait].forEach(function (wBait) {
       var rand = M.rng(truth * 13 + 5);
       var profile = L.newProfile('sim-' + truth);
-      var lastFocus = null, scores = [], focusHits = 0, gamesWithHit = 0, chances = 0, found = 0, baitPicks = 0;
+      var lastMet = null, scores = [], listHits = 0, distinct = 0, games2 = 0, chances = 0, found = 0, baitPicks = 0;
       for (var g = 0; g < games; g++) {
         var playerWhite = g % 2 === 0;
         var oppStrength = L.opponentStrength(profile);
-        var focus = L.focusConcept(profile, C.CONCEPTS, rand, lastFocus); lastFocus = focus;
-        var frustration = 0, hit = 0;
+        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet);
+        var met = [];
+        var frustration = 0;
         var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
         var player = synthetic(truth, rand, oppStrength);
         var mentor = function (pos, scored, last) {
+          var want = met.length >= M.DEFAULTS.chancesPerGame ? null : list.filter(function (k) { return met.indexOf(k) < 0; });
           var r = M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored,
-            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, focus) }, { wBait: wBait });
+            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want) }, { wBait: wBait });
           if (r.why === 'bait') baitPicks++;
           return r.uci;
         };
@@ -147,17 +149,20 @@ function bait(games) {
           if (o) {
             chances++; if (o.found) found++;
             profile = L.recordOpportunity(profile, o.concept, o.difficulty, o.found);
-            if (o.concept === focus) { focusHits++; hit = 1; }
+            if (list.indexOf(o.concept) >= 0) { listHits++; if (met.indexOf(o.concept) < 0) met.push(o.concept); }
           }
         });
-        gamesWithHit += hit;
+        distinct += met.length;
+        if (met.length >= 2) games2++;
+        lastMet = met.length ? met.slice() : null;
         var sc = playerWhite ? r : 1 - r;
         scores.push(sc);
         profile = L.recordResult(profile, sc);
       }
       var avg = scores.reduce(function (a, b) { return a + b; }, 0) / scores.length;
-      console.log('true ' + truth + ' wBait ' + wBait + ': focus chances ' + focusHits + ' (' + gamesWithHit + '/' + games + ' games), all chances ' + chances +
-        ', found ' + found + ', bait picks ' + baitPicks + ', score ' + avg.toFixed(2) + ', edge ' + profile.edge);
+      console.log('true ' + truth + ' wBait ' + wBait + ': shortlist chances ' + listHits + ', distinct patterns met ' + (distinct / games).toFixed(2) +
+        ' a game, games with 2+ ' + games2 + '/' + games + ', all chances ' + chances + ', found ' + found + ', bait picks ' + baitPicks +
+        ', score ' + avg.toFixed(2) + ', edge ' + profile.edge);
     });
   });
 }

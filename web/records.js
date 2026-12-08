@@ -11,7 +11,9 @@
  *   { v: 1, id, profile, started, ended, device,
  *     start: FEN, moves: [uci...], player: 0|8,
  *     strength, playerStrength,            // opponent's and player's at start
- *     focus, focusWhy: { rating, difficulty, chance, seen, found } | null,
+ *     shortlist: [names], why: { name: { rating, difficulty, chance, seen, found } },
+ *     focus (= shortlist[0], older records), focusWhy (its why),
+ *     met: [names]                         // shortlist patterns the player met
  *     result: '1-0'|'0-1'|'1/2-1/2'|null, reason, score (0..1), abandoned,
  *     plies: [{ i, loss, best, of, opp? }]  // the player's scored moves
  *     bait: [ply index...] }                // opponent moves chosen as bait
@@ -29,7 +31,14 @@
 
   function newId() { return 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
 
-  // Why this game's focus was chosen, from the profile at the start.
+  // Why each shortlist pattern was chosen, from the profile at the start.
+  function whyAll(profile, list, catalogue) {
+    var out = {};
+    (list || []).forEach(function (k) { var w = focusWhy(profile, k, catalogue); if (w) out[k] = w; });
+    return out;
+  }
+
+  // Why one pattern was chosen, from the profile at the start.
   function focusWhy(profile, focus, catalogue) {
     if (!focus || !catalogue[focus]) return null;
     var c = (profile.concepts || {})[focus] || null, d = catalogue[focus].rating;
@@ -58,7 +67,8 @@
       started: g.id, ended: opts.ended || Date.now(), device: opts.device || null,
       start: g.start, moves: (g.moves || []).slice(), player: g.player,
       strength: g.strength, playerStrength: g.playerStrength || null,
-      focus: g.focus || null, focusWhy: g.focusWhy || null,
+      focus: g.focus || (g.shortlist && g.shortlist[0]) || null, focusWhy: g.focusWhy || null,
+      shortlist: (g.shortlist || (g.focus ? [g.focus] : [])).slice(), why: g.why || null, met: (g.met || []).slice(),
       result: over ? over.result : null, reason: over ? over.reason : 'abandoned',
       score: over ? over.score : null, abandoned: !over,
       plies: plies, bait: bait
@@ -76,7 +86,8 @@
       rec.plies.forEach(function (x) { if (x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
       p = L.recordResult(p, rec.score);
     }
-    if (rec.focus) p.lastFocus = rec.focus;
+    if (rec.met && rec.met.length) p.lastFocus = rec.met.slice();
+    else if (rec.focus) p.lastFocus = rec.focus;
     return p;
   }
 
@@ -117,7 +128,7 @@
     return out.sort(byEnd);
   }
 
-  var api = { V: V, fromGame: fromGame, apply: apply, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy };
+  var api = { V: V, fromGame: fromGame, apply: apply, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy, whyAll: whyAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessRecords = api;
 })(typeof window !== 'undefined' ? window : this);

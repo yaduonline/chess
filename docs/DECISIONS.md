@@ -233,3 +233,15 @@ cited methods (accuracy → rating after Regan & Haworth 2011; best-matching
 Maia-2 bucket after McIlroy-Young et al. 2020) and shows a range, never a
 single "official" number. _Revisit:_ when real players compare it with
 their Lichess or chess.com ratings.
+
+**D31. A shortlist of up to 10 patterns per game, aiming for 2–3 chances
+(replaces D26's single focus).** Yadnyesh, 2026-12-08: one pattern a game
+is too narrow. Before each game the learner draws up to 10 patterns without
+replacement, weighted by `chance·(1 − chance)` (most ready first; patterns
+met last game damped ×0.3). During play the bait applies to any shortlist
+pattern the player hasn't met yet this game, and stops once they have met
+`chancesPerGame` (3) different ones, so a game is never a tactics drill.
+Each record keeps the shortlist, why each pattern was on it, and which
+were met. _Revisit:_ when the catalogue grows past ~20 (then the shortlist
+should also respect teaching order), and with real play data on how many
+chances a game holds.

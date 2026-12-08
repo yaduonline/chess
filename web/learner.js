@@ -42,10 +42,13 @@
     // Expected find rate = 1 / (1 + 10^((difficulty - rating) / 400)).
     conceptK: 40,            // update size per opportunity. Guess.
     conceptStartOffset: 0,   // new concept rating = strength + offset
-    // Focus concept for a game: the one the player is nearest to finding
-    // half the time. Weight = chance·(1 − chance), so concepts they always
-    // find or never find are rarely chosen. Last game's focus is damped so
-    // games vary (spacing). Guess.
+    // Shortlist for a game (D31): up to shortlistSize patterns, drawn
+    // without replacement with weight chance·(1 − chance), so patterns the
+    // player finds about half the time lead and ones they always or never
+    // find trail. Patterns they met last game are damped (spacing). The
+    // mentor aims for chancesPerGame of them during play. Guesses; Yadnyesh
+    // asked for ~10 candidates and 2-3 chances a game (2026-12-08).
+    shortlistSize: 10,
     focusRepeat: 0.3,
     focusFloor: 0.02          // every concept keeps a small chance
   };
@@ -169,23 +172,36 @@
     return 1 / (1 + Math.pow(10, (difficulty - r) / 400));
   }
 
-  // Pick this game's focus concept. `catalogue` is concepts.js CONCEPTS
-  // ({ name: { rating } }), `rand` a 0..1 generator, `last` last game's focus.
-  function focusConcept(profile, catalogue, rand, last, opts) {
+  // This game's shortlist of patterns, most ready first. `catalogue` is
+  // concepts.js CONCEPTS ({ name: { rating } }), `rand` a 0..1 generator,
+  // `last` the patterns met last game (array, or one name, or null).
+  function shortlist(profile, catalogue, rand, last, opts) {
     var cfg = merge(DEFAULTS, opts);
-    var names = Object.keys(catalogue), w = [], total = 0;
-    names.forEach(function (k) {
+    var lastSet = [].concat(last || []);
+    var pool = Object.keys(catalogue).map(function (k) {
       var c = findChance(profile, k, catalogue[k].rating);
-      var x = Math.max(cfg.focusFloor, c * (1 - c)) * (k === last ? cfg.focusRepeat : 1);
-      w.push(x); total += x;
+      return { k: k, w: Math.max(cfg.focusFloor, c * (1 - c)) * (lastSet.indexOf(k) >= 0 ? cfg.focusRepeat : 1) };
     });
-    var r = rand() * total;
-    for (var i = 0; i < names.length; i++) { r -= w[i]; if (r <= 0) return names[i]; }
-    return names[names.length - 1];
+    var out = [];
+    while (pool.length && out.length < cfg.shortlistSize) {
+      var total = 0, i;
+      for (i = 0; i < pool.length; i++) total += pool[i].w;
+      var r = rand() * total;
+      for (i = 0; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; }
+      out.push(pool[i].k);
+      pool.splice(i, 1);
+    }
+    return out;
+  }
+
+  // The single most ready pattern (the shortlist's head).
+  function focusConcept(profile, catalogue, rand, last, opts) {
+    return shortlist(profile, catalogue, rand, last, merge(opts || {}, { shortlistSize: 1 }))[0];
   }
 
   var api = {
     focusConcept: focusConcept,
+    shortlist: shortlist,
     recordOpportunity: recordOpportunity,
     findChance: findChance,
     DEFAULTS: DEFAULTS,

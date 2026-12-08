@@ -15,7 +15,7 @@
  *    move; take a mate in one as a person of that strength would.
  * 5. Pick by softmax over U = wHuman·log P_human + wFlow·Flow, seeded.
  * 6. Teaching term (M2): U += wBait when, after the move, the player has a
- *    chance whose idea is this game's focus concept, worth baitMin..baitMax
+ *    chance whose idea is on this game's shortlist (D31), worth baitMin..baitMax
  *    cp. Checked only for the top baitCandidates moves (each needs a small
  *    search, supplied by turn.js as ctx.bait). The gift bound still applies,
  *    so a bait never gives away more than the opponent's strength allows.
@@ -88,6 +88,9 @@
     baitMin: 80,
     baitMax: 350,
     baitCandidates: 6,
+    // Stop baiting once the player has met this many shortlist chances in
+    // the game (D31; Yadnyesh asked for 2-3). Guess, checked in sim bait.
+    chancesPerGame: 3,
     // Frustration rises when the player loses a lot in one move, decays
     // otherwise. Gemini used "eval drop > 5.0"; we use a smooth version.
     frustrationBlunder: 250, // cp loss that starts to count

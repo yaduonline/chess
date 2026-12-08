@@ -119,6 +119,17 @@ async function main() {
   check(sa.game.moves[2] === 'd2d4', 'A continued from B\'s move (' + sa.game.moves.join(' ') + ')');
   await a.page.screenshot({ path: '/tmp/qa/sync-resumed.png' });
 
+  // B adds its own passkey (here: a second virtual authenticator on B).
+  await b.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: b.auth });
+  b.auth = (await b.cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
+  await openAccount(b);
+  await b.page.locator('#acctBtns button', { hasText: 'Add a passkey' }).click();
+  await b.page.waitForFunction(function () { return /Passkey added/.test(document.getElementById('acctText').textContent); }, null, { timeout: 10000 }).catch(function () {});
+  check(/now has 2 passkeys/.test(await b.page.textContent('#acctText')), 'B added a second passkey to the account');
+  var kc = await env.DB.prepare('SELECT COUNT(*) n FROM passkeys').first();
+  check(kc.n === 2, 'the server has 2 passkeys for the account');
+  await b.page.click('#closeProfiles');
+
   // Rename on A; B picks the new name up on its next sync.
   await openAccount(a);
   await a.page.locator('#acctBtns button', { hasText: 'Change name' }).click();

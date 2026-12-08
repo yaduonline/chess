@@ -94,6 +94,29 @@
       assert.equal((await call(e, 'POST', '/api/name', { name: 'X' })).status, 401);
     },
 
+    'api: a second passkey (another device) signs in to the same account': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var pc = await device(mod, 'guavachess.com');
+      var o = await call(e, 'POST', '/api/passkey/options', {}, s.token);
+      assert.equal(o.status, 200);
+      assert.equal(o.body.publicKey.user.id, s.account.id);
+      assert.equal(o.body.publicKey.excludeCredentials[0].id, s.dev.id, 'the existing passkey is excluded');
+      var v = await call(e, 'POST', '/api/passkey/verify', { challengeId: o.body.challengeId, credential: await pc.create(o.body) }, s.token);
+      assert.equal(v.status, 200, JSON.stringify(v.body));
+      assert.equal(v.body.passkeys, 2);
+      var lo = await call(e, 'POST', '/api/login/options', {});
+      var l = await call(e, 'POST', '/api/login/verify', { challengeId: lo.body.challengeId, credential: await pc.get(lo.body) });
+      assert.equal(l.body.account.id, s.account.id);
+      assert.equal((await call(e, 'GET', '/api/me', null, l.body.token)).body.passkeys, 2);
+      // Adding needs a session, and a challenge from that same account.
+      assert.equal((await call(e, 'POST', '/api/passkey/options', {})).status, 401);
+      var other = await signUp(e, mod);
+      var o2 = await call(e, 'POST', '/api/passkey/options', {}, other.token);
+      var x = await device(mod, 'guavachess.com');
+      assert.equal((await call(e, 'POST', '/api/passkey/verify', { challengeId: o2.body.challengeId, credential: await x.create(o2.body) }, s.token)).status, 400);
+    },
+
     'api: rejects a bad signature, a wrong origin and a wrong relying party': async function () {
       var e = env(), mod = await worker();
       var s = await signUp(e, mod);

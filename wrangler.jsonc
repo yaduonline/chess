@@ -2,14 +2,12 @@
   // guavachess.com: static assets only, like strawberryguavalabs.com.
   // No Worker script, no build step. Serves the web/ folder.
   // The name must match the Worker that Workers Builds was set up with.
+  // The guavachess.com domain is attached in the Cloudflare dashboard (like
+  // the main site), not here: the build token cannot manage zone routes.
   "name": "chess",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [
-    { "pattern": "guavachess.com", "custom_domain": true },
-    { "pattern": "www.guavachess.com", "custom_domain": true }
-  ],
   "assets": {
     "directory": "./web",
     "not_found_handling": "404-page"

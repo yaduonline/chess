@@ -171,6 +171,22 @@
     }
     return round(0);
   };
+  // Change the account's name; the profile follows on every device.
+  Client.prototype.rename = function (store, name, rpId) {
+    return this.call('POST', '/name', { name: name }, store.account.token).then(function (res) {
+      var a = store.account;
+      a.name = res.account.name;
+      store.profiles[a.profile] = R.rebuild(res.account.identity, store.records);
+      // Let the password manager show the new name on the passkey too
+      // (WebAuthn Signal API, where the browser has it).
+      try {
+        if (root.PublicKeyCredential && root.PublicKeyCredential.signalCurrentUserDetails) {
+          root.PublicKeyCredential.signalCurrentUserDetails({ rpId: rpId, userId: a.id, name: a.name, displayName: a.name }).catch(function () {});
+        }
+      } catch (e) { /* not supported */ }
+      return res.account;
+    });
+  };
   Client.prototype.logout = function (store) { return this.call('POST', '/logout', null, store.account.token).catch(function () {}); };
   Client.prototype.remove = function (store) { return this.call('DELETE', '/account', null, store.account.token); };
 

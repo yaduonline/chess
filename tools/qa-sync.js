@@ -76,10 +76,13 @@ async function main() {
   await tapMove(a, 'e2', 'e4');
   await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
   await openAccount(a);
+  check(await a.page.inputValue('#acctName') === 'Ann', 'Create account asks for a name (prefilled with the player\'s name)');
+  await a.page.fill('#acctName', 'Ann B');
   await a.page.click('#acctBtns button.primary');
   await a.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
   sa = await store(a);
-  check(!!sa.account && sa.account.profile === p.id, 'A created an account with a passkey');
+  check(!!sa.account && sa.account.profile === p.id && sa.account.name === 'Ann B', 'A created an account named Ann B with a passkey');
+  check(/Signed in as Ann B/.test(await a.page.textContent('#acctText')), 'A shows who is signed in');
   var rows = await env.DB.prepare('SELECT COUNT(*) n FROM records').first();
   check(rows.n === 2, 'A\'s 2 games are in the account (' + rows.n + ')');
   await a.page.screenshot({ path: '/tmp/qa/sync-account.png' });
@@ -94,7 +97,10 @@ async function main() {
   var b = await device('B', null);
   for (var c of creds) await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.auth, credential: c });
   await openAccount(b);
-  await b.page.click('#acctBtns button:not(.primary)');
+  check(await b.page.inputValue('#acctName') === '', 'a fresh device does not suggest "You" as a name');
+  await b.page.click('#acctBtns button.primary');
+  check(/Type the name/.test(await b.page.textContent('#acctText')), 'Create account without a name asks for one');
+  await b.page.locator('#acctBtns button', { hasText: 'Sign in with your passkey' }).click();
   await b.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
   await b.page.waitForTimeout(500);
   var sb = await store(b);
@@ -112,6 +118,20 @@ async function main() {
   sa = await store(a);
   check(sa.game.moves[2] === 'd2d4', 'A continued from B\'s move (' + sa.game.moves.join(' ') + ')');
   await a.page.screenshot({ path: '/tmp/qa/sync-resumed.png' });
+
+  // Rename on A; B picks the new name up on its next sync.
+  await openAccount(a);
+  await a.page.locator('#acctBtns button', { hasText: 'Change name' }).click();
+  await a.page.fill('#acctName', 'Yad');
+  await a.page.locator('#acctBtns button', { hasText: 'Save' }).click();
+  await a.page.waitForFunction(function () { return /Signed in as Yad/.test(document.getElementById('acctText').textContent); }, null, { timeout: 10000 }).catch(function () {});
+  check(/Signed in as Yad/.test(await a.page.textContent('#acctText')), 'A renamed the account to Yad');
+  await b.page.evaluate(function () { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await b.page.waitForTimeout(800);
+  sb = await store(b);
+  check(sb.account.name === 'Yad' && sb.profiles[p.id].name === 'Yad', 'B shows the new name after syncing');
+  await a.page.screenshot({ path: '/tmp/qa/sync-renamed.png' });
+  await a.page.click('#closeProfiles');
 
   // Delete the account from A.
   await openAccount(a);

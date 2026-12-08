@@ -12,6 +12,7 @@
  *   POST /api/login/verify      { challengeId, credential } → { token, account }
  *   GET  /api/me                                    → { account }
  *   POST /api/sync              { cursor, records, game? } → { cursor, records, more, game, identity }
+ *   POST /api/name              { name }            → { account } (rename)
  *   POST /api/logout
  *   DELETE /api/account                             (deletes everything)
  *
@@ -276,6 +277,15 @@ async function sync(env, a, req) {
   };
 }
 
+async function rename(env, a, req) {
+  const name = String(req.name || '').trim().slice(0, LIMITS.name);
+  if (!name) fail(400, 'name needed');
+  const ident = JSON.parse(a.identity);
+  ident.name = name;
+  await env.DB.prepare('UPDATE accounts SET name = ?, identity = ? WHERE id = ?').bind(name, JSON.stringify(ident), a.id).run();
+  return { account: publicAccount(await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first()) };
+}
+
 async function deleteAccount(env, a) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM records WHERE account = ?').bind(a.id),
@@ -299,6 +309,7 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/login/verify') out = await loginVerify(env, await body(request));
     else if (request.method === 'GET' && path === '/api/me') out = { account: publicAccount((await sessionAccount(env, request)).account) };
     else if (request.method === 'POST' && path === '/api/sync') { const s = await sessionAccount(env, request); out = await sync(env, s.account, await body(request)); }
+    else if (request.method === 'POST' && path === '/api/name') out = await rename(env, (await sessionAccount(env, request)).account, await body(request));
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);
     else fail(404, 'not found');

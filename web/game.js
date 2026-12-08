@@ -584,7 +584,7 @@
 
   // ---------- account and sync (D27-D29, sync.js) ----------
 
-  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '';
+  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '', renaming = false;
   var canAccount = Y.available(location, navigator);
 
   function syncSoon(ms) {
@@ -636,17 +636,45 @@
     return b;
   }
 
+  function nameField(value, label) {
+    var i = document.createElement('input');
+    i.id = 'acctName'; i.maxLength = 24; i.value = value || ''; i.placeholder = 'Your name';
+    i.setAttribute('aria-label', label);
+    i.autocomplete = 'username';
+    return i;
+  }
+
   function renderAccount() {
     var t = $('acctText'), row = $('acctBtns');
     row.innerHTML = '';
     if (!canAccount) {
-      t.textContent = 'To keep your games on all your devices, play at guavachess.com and sign in there.';
+      t.textContent = 'To keep your games on all your devices, play at guavachess.com and create an account there.';
       return;
     }
     var a = store.account;
     if (a) {
       var when = a.at ? ' Last synced ' + new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '';
-      t.textContent = 'Signed in as ' + a.name + '. Your games follow you to any device where you sign in.' + when + (acctMsg ? ' ' + acctMsg : '');
+      t.innerHTML = '';
+      t.appendChild(document.createTextNode('Signed in as '));
+      var b = document.createElement('b'); b.textContent = a.name; t.appendChild(b);
+      t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when + (acctMsg ? ' ' + acctMsg : '')));
+      // Accounts made before names were asked for are called "You": ask.
+      if (a.name === 'You' && !renaming) { renaming = true; acctMsg = 'Choose the name you want to play under.'; }
+      if (renaming) {
+        var input = nameField(a.name === 'You' ? '' : a.name, 'New name');
+        row.appendChild(input);
+        var saveName = function () {
+          var n = input.value.trim();
+          if (!n) { input.focus(); return; }
+          client.rename(store, n, location.hostname.replace(/^www\./, '')).then(function () { renaming = false; acctMsg = ''; save(); renderProfiles(); render(); }, failed);
+        };
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveName(); });
+        row.appendChild(button('Save', saveName, true));
+        row.appendChild(button('Cancel', function () { renaming = false; renderAccount(); }));
+        setTimeout(function () { input.focus(); input.select(); }, 0);
+        return;
+      }
+      row.appendChild(button('Change name', function () { renaming = true; renderAccount(); }));
       row.appendChild(button('Sync now', function () { syncNow(); }));
       row.appendChild(button('Sign out', function () { client.logout(store); Y.unlink(store); save(); renderProfiles(); }));
       var del = button('Delete account', function () {
@@ -657,16 +685,27 @@
       return;
     }
     var p = profile();
-    t.textContent = 'Sign in with a passkey (Face ID, Touch ID or your device PIN) to keep your games on all your devices. No email, no password. ' +
-      (p && p.games ? 'The ' + p.games + (p.games === 1 ? ' game' : ' games') + ' you played here as ' + p.name + ' come with you.' : '') + (acctMsg ? ' ' + acctMsg : '');
+    t.textContent = 'Keep your games on all your devices. Pick a name; instead of a password, your device saves a passkey you unlock with your fingerprint, face or PIN ' +
+      '(iCloud Keychain, Google Password Manager or Windows Hello). No email needed.' +
+      (p && p.games ? ' The ' + p.games + (p.games === 1 ? ' game' : ' games') + ' played here as ' + p.name + ' come with you.' : '') + (acctMsg ? ' ' + acctMsg : '');
+    var field = nameField(p && p.name !== 'You' ? p.name : '', 'Your name');
+    row.appendChild(field);
     row.appendChild(button('Create account', function () {
+      var n = field.value.trim();
+      if (!n) { acctMsg = 'Type the name you want to play under first.'; renderAccount(); $('acctName').focus(); return; }
       var p = profile();
-      client.register(p.name, R.identityOf(p)).then(function (res) { signedIn(res, null); }, failed);
+      p.name = n;
+      client.register(n, R.identityOf(p)).then(function (res) { signedIn(res, null); }, failed);
     }, true));
-    row.appendChild(button('Sign in', function () {
+    var signIn = document.createElement('p');
+    signIn.className = 'muted';
+    signIn.appendChild(document.createTextNode('Already have an account? '));
+    var link = button('Sign in with your passkey', function () {
       var from = store.current;
       client.login().then(function (res) { signedIn(res, from); }, failed);
-    }));
+    });
+    signIn.appendChild(link);
+    row.appendChild(signIn);
   }
 
   function renderProfiles() {

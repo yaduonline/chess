@@ -81,6 +81,19 @@
       assert.equal(again.status, 400);
     },
 
+    'api: renaming an account changes its name and its profile identity': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var r = await call(e, 'POST', '/api/name', { name: '  Yad  ' }, s.token);
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.account.name, 'Yad');
+      assert.equal(r.body.account.identity.name, 'Yad');
+      var sy = await call(e, 'POST', '/api/sync', { cursor: 0, records: [] }, s.token);
+      assert.equal(sy.body.identity.name, 'Yad');
+      assert.equal((await call(e, 'POST', '/api/name', { name: ' ' }, s.token)).status, 400);
+      assert.equal((await call(e, 'POST', '/api/name', { name: 'X' })).status, 401);
+    },
+
     'api: rejects a bad signature, a wrong origin and a wrong relying party': async function () {
       var e = env(), mod = await worker();
       var s = await signUp(e, mod);

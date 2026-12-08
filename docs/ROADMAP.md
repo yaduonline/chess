@@ -63,5 +63,14 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Rating estimate with range (two methods), phase scores 0–10, pattern
   record, why each game's focus was chosen, past games with replay.
 
+## M9 — Principles, not only tactics (catalogue doc, 2026-12-08)
+- Split the evaluation into named terms (centre, development, king safety,
+  pawn structure, piece activity, passed pawns, endgame king).
+- Name every move by the term it gained or lost against the best move;
+  per-principle ratings; principles join the shortlist. Opening principles
+  first. Defensive side of tactics ("you walked into a fork") too.
+- Grow the tactic catalogue toward the 36 in the review doc
+  (https://claude.ai/artifact/M8ANV3YuRuxy75GCVgfcBS) after a teacher's pass.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.

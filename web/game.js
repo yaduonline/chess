@@ -67,10 +67,10 @@
   function newGame() {
     ensureProfile();
     var p = profile();
-    // This game's teaching focus: a pattern the player is nearly ready to
-    // see. The opponent quietly prefers moves that leave one on the board.
-    var focus = L.focusConcept(p, C.CONCEPTS, Math.random, p.lastFocus);
-    p.lastFocus = focus;
+    // This game's shortlist (D31): patterns the player is nearly ready to
+    // see. The opponent quietly prefers moves that leave one on the board,
+    // until the player has met M.DEFAULTS.chancesPerGame of them.
+    var list = L.shortlist(p, C.CONCEPTS, Math.random, p.lastFocus);
     store.game = {
       id: Date.now(),
       start: E.START_FEN,
@@ -79,8 +79,9 @@
       player: p.games % 2 === 0 ? E.WHITE : E.BLACK,
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
-      focus: focus,
-      focusWhy: R.focusWhy(p, focus, C.CONCEPTS),
+      shortlist: list,
+      why: R.whyAll(p, list, C.CONCEPTS),
+      met: [],
       cruising: L.recentScore(p) > p.targetScore + 0.15,
       frustration: 0,
       seed: (Math.random() * 4294967296) >>> 0,
@@ -128,19 +129,33 @@
     return req.id;
   }
 
+  // Shortlist patterns still wanted this game (older saved games: focus).
+  function wanted(g) {
+    var met = g.met || [];
+    if (met.length >= M.DEFAULTS.chancesPerGame) return null;
+    var list = g.shortlist || (g.focus ? [g.focus] : []);
+    return list.filter(function (k) { return met.indexOf(k) < 0; });
+  }
+
+  function noteChance(g, opp) {
+    if (!opp || !g.shortlist || g.shortlist.indexOf(opp.concept) < 0) return;
+    g.met = g.met || [];
+    if (g.met.indexOf(opp.concept) < 0) g.met.push(opp.concept);
+  }
+
   function askOpponent(kind, playerUci, posBefore) {
     var g = store.game, gameId = g.id, started = Date.now();
     busy = true; render();
     var id = runTurn({
       kind: kind, pos: posBefore || pos, playerUci: playerUci,
-      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: g.focus || null }
+      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: wanted(g) }
     }, function (r) {
       if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
       if (kind === 'reply') {
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; }
         last.bestUci = r.bestUci;
-        if (r.opportunity) last.opp = r.opportunity;
+        if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
         g.frustration = r.frustration;
       }
       g.seed = r.seed;
@@ -179,7 +194,7 @@
         busy = false;
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }
-        if (r.opportunity) last.opp = r.opportunity;
+        if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
         afterMove();
       });
       return;

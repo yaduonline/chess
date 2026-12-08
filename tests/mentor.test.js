@@ -175,6 +175,31 @@
       assert.equal(T.baitFor(pos, null), null);
     },
 
+    'learner: shortlist ranks ready patterns first, no repeats, damps last game': function () {
+      var cat = { a: { rating: 200 }, b: { rating: 800 }, c: { rating: 850 }, d: { rating: 2400 } };
+      var p = L.newProfile('x'), rand = M.rng(3), head = { a: 0, b: 0, c: 0, d: 0 };
+      for (var i = 0; i < 200; i++) {
+        var s = L.shortlist(p, cat, rand, null);
+        assert.equal(s.length, 4);
+        assert.equal(s.slice().sort().join(''), 'abcd', 'each once');
+        head[s[0]]++;
+      }
+      assert.ok(head.b + head.c > 3 * (head.a + head.d), JSON.stringify(head));
+      assert.equal(L.shortlist(p, cat, rand, null, { shortlistSize: 2 }).length, 2);
+      var damp = { b: 0 };
+      for (i = 0; i < 200; i++) if (L.shortlist(p, cat, rand, ['b', 'c'])[0] === 'b') damp.b++;
+      assert.ok(damp.b < head.b, 'met last game is damped');
+    },
+
+    'bait: any pattern on the list counts': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');
+      var a4 = E.fromUCI(pos, 'a8a4');
+      assert.ok(T.baitFor(pos, ['pin', 'hanging'])(a4) >= 150);
+      assert.equal(T.baitFor(pos, ['pin', 'fork'])(a4), 0);
+      assert.equal(T.baitFor(pos, []), null);
+    },
+
     'learner: strength mapping round-trips': function () {
       [400, 1000, 1800].forEach(function (s) { assert.ok(Math.abs(L.strengthFor(L.acplFor(s)) - s) < 1e-6); });
     }

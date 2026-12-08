@@ -21,7 +21,7 @@
     }
     return {
       id: 1000 + n, start: 'start', moves: plies.map(function (p) { return p.uci; }), plies: plies,
-      player: 0, strength: 800, playerStrength: 800, focus: 'fork',
+      player: 0, strength: 800, playerStrength: 800, shortlist: ['fork', 'pin'], met: n % 2 === 0 ? ['fork'] : [],
       over: opts.abandoned ? null : { result: score === 1 ? '1-0' : '0-1', reason: 'checkmate', score: score }
     };
   }
@@ -41,7 +41,7 @@
       assert.equal(JSON.stringify(strip(q)), JSON.stringify(strip(p)));
       assert.equal(q.games, 8);
       assert.ok(q.concepts.fork.seen === 7, 'abandoned game teaches nothing: ' + q.concepts.fork.seen);
-      assert.equal(q.lastFocus, 'fork');
+      assert.equal(JSON.stringify(q.lastFocus), JSON.stringify(p.lastFocus));
     },
 
     'record keeps what the report card needs': function () {
@@ -51,6 +51,7 @@
       assert.equal(r.plies[3].opp.concept, 'fork');
       assert.equal(JSON.stringify(r.bait), '[5]');
       assert.equal(r.moves.length, 20);
+      assert.equal(r.shortlist.join(), 'fork,pin'); assert.equal(r.focus, 'fork'); assert.equal(r.met.join(), 'fork');
       assert.ok(!r.abandoned && r.score === 1);
       var a = R.fromGame(game(3, 0, { abandoned: true }), 'pX');
       assert.ok(a.abandoned && a.score === null && a.reason === 'abandoned');
@@ -64,6 +65,8 @@
       assert.equal(w.seen, 2); assert.equal(w.found, 1); assert.equal(w.difficulty, 900);
       assert.ok(w.chance > 0 && w.chance < 1);
       assert.equal(R.focusWhy(p, null, C.CONCEPTS), null);
+      var all = R.whyAll(p, ['fork', 'pin', 'nope'], C.CONCEPTS);
+      assert.equal(Object.keys(all).join(), 'fork,pin');
     },
 
     'old profiles keep their history as a base; new ones start clean': function () {

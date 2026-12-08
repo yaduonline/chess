@@ -30,9 +30,8 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   screen, soothing desaturated colours, keyboard + mouse + touch, works on a
   phone at 360px wide, respects `prefers-reduced-motion`.
 - **Apps are thin shells.** iOS and Android wrap `web/` in a web view, like
-  Guava Merge. Native code only for haptics and storage bridging. The apps
-  are paid once: no subscriptions, no ads; network only for account sync
-  (D27). Native code only for haptics, storage and passkey sign-in (D29).
+  Guava Merge. The apps are paid once: no subscriptions, no ads; network
+  only for account sync (D27). Native code only for haptics, storage and passkey sign-in (D29).
 - **Cloud only when needed, and then Cloudflare.** The game is static files
   on guavachess.com. The only backend is accounts and sync: a Worker + D1
   on the same Cloudflare account (DECISIONS D22, D27). No chess on servers.

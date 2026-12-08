@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -27,9 +27,17 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1) return s;
+      if (s && s.v === 1) {
+        // Game records (D28): profiles from before records keep their
+        // totals as a frozen base that the records build on.
+        if (!s.records) {
+          s.records = [];
+          Object.keys(s.profiles || {}).forEach(function (id) { s.profiles[id] = R.migrate(s.profiles[id], false); });
+        }
+        return s;
+      }
     } catch (e) { /* fresh start */ }
-    return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false };
+    return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false, records: [] };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* full or private */ } }
   function profile() { return store.profiles[store.current]; }
@@ -72,6 +80,7 @@
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
       focus: focus,
+      focusWhy: R.focusWhy(p, focus, C.CONCEPTS),
       cruising: L.recentScore(p) > p.targetScore + 0.15,
       frustration: 0,
       seed: (Math.random() * 4294967296) >>> 0,
@@ -141,7 +150,7 @@
         busy = false;
         if (r.opp) {
           g.moves.push(r.opp.uci);
-          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best });
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined });
           pos = E.play(pos, r.opp.uci);
           haptic('move');
         }
@@ -210,14 +219,7 @@
     var g = store.game, p = profile();
     var score = result === '1/2-1/2' ? 0.5 : ((result === '1-0') === (g.player === E.WHITE) ? 1 : 0);
     g.over = { result: result, reason: reason, score: score };
-    g.plies.forEach(function (x) {
-      if (x.by === 'p' && typeof x.loss === 'number') p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of || 2 });
-    });
-    g.plies.forEach(function (x) {
-      if (x.by === 'p' && x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found);
-    });
-    p = L.recordResult(p, score);
-    store.profiles[p.id] = p;
+    endRecord(g, p);
     save(); render();
     haptic(score === 1 ? 'win' : 'end');
     var tp = turningPoint();
@@ -229,6 +231,20 @@
     $('replayBtn').style.display = tp ? '' : 'none';
     $('replayBtn').onclick = function () { startReplay(tp); };
     setTimeout(function () { openCard('endCard'); }, 500);
+  }
+
+  // Turn the game into an immutable record and fold it into the profile
+  // (records.js; the same fold rebuilds profiles from synced records).
+  function endRecord(g, p) {
+    var rec = R.fromGame(g, p.id, { device: deviceName() });
+    store.records.push(rec);
+    p = R.apply(p, rec);
+    store.profiles[p.id] = p;
+  }
+
+  function deviceName() {
+    var ua = navigator.userAgent || '';
+    return /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'web';
   }
 
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -534,7 +550,7 @@
       return;
     }
     // An abandoned game counts as a loss for flow, gently: half weight.
-    if (inProgress) { var p = L.recordResult(profile(), 0.25); store.profiles[p.id] = p; }
+    if (inProgress) endRecord(g, profile());
     $('newBtn').textContent = 'New game';
     newGame();
   }

@@ -146,8 +146,9 @@
   }
 
   // The player had a chance to use `concept` (difficulty `difficulty`) and
-  // either found it or not. Returns a new profile.
-  function recordOpportunity(profile, concept, difficulty, found, opts) {
+  // either found it or not. Returns a new profile. `at` (ms) is when; game
+  // records pass their end time so a rebuilt profile matches (D28).
+  function recordOpportunity(profile, concept, difficulty, found, opts, at) {
     var cfg = merge(DEFAULTS, opts);
     var p = merge(profile);
     p.concepts = merge(profile.concepts || {});
@@ -156,7 +157,7 @@
     c.r = Math.round(c.r + cfg.conceptK * ((found ? 1 : 0) - expected));
     c.seen++;
     if (found) c.found++;
-    c.last = Date.now();
+    c.last = at || Date.now();
     p.concepts[concept] = c;
     return p;
   }

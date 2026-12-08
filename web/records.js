@@ -1,0 +1,123 @@
+/*
+ * Guava Chess — game records (DECISIONS D28).
+ *
+ * A player's state is the set of their finished games. Each game becomes an
+ * immutable record when it ends (or is abandoned), and the profile
+ * (strength, edge, per-pattern ratings) is computed by folding the records
+ * in time order through learner.js. Sync (M7) only has to exchange records:
+ * two devices with the same records compute the same profile.
+ *
+ * record v1:
+ *   { v: 1, id, profile, started, ended, device,
+ *     start: FEN, moves: [uci...], player: 0|8,
+ *     strength, playerStrength,            // opponent's and player's at start
+ *     focus, focusWhy: { rating, difficulty, chance, seen, found } | null,
+ *     result: '1-0'|'0-1'|'1/2-1/2'|null, reason, score (0..1), abandoned,
+ *     plies: [{ i, loss, best, of, opp? }]  // the player's scored moves
+ *     bait: [ply index...] }                // opponent moves chosen as bait
+ *
+ * Profiles made before records existed keep their old totals as `base`, and
+ * the fold starts from there.
+ *
+ * No DOM.
+ */
+(function (root) {
+  'use strict';
+  var L = typeof require !== 'undefined' ? require('./learner.js') : root.ChessLearner;
+
+  var V = 1;
+
+  function newId() { return 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
+
+  // Why this game's focus was chosen, from the profile at the start.
+  function focusWhy(profile, focus, catalogue) {
+    if (!focus || !catalogue[focus]) return null;
+    var c = (profile.concepts || {})[focus] || null, d = catalogue[focus].rating;
+    return {
+      rating: c ? c.r : profile.strength, difficulty: d,
+      chance: Math.round(L.findChance(profile, focus, d) * 100) / 100,
+      seen: c ? c.seen : 0, found: c ? c.found : 0
+    };
+  }
+
+  // Build a record from the game object game.js keeps (store.game).
+  function fromGame(g, profileId, opts) {
+    opts = opts || {};
+    var plies = [], bait = [];
+    (g.plies || []).forEach(function (x, i) {
+      if (x.by === 'p' && typeof x.loss === 'number') {
+        var r = { i: i, loss: x.loss, best: x.best, of: x.of || 2 };
+        if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain };
+        plies.push(r);
+      }
+      if (x.by === 'o' && x.bait) bait.push(i);
+    });
+    var over = g.over || null;
+    return {
+      v: V, id: opts.id || newId(), profile: profileId,
+      started: g.id, ended: opts.ended || Date.now(), device: opts.device || null,
+      start: g.start, moves: (g.moves || []).slice(), player: g.player,
+      strength: g.strength, playerStrength: g.playerStrength || null,
+      focus: g.focus || null, focusWhy: g.focusWhy || null,
+      result: over ? over.result : null, reason: over ? over.reason : 'abandoned',
+      score: over ? over.score : null, abandoned: !over,
+      plies: plies, bait: bait
+    };
+  }
+
+  // Fold one record into a profile, exactly as game.js used to at the end
+  // of a game. An abandoned game counts only as a gentle loss for flow.
+  function apply(profile, rec) {
+    var p = profile;
+    if (rec.abandoned) {
+      p = L.recordResult(p, 0.25);
+    } else {
+      rec.plies.forEach(function (x) { p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of }); });
+      rec.plies.forEach(function (x) { if (x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
+      p = L.recordResult(p, rec.score);
+    }
+    if (rec.focus) p.lastFocus = rec.focus;
+    return p;
+  }
+
+  function byEnd(a, b) { return (a.ended - b.ended) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
+
+  // Recompute a profile from its identity (id, name, created, base?) and
+  // all of its records, in any order. Unknown record versions are skipped.
+  function rebuild(identity, records) {
+    var p = identity.base ? JSON.parse(JSON.stringify(identity.base)) : L.newProfile(identity.name);
+    p.id = identity.id; p.name = identity.name; p.created = identity.created;
+    if (identity.base) p.base = identity.base;
+    records.filter(function (r) { return r.v === V && r.profile === identity.id; }).sort(byEnd)
+      .forEach(function (r) { p = apply(p, r); });
+    return p;
+  }
+
+  // The part of a profile that is not derived from records.
+  function identityOf(profile) {
+    var id = { id: profile.id, name: profile.name, created: profile.created };
+    if (profile.base) id.base = profile.base;
+    return id;
+  }
+
+  // Profiles from before records: freeze what they learned as `base`.
+  function migrate(profile, hasRecords) {
+    if (hasRecords || profile.base || !profile.games) return profile;
+    var p = JSON.parse(JSON.stringify(profile));
+    var base = JSON.parse(JSON.stringify(profile));
+    delete base.base;
+    p.base = base;
+    return p;
+  }
+
+  // Union of two record lists by id (sync, M7).
+  function union(a, b) {
+    var seen = {}, out = [];
+    a.concat(b).forEach(function (r) { if (!seen[r.id]) { seen[r.id] = 1; out.push(r); } });
+    return out.sort(byEnd);
+  }
+
+  var api = { V: V, fromGame: fromGame, apply: apply, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ChessRecords = api;
+})(typeof window !== 'undefined' ? window : this);

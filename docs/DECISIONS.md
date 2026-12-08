@@ -63,3 +63,21 @@ figures; the flow dial is checked by simulation.** See docs/SIMULATIONS.md.
 The pool keeps the long tail of unlikely moves, because those are the
 blunders that make weak play weak; trimming it made the opponent much
 stronger than its nominal rating.
+
+**D14. iOS app is a SwiftUI + WKWebView shell that bundles `web/` at build
+time and serves it from a private `guava://` scheme.** Same approach as Guava
+Merge (one codebase, D2). We use a custom scheme instead of `file://` so that
+the web worker and `localStorage` behave as they do on the website. The
+project uses Xcode 16 synchronised folders, so adding a Swift file needs no
+project edits. _Revisit:_ if a worker under the custom scheme turns out
+unreliable on some iOS version (the game already falls back to the main
+thread).
+
+**D15. Push to main and deploy without asking.** Yadnyesh authorised this
+on 2026-12-08 and won't review code. The factory's reviewer and QA roles
+(docs/FACTORY.md) are therefore mandatory before every merge.
+
+**D16. The `guavachess.com` domain is attached in the Cloudflare dashboard,
+not in `wrangler.jsonc`.** The Workers Builds token failed the build when
+routes were in the config. The main site does the same. The Worker is named
+`chess`, which is what the Cloudflare import created.

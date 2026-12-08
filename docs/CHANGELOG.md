@@ -9,3 +9,5 @@
   to the main thread); title no longer wraps on a 360px phone; the replay's
   first frame highlights the move that set up the chance; the back link is
   hidden inside the apps.
+- guavachess.com is live from `main` through Cloudflare Workers Builds.
+- iOS app shell (`apps/ios`), not yet built on a Mac.

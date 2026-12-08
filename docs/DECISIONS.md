@@ -1,0 +1,51 @@
+# Decisions log
+
+Newest last. Each: what, why, what would make us revisit. "Assumed" means
+made without asking, to keep moving; Yadnyesh can overturn any of them.
+
+**D1. Follow Strawberry Guava Labs `games/prompt.md` over the Gemini design.**
+Vanilla JS folder, no deps, no build, engine without DOM, tests in Node and
+browser, site theme, `.game-back`. Gemini's Swift/Rust/SQLite/CoreML stack is
+dropped. _Revisit:_ never for the web build; only if a native-only feature
+is ever needed in the apps.
+
+**D2. One codebase for web and apps; apps are web-view shells.** Same as
+Guava Merge (`window.webkit.messageHandlers.haptic`, `window.AndroidBridge`).
+_Revisit:_ if search speed in the web view is too slow on old phones.
+
+**D3. Write our own chess engine; no Stockfish.** Stockfish is GPLv3; a paid
+App Store app shipping it must be GPL with source, and App Store terms are
+widely held (FSF) to conflict with the GPL. It is also an external
+dependency. Our users are mostly under ~1800, where a shallow alpha-beta
+search sees the tactics that matter. _Revisit:_ if we need >2000 strength or
+we decide to open-source the whole app under GPL.
+
+**D4. Learner model is Elo-style per concept, not BKT.** See PLAN §2.
+_Revisit:_ if simulations show per-concept ratings don't converge.
+
+**D5. Player strength comes from move quality, not results.** Results are
+shaped by our own adaptation. _Revisit:_ never; results still drive flow.
+
+**D6. Maia-2 is the human-move model, from M3; runtime undecided.** MIT
+licence (Maia-1 GPL, Maia-3 AGPL excluded). Running it needs onnxruntime-web
+(MIT, a vendored dependency) or our own inference code (no dependency, more
+work). Decide at M3 with a size/latency spike.
+
+**D7. Web is free to play; apps are paid once.** (Assumed.) Matches the other
+games on the site. _Revisit:_ if the web version should be a demo instead.
+
+**D8. No cloud in v1; Google Cloud when a server or large file host is
+needed.** The site itself is static on Cloudflare today; we don't move it.
+First likely GCP use: hosting a Maia-2 model file over Cloudflare's 25 MiB
+asset limit. Yadnyesh has authorised creating whatever Google Cloud
+projects and services are needed (2026-12-08). _Revisit:_ at M3.
+
+**D9. Initial target score 55% (draws half), adaptive per player.** No chess
+research gives a number; 55% leans toward "winnable" for motivation. Tuned by
+simulation and the player's own streaks. _Revisit:_ after real play.
+
+**D10. Development repo is `yaduonline/chess`; ship by copying `web/` into
+`strawberryguavalabs/games/chess/`.** Same pattern as Guava Grove.
+
+**D11. Working title "Chess".** (Assumed.) A real name can come later; the
+site's other games have short one-word names.

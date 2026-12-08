@@ -1,0 +1,44 @@
+# Chess — game prompt
+
+_Working title. In development; see `docs/ROADMAP.md`. This file describes the
+game as it will ship and is kept current as pieces land._
+
+A game of chess against an opponent who adapts to you. It plays like a person
+around your level, keeps games close and winnable, and keeps steering into
+positions with something you are nearly ready to see. No lessons, no puzzles,
+no ratings to chase.
+
+## Rules
+- Standard chess: castling, en passant, promotion (you pick the piece),
+  check, checkmate, stalemate, fifty-move rule, threefold repetition,
+  insufficient material.
+- You play White or Black (alternating by default).
+
+## The opponent
+- Plays human-like moves at a strength set from how well you have been
+  playing, not from wins and losses.
+- Keeps your score near a target (55% to start, draws count half), easing off
+  after a rough patch and pushing harder when you are cruising.
+- Never hangs a piece for free once you are past the beginner stage; it helps
+  by choosing messier, fightable positions instead.
+- The How to play page says plainly that the opponent adapts to you.
+
+## Features
+- Profiles on this device, by name only. No accounts.
+- One takeback per move pair.
+- At the end: one turning point, replayable on the board in a few seconds.
+- Game saved after every move and restored on launch.
+
+## Controls
+- Tap a piece, tap a square; or drag. Keyboard: arrows move a cursor, Enter
+  picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
+
+## Visual design
+- Site theme tokens in the three-state shape, `.game-back` link, full screen.
+- Board in muted sage and cream; pieces drawn as SVG.
+
+## Structure
+- `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
+- `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM.
+- `game.js`: drawing, input, storage, native bridge.
+- `tests/run.js` in Node; `tests/index.html` in a browser.

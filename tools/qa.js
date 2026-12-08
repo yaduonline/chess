@@ -50,6 +50,32 @@ async function playOne(page, label, maxMoves) {
   return 'cut';
 }
 
+// Maia-2 in a real browser: the worker loads it, and one forward pass on the
+// main thread is timed (the worker runs the same code).
+async function maiaCheck(browser, base) {
+  var ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  var page = await ctx.newPage(), errors = [];
+  page.on('pageerror', function (e) { errors.push(e.message); });
+  await page.goto(base);
+  try {
+    await page.waitForFunction(function () { return document.documentElement.getAttribute('data-maia'); }, null, { timeout: 60000 });
+  } catch (e) { errors.push('Maia-2 status never reported'); }
+  var state = await page.evaluate(function () { return document.documentElement.getAttribute('data-maia'); });
+  if (state !== 'ready') errors.push('Maia-2 ' + state);
+  await page.addScriptTag({ url: 'maia.js' });
+  var ms = await page.evaluate(async function () {
+    var buf = await (await fetch('maia/maia2-rapid.q8.bin')).arrayBuffer();
+    var model = window.ChessMaia.load(buf), pos = window.ChessEngine.fromFEN('r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 6');
+    var times = [];
+    for (var i = 0; i < 6; i++) { var t = performance.now(); window.ChessMaia.policy(model, pos, 1500, 1500); times.push(performance.now() - t); }
+    times.sort(function (a, b) { return a - b; });
+    return Math.round(times[3]);
+  });
+  console.log((errors.length ? 'FAIL ' : 'ok   ') + 'maia: ' + state + ', ' + ms + ' ms a move (median, this machine)');
+  if (errors.length) failures.push('maia: ' + errors.join(' | '));
+  await ctx.close();
+}
+
 async function run(browser, url, size, scheme, tag, init) {
   var ctx = await browser.newContext({ viewport: size, colorScheme: scheme });
   var page = await ctx.newPage();
@@ -90,6 +116,7 @@ async function run(browser, url, size, scheme, tag, init) {
   var base = 'http://localhost:' + server.address().port + '/index.html';
   var browser = await chromium.launch();
   try {
+    await maiaCheck(browser, base);
     await run(browser, base, { width: 360, height: 740 }, 'light', 'phone-light');
     await run(browser, base, { width: 360, height: 740 }, 'dark', 'phone-dark');
     await run(browser, base, { width: 1280, height: 800 }, 'light', 'desktop-light');

@@ -140,6 +140,7 @@
     .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
     .card p { margin: 6px 0; line-height: 1.45; color: var(--ink); }
     .card .muted { color: var(--muted); font-size: .9rem; }
+    .card a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     .card .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
     .promo { display: flex; gap: 6px; justify-content: center; }
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
@@ -193,6 +194,7 @@
         <p><b>Your opponent adapts to you.</b> It plays like a person near your level and keeps games close: a little tougher when you are winning easily, a little gentler after a rough patch. It never breaks the rules and never sees anything you can't.</p>
         <p>It doesn't hand you pieces. When a game goes badly it plays more openly, so you have chances to fight back.</p>
         <p>After each game you get one moment worth a second look. That's all: no lessons, no ratings.</p>
+        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device; nothing you play is sent anywhere.</p>
         <p class="muted">Keys: arrows move, Enter picks up and drops, Esc cancels, U takes back, F flips, N new game.</p>
         <div class="row"><button class="btn primary" id="closeHelp">Play</button></div>
       </div></div>

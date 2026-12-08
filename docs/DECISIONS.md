@@ -149,3 +149,33 @@ to match the board. Files are served as `<img>` from `web/pieces/`
 (each SVG keeps its own gradient ids, which would clash inline). MIT notice
 kept in `web/pieces/LICENSE`. _Revisit:_ if we commission our own set, or
 the shadow or outline reads badly on a phone in dark mode.
+**D24. Maia-2 runs in our own plain-JavaScript inference code, with int8
+weights served as one static file (settles D6's runtime question).**
+`web/maia.js` is ~300 lines: im2col convolutions, int8 linear layers with a
+scale per output row, layer norm, attention, exact GELU. It matches
+onnxruntime on the fp32 model within 0.03 in move probability on in-game
+positions (`tests/maia.test.js`) and takes ~240 ms a move in V8 on a cloud
+CPU, in the worker, after the search. The weights are 20.4 MiB, under
+Cloudflare's 25 MiB per-file limit, so no R2 is needed (D19, D22). The
+alternative, vendoring onnxruntime-web (MIT), would be faster with WASM SIMD
+but adds ~10 MB of third-party runtime and a dependency the house rules
+forbid. Weights came from the MIT ONNX export in npm `maia2-js@1.0.3`
+because Google Drive (the official checkpoint) is unreachable from the build
+environment; provenance and checks in `tools/maia2/README.md`. Maia-2 is
+not used before ply 10: it was trained on positions after each game's first
+10 plies and its opening moves are odd (it prefers 1.Nf3 and 1.Na3 to 1.e4).
+The game never waits for the model: until it loads, or if it can't (from
+`file://`, offline first visit, out of memory), the old prior plays.
+_Revisit:_ if a mid-range phone takes over 1 s a move (then: WASM SIMD
+kernel or onnxruntime-web), or if we get the official checkpoint and it
+differs.
+
+**D25. Maia-2 is the opponent's human prior; everything else in the mentor
+stays.** The search still scores every move, and the gift bound, mate
+handling and flow cap still act on those scores; only `P_human` changes
+from a softmax over search scores to Maia-2's probabilities at the
+opponent's nominal strength (self) and the player's estimate (opponent).
+Below Maia-2's lowest bucket (under 1100) its probabilities are flattened
+as `p^(1/τ)`, `τ = 1 + (1100 − s) / maiaFlatten`, so a 400 is looser than a
+1000. Synthetic players in `tests/sim.js --maia` use the same prior, which
+makes them more human than before. _Revisit:_ with real play data.

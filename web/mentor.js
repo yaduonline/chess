@@ -5,7 +5,9 @@
  * 2. A human-like prior turns scores into "how likely is a person of strength
  *    X to play this": a softmax whose temperature grows as strength falls,
  *    plus small nudges toward natural moves (recaptures, checks, developing)
- *    and away from odd ones. Maia-2 replaces this prior in M3.
+ *    and away from odd ones. When Maia-2 is loaded (maia.js, from ply
+ *    maiaFromPly) its move probabilities are the prior instead, flattened
+ *    below its lowest rating bucket.
  * 3. A flow term stops the opponent pressing too hard when the player is
  *    having a rough game (frustration), by penalising moves that would leave
  *    it further ahead than a cap. It never asks the opponent to throw.
@@ -42,6 +44,19 @@
     bonusCheck: 0.3,
     bonusDevelop: 0.3,       // minor piece off the back rank, first 12 plies
     penaltyRetreatHome: 0.4, // a piece going back to its own back rank
+    // Maia-2 prior (DECISIONS D24, D25). Maia-2 is trained on positions after
+    // the first 10 plies of each game (maia2 config first_n_moves: 10), so
+    // its opening moves are not human; before this ply we keep the prior above.
+    maiaFromPly: 10,
+    // Maia-2's lowest bucket is "under 1100". Below maiaFloor we flatten its
+    // probabilities as p^(1/τ), τ = 1 + (maiaFloor - s) / maiaFlatten, so a
+    // 400 plays looser than an 1000. maiaFlatten from tests/sim.js calibrate
+    // (docs/SIMULATIONS.md, 2026-12-08 Maia-2).
+    maiaFloor: 1100,
+    maiaFlatten: 700,
+    // A move Maia gives ~0 still gets this probability, so the long tail of
+    // human mistakes stays reachable at low strength. Guess.
+    maiaMinProb: 0.0005,
     // The pool keeps the long tail: at low strength the many unlikely moves
     // together ARE the blunders that make weak play weak. A tight pool made
     // the opponent far stronger than its nominal strength (sim, 2026-12-08).
@@ -121,25 +136,40 @@
   }
 
   // Probability a person of `strength` plays each move. `scored` comes from
-  // search.scoreMoves(pos). Returns [{ move, uci, score, logp, p }] in the
-  // same order as `scored`.
-  function humanPolicy(pos, scored, strength, lastMove, opts) {
+  // search.scoreMoves(pos). `prior` (optional) maps UCI → Maia-2 probability
+  // for this position at this strength. Returns [{ move, uci, score, logp, p }]
+  // in the same order as `scored`.
+  function humanPolicy(pos, scored, strength, lastMove, opts, prior) {
     var cfg = merge(DEFAULTS, opts);
-    var T = temperatureFor(strength, cfg);
-    var work = E.clone(pos);
-    var best = scored[0].score;
-    var logits = scored.map(function (s) {
-      // Mate scores are huge; squash so temperature still means something.
-      var sc = S.isMateScore(s.score) ? (s.score > 0 ? 2000 : -2000) : s.score;
-      var b = S.isMateScore(best) ? (best > 0 ? 2000 : -2000) : best;
-      return (sc - b) / T + naturalness(work, s.move, lastMove, cfg);
-    });
+    var logits;
+    if (prior) {
+      var tau = strength < cfg.maiaFloor ? 1 + (cfg.maiaFloor - strength) / cfg.maiaFlatten : 1;
+      logits = scored.map(function (s) {
+        return Math.log(Math.max(cfg.maiaMinProb, prior[s.uci] || 0)) / tau;
+      });
+    } else {
+      var T = temperatureFor(strength, cfg);
+      var work = E.clone(pos);
+      var best = scored[0].score;
+      logits = scored.map(function (s) {
+        // Mate scores are huge; squash so temperature still means something.
+        var sc = S.isMateScore(s.score) ? (s.score > 0 ? 2000 : -2000) : s.score;
+        var b = S.isMateScore(best) ? (best > 0 ? 2000 : -2000) : best;
+        return (sc - b) / T + naturalness(work, s.move, lastMove, cfg);
+      });
+    }
     var max = Math.max.apply(null, logits), sum = 0;
     var ps = logits.map(function (l) { var e = Math.exp(l - max); sum += e; return e; });
     return scored.map(function (s, i) {
       return { move: s.move, uci: s.uci, score: s.score, logp: Math.log(ps[i] / sum), p: ps[i] / sum };
     });
   }
+
+  // Plies played so far in this game (0 at the start position).
+  function plyOf(pos) { return (pos.fullmove - 1) * 2 + (pos.turn === E.BLACK ? 1 : 0); }
+
+  // Whether the Maia-2 prior applies in this position.
+  function usesMaia(pos, opts) { return plyOf(pos) >= merge(DEFAULTS, opts).maiaFromPly; }
 
   function sample(items, weightOf, rand) {
     var total = 0, i;
@@ -155,13 +185,14 @@
     var cfg = merge(DEFAULTS, opts);
     var scored = (opts && opts.scored) || S.scoreMoves(pos, { nodes: cfg.searchNodes, depth: cfg.searchDepth });
     if (!scored.length) return null;
-    var pol = humanPolicy(pos, scored, strength, opts && opts.lastMove, cfg);
+    var pol = humanPolicy(pos, scored, strength, opts && opts.lastMove, cfg, opts && opts.prior);
     var pick = sample(pol, function (x) { return x.p; }, rand);
     return { move: pick.move, uci: pick.uci, scored: scored };
   }
 
   // The opponent's move.
-  // ctx: { strength, frustration (0..1), cruising (bool), rand, lastMove, scored? }
+  // ctx: { strength, frustration (0..1), cruising (bool), rand, lastMove,
+  //        scored?, prior? (UCI → Maia-2 probability) }
   // Returns { move, uci, scored, why } — `why` is for tests and debugging.
   function chooseMove(pos, ctx, opts) {
     var cfg = merge(DEFAULTS, opts);
@@ -176,7 +207,7 @@
       return { move: best.move, uci: best.uci, scored: scored, why: 'mate-in-one' };
     }
 
-    var pol = humanPolicy(pos, scored, strength, ctx.lastMove, cfg);
+    var pol = humanPolicy(pos, scored, strength, ctx.lastMove, cfg, ctx.prior);
     var gift = interp(cfg.giftTable, strength);
     var f = Math.max(0, Math.min(1, ctx.frustration || 0));
     var cap = ctx.cruising ? Infinity : cfg.capMax - (cfg.capMax - cfg.capMin) * f;
@@ -195,7 +226,7 @@
     });
     var maxU = Math.max.apply(null, pool.map(function (x) { return x.u; }));
     var pick = sample(pool, function (x) { return Math.exp((x.u - maxU) / cfg.temperature); }, rand);
-    return { move: pick.move, uci: pick.uci, scored: scored, why: 'policy', cap: cap, gift: gift, pool: pool.length };
+    return { move: pick.move, uci: pick.uci, scored: scored, why: 'policy', maia: !!ctx.prior, cap: cap, gift: gift, pool: pool.length };
   }
 
   // Frustration after a player move that lost `loss` centipawns.
@@ -212,6 +243,8 @@
     interp: interp,
     temperatureFor: function (s, opts) { return temperatureFor(s, merge(DEFAULTS, opts)); },
     humanPolicy: humanPolicy,
+    plyOf: plyOf,
+    usesMaia: usesMaia,
     humanMove: humanMove,
     chooseMove: chooseMove,
     updateFrustration: updateFrustration

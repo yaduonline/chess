@@ -16,7 +16,10 @@ no ratings to chase.
 
 ## The opponent
 - Plays human-like moves at a strength set from how well you have been
-  playing, not from wins and losses.
+  playing, not from wins and losses. From the tenth ply on, "human-like"
+  means Maia-2 (MIT), a model of what people at each rating play, running
+  on the device; before that, and whenever the model isn't loaded, a
+  search-based prior plays.
 - Keeps your score near a target (55% to start, draws count half), easing off
   after a rough patch and pushing harder when you are cruising.
 - Never hangs a piece for free once you are past the beginner stage; it helps
@@ -42,6 +45,7 @@ no ratings to chase.
 ## Structure
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
+- `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `pieces/`: the twelve piece SVGs and their MIT licence.

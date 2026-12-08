@@ -66,6 +66,7 @@
       plies: [],
       player: p.games % 2 === 0 ? E.WHITE : E.BLACK,
       strength: Math.round(L.opponentStrength(p)),
+      playerStrength: Math.round(p.strength),
       cruising: L.recentScore(p) > p.targetScore + 0.15,
       frustration: 0,
       seed: (Math.random() * 4294967296) >>> 0,
@@ -86,7 +87,12 @@
   try {
     if (location.protocol !== 'file:' && window.Worker) {
       worker = new Worker('worker.js');
-      worker.onmessage = function (e) { var job = pending[e.data.id]; delete pending[e.data.id]; if (job) job.cb(e.data.result); };
+      worker.onmessage = function (e) {
+        // { maia: 'ready' | 'unavailable' } says whether Maia-2 loaded; kept
+        // on <html data-maia> for QA. The game plays the same either way.
+        if (e.data.maia) { document.documentElement.setAttribute('data-maia', e.data.maia); return; }
+        var job = pending[e.data.id]; delete pending[e.data.id]; if (job) job.cb(e.data.result);
+      };
       // If the worker dies (blocked by a web view, out of memory), finish the
       // waiting turns on the main thread so the game never hangs.
       worker.onerror = function (e) {
@@ -113,7 +119,7 @@
     busy = true; render();
     var id = runTurn({
       kind: kind, pos: posBefore || pos, playerUci: playerUci,
-      ctx: { strength: g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed }
+      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed }
     }, function (r) {
       if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
       if (kind === 'reply') {
@@ -155,7 +161,7 @@
     if (st.over) {
       // Still score the move for the learner, then finish.
       busy = true; render();
-      runTurn({ kind: 'reply', pos: before, playerUci: uci, ctx: { strength: g.strength, frustration: g.frustration, seed: g.seed } }, function (r) {
+      runTurn({ kind: 'reply', pos: before, playerUci: uci, ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, seed: g.seed } }, function (r) {
         busy = false;
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }

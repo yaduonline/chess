@@ -1,6 +1,8 @@
 // Self-play simulator. Not part of `node tests/run.js` (it is slow); run:
 //   node tests/sim.js calibrate        ACPL of synthetic players by strength
 //   node tests/sim.js flow [games]     synthetic players vs the mentor
+// Add --maia to give both sides the Maia-2 prior from ply 10 (slow: ~0.25 s a
+// move; run one strength per process with --only=1500 to use every core).
 // Synthetic players use mentor.humanMove at a fixed "true" strength, so they
 // are only as human as our prior. Results go in docs/SIMULATIONS.md.
 'use strict';
@@ -8,6 +10,19 @@ var E = require('../web/engine.js');
 var S = require('../web/search.js');
 var M = require('../web/mentor.js');
 var L = require('../web/learner.js');
+var T = require('../web/turn.js');
+var MA = require('../web/maia.js');
+
+var args = process.argv.slice(2);
+var MAIA = null;
+if (args.indexOf('--maia') >= 0) {
+  var b = require('fs').readFileSync(require('path').join(__dirname, '../web/maia/maia2-rapid.q8.bin'));
+  MAIA = MA.load(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+}
+var onlyArg = args.filter(function (a) { return a.indexOf('--only=') === 0; })[0];
+var ONLY = onlyArg ? onlyArg.slice(7).split(',').map(Number) : null;
+function pick(list) { return ONLY ? ONLY : list; }
+function prior(pos, self, oppo) { return T.maiaPrior(pos, { strength: self, playerStrength: oppo }, MAIA); }
 
 var BUDGET = { searchNodes: 25000, searchDepth: 3 };
 var MAX_PLIES = 160;
@@ -34,16 +49,16 @@ function playGame(white, black, onMove) {
   return w > 300 ? 1 : w < -300 ? 0 : 0.5;
 }
 
-function synthetic(strength, rand) {
+function synthetic(strength, rand, oppStrength) {
   return function (pos, scored, last) {
-    return M.humanMove(pos, strength, rand, { scored: scored, lastMove: last }).uci;
+    return M.humanMove(pos, strength, rand, { scored: scored, lastMove: last, prior: prior(pos, strength, oppStrength || strength) }).uci;
   };
 }
 
 function calibrate() {
   var rand = M.rng(12345);
   var rows = [];
-  [300, 600, 900, 1200, 1500, 1800, 2100].forEach(function (s) {
+  pick([300, 600, 900, 1200, 1500, 1800, 2100]).forEach(function (s) {
     var losses = [];
     for (var g = 0; g < 4; g++) {
       playGame(synthetic(s, rand), synthetic(s, rand), function (c, pos, scored, uci) {
@@ -65,7 +80,7 @@ function calibrate() {
 
 function flow(games) {
   games = games || 30;
-  [500, 1000, 1500].forEach(function (truth) {
+  pick([500, 1000, 1500]).forEach(function (truth) {
     var rand = M.rng(truth * 7 + 1);
     var profile = L.newProfile('sim-' + truth);
     var scores = [];
@@ -74,9 +89,9 @@ function flow(games) {
       var oppStrength = L.opponentStrength(profile);
       var frustration = 0;
       var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
-      var player = synthetic(truth, rand);
+      var player = synthetic(truth, rand, oppStrength);
       var mentor = function (pos, scored, last) {
-        return M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored }).uci;
+        return M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored, prior: prior(pos, oppStrength, profile.strength) }).uci;
       };
       var playerColour = playerWhite ? E.WHITE : E.BLACK;
       var r = playGame(playerWhite ? player : mentor, playerWhite ? mentor : player, function (c, pos, scored, uci) {
@@ -97,7 +112,7 @@ function flow(games) {
   });
 }
 
-var cmd = process.argv[2];
+var cmd = args[0];
 if (cmd === 'calibrate') calibrate();
-else if (cmd === 'flow') flow(+process.argv[3] || 30);
+else if (cmd === 'flow') flow(+args[1] || 30);
 else console.log('usage: node tests/sim.js calibrate | flow [games]');

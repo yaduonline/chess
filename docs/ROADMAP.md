@@ -38,9 +38,11 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Optional "tension pulse" when a big chance is on the board (off by default).
 
 ## M3 — Human-like opponent with Maia-2
-- Decide runtime (D6): vendored onnxruntime-web vs our own inference code.
-- Quantised model, size and latency budget on a mid-range phone.
-- Below-1000 weakening on top of Maia's lowest bucket.
+- [x] Decide runtime (D6): our own inference code, `web/maia.js` (D24).
+- [x] Quantised model: int8, 20.4 MiB, one static file; ~240 ms a move in
+      V8 on a cloud CPU. Real mid-range phone timing still to check.
+- [x] Below-1100 weakening on top of Maia's lowest bucket (D25, simulated).
+- [x] Opponent uses Maia-2 from ply 10, search prior before (D24).
 
 ## M4 — Apps (iOS shell written 2026-12-08, awaiting first Xcode build)
 - iOS and Android web-view shells (like Guava Merge), haptics bridge,

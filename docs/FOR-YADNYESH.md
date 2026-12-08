@@ -14,3 +14,8 @@ Things only you can do, batched. Each has a recommendation; newest last.
    builds on `main` succeed. This is harmless, but to clear the red check,
    go to Workers & Pages → chess → Settings → Builds and turn off "Builds for
    non-production branches".
+4. **Play a few games on your phone at guavachess.com and tell me if the
+   opponent feels slow.** Since the Maia-2 update it thinks for about a
+   quarter of a second on a fast computer, longer on a phone. The first
+   visit downloads a 20 MB model (once). If replies take over a second,
+   I'll speed it up (D24 says how).

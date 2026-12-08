@@ -1,0 +1,222 @@
+/*
+ * Chess — the mentor: how the opponent picks its move.
+ *
+ * 1. Search scores every legal move (search.js scoreMoves).
+ * 2. A human-like prior turns scores into "how likely is a person of strength
+ *    X to play this": a softmax whose temperature grows as strength falls,
+ *    plus small nudges toward natural moves (recaptures, checks, developing)
+ *    and away from odd ones. Maia-2 replaces this prior in M3.
+ * 3. A flow term stops the opponent pressing too hard when the player is
+ *    having a rough game (frustration), by penalising moves that would leave
+ *    it further ahead than a cap. It never asks the opponent to throw.
+ * 4. Guardrails: never give away more than maxGift(strength) against the best
+ *    move; take a mate in one as a person of that strength would.
+ * 5. Pick by softmax over U = wHuman·log P_human + wFlow·Flow, seeded.
+ * M2 adds the teaching term (concept bait) to U.
+ *
+ * Every number lives in DEFAULTS with where it came from. Change one only
+ * with a tests/sim.js run that shows the effect (CLAUDE.md).
+ *
+ * No DOM.
+ */
+(function (root) {
+  'use strict';
+
+  var req = typeof require !== 'undefined';
+  var E = req ? require('./engine.js') : root.ChessEngine;
+  var S = req ? require('./search.js') : root.ChessSearch;
+
+  var DEFAULTS = {
+    // Search budget per opponent move. ~100-200 ms on a phone. Guess.
+    searchNodes: 120000,
+    searchDepth: 4,
+    // Human prior temperature (cp) at a given strength: T = tA * exp(-s/tB).
+    // 400 → ~255 cp, 1000 → ~125, 1500 → ~70, 2000 → ~38. Chosen so that
+    // synthetic players' average centipawn loss tracks published ACPL-by-
+    // rating curves roughly; calibrated in tests/sim.js. Guess until M3.
+    tempA: 600,
+    tempB: 850,
+    tempMin: 12,
+    // Natural-move nudges, in log-probability units. Guess.
+    bonusRecapture: 0.8,
+    bonusCheck: 0.3,
+    bonusDevelop: 0.3,       // minor piece off the back rank, first 12 plies
+    penaltyRetreatHome: 0.4, // a piece going back to its own back rank
+    // The pool keeps the long tail: at low strength the many unlikely moves
+    // together ARE the blunders that make weak play weak. A tight pool made
+    // the opponent far stronger than its nominal strength (sim, 2026-12-08).
+    candidates: 40,
+    minHumanProb: 0.002,
+    // Most an opponent move may give away against the best move (cp), by
+    // strength. A sanity bound against absurd moves, not a strength knob:
+    // natural blunders come from the prior. Guess, checked by tests/sim.js.
+    giftTable: [[400, 1000], [1000, 600], [1500, 350], [2000, 200]],
+    // Chance a person of this strength misses a mate in one. Guess.
+    missMateTable: [[400, 0.3], [800, 0.15], [1200, 0.05], [1600, 0.0]],
+    // Flow: when frustration is f (0..1), the opponent avoids moves that
+    // would put it more than cap(f) ahead: capMax at f=0 down to capMin.
+    capMax: 1500,
+    capMin: 200,
+    flowScale: 250,          // cp per unit of flow penalty (Gemini's 250)
+    wHuman: 1.0,
+    wFlow: 1.0,
+    temperature: 1.0,
+    // Frustration rises when the player loses a lot in one move, decays
+    // otherwise. Gemini used "eval drop > 5.0"; we use a smooth version.
+    frustrationBlunder: 250, // cp loss that starts to count
+    frustrationScale: 800,   // cp loss that adds a full 1.0
+    frustrationDecay: 0.85
+  };
+
+  function merge(a, b) {
+    var out = {}, k;
+    for (k in a) out[k] = a[k];
+    if (b) for (k in b) out[k] = b[k];
+    return out;
+  }
+
+  function interp(table, x) {
+    if (x <= table[0][0]) return table[0][1];
+    for (var i = 1; i < table.length; i++) {
+      if (x <= table[i][0]) {
+        var a = table[i - 1], b = table[i];
+        return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return table[table.length - 1][1];
+  }
+
+  // Small, fast, seedable random numbers (mulberry32). State is one integer
+  // so a game can save and resume it.
+  function rng(seed) {
+    var s = seed >>> 0;
+    var f = function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    f.state = function () { return s; };
+    return f;
+  }
+
+  function temperatureFor(strength, cfg) {
+    return Math.max(cfg.tempMin, cfg.tempA * Math.exp(-strength / cfg.tempB));
+  }
+
+  // Log-probability nudges for how natural a move looks.
+  function naturalness(pos, m, lastMove, cfg) {
+    var b = 0, us = pos.turn;
+    if (lastMove && m.captured && m.to === lastMove.to) b += cfg.bonusRecapture;
+    var t = m.piece & 7;
+    var homeRank = us === E.WHITE ? 0 : 7;
+    var plies = (pos.fullmove - 1) * 2 + (us === E.BLACK ? 1 : 0);
+    if (plies < 12 && (t === E.KNIGHT || t === E.BISHOP) && E.rankOf(m.from) === homeRank) b += cfg.bonusDevelop;
+    if (t !== E.KING && t !== E.PAWN && E.rankOf(m.to) === homeRank && E.rankOf(m.from) !== homeRank) b -= cfg.penaltyRetreatHome;
+    var u = E.makeFast(pos, m);
+    if (E.inCheck(pos)) b += cfg.bonusCheck;
+    E.unmake(pos, m, u);
+    return b;
+  }
+
+  // Probability a person of `strength` plays each move. `scored` comes from
+  // search.scoreMoves(pos). Returns [{ move, uci, score, logp, p }] in the
+  // same order as `scored`.
+  function humanPolicy(pos, scored, strength, lastMove, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var T = temperatureFor(strength, cfg);
+    var work = E.clone(pos);
+    var best = scored[0].score;
+    var logits = scored.map(function (s) {
+      // Mate scores are huge; squash so temperature still means something.
+      var sc = S.isMateScore(s.score) ? (s.score > 0 ? 2000 : -2000) : s.score;
+      var b = S.isMateScore(best) ? (best > 0 ? 2000 : -2000) : best;
+      return (sc - b) / T + naturalness(work, s.move, lastMove, cfg);
+    });
+    var max = Math.max.apply(null, logits), sum = 0;
+    var ps = logits.map(function (l) { var e = Math.exp(l - max); sum += e; return e; });
+    return scored.map(function (s, i) {
+      return { move: s.move, uci: s.uci, score: s.score, logp: Math.log(ps[i] / sum), p: ps[i] / sum };
+    });
+  }
+
+  function sample(items, weightOf, rand) {
+    var total = 0, i;
+    for (i = 0; i < items.length; i++) total += weightOf(items[i]);
+    var r = rand() * total;
+    for (i = 0; i < items.length; i++) { r -= weightOf(items[i]); if (r <= 0) return items[i]; }
+    return items[items.length - 1];
+  }
+
+  // A person of `strength`, no mentoring: used by the simulator as a
+  // synthetic player, and as the opponent's base behaviour.
+  function humanMove(pos, strength, rand, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var scored = (opts && opts.scored) || S.scoreMoves(pos, { nodes: cfg.searchNodes, depth: cfg.searchDepth });
+    if (!scored.length) return null;
+    var pol = humanPolicy(pos, scored, strength, opts && opts.lastMove, cfg);
+    var pick = sample(pol, function (x) { return x.p; }, rand);
+    return { move: pick.move, uci: pick.uci, scored: scored };
+  }
+
+  // The opponent's move.
+  // ctx: { strength, frustration (0..1), cruising (bool), rand, lastMove, scored? }
+  // Returns { move, uci, scored, why } — `why` is for tests and debugging.
+  function chooseMove(pos, ctx, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var scored = ctx.scored || S.scoreMoves(pos, { nodes: cfg.searchNodes, depth: cfg.searchDepth });
+    if (!scored.length) return null;
+    var rand = ctx.rand || Math.random;
+    var strength = ctx.strength;
+    var best = scored[0];
+
+    // Mate in one: a person of this strength usually sees it.
+    if (S.isMateScore(best.score) && S.mateIn(best.score) === 1 && rand() >= interp(cfg.missMateTable, strength)) {
+      return { move: best.move, uci: best.uci, scored: scored, why: 'mate-in-one' };
+    }
+
+    var pol = humanPolicy(pos, scored, strength, ctx.lastMove, cfg);
+    var gift = interp(cfg.giftTable, strength);
+    var f = Math.max(0, Math.min(1, ctx.frustration || 0));
+    var cap = ctx.cruising ? Infinity : cfg.capMax - (cfg.capMax - cfg.capMin) * f;
+
+    var pool = pol
+      .filter(function (x) { return x.p >= cfg.minHumanProb || x === pol[0]; })
+      .filter(function (x) { return S.isMateScore(best.score) ? true : best.score - x.score <= gift; })
+      .sort(function (a, b) { return b.p - a.p; })
+      .slice(0, cfg.candidates);
+    if (!pool.length) pool = [pol[0]];
+
+    pool.forEach(function (x) {
+      var ahead = S.isMateScore(x.score) ? (x.score > 0 ? 3000 : -3000) : x.score;
+      x.flow = -Math.max(0, ahead - cap) / cfg.flowScale;
+      x.u = cfg.wHuman * x.logp + cfg.wFlow * x.flow;
+    });
+    var maxU = Math.max.apply(null, pool.map(function (x) { return x.u; }));
+    var pick = sample(pool, function (x) { return Math.exp((x.u - maxU) / cfg.temperature); }, rand);
+    return { move: pick.move, uci: pick.uci, scored: scored, why: 'policy', cap: cap, gift: gift, pool: pool.length };
+  }
+
+  // Frustration after a player move that lost `loss` centipawns.
+  function updateFrustration(f, loss, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    f = (f || 0) * cfg.frustrationDecay;
+    if (loss > cfg.frustrationBlunder) f += (loss - cfg.frustrationBlunder) / cfg.frustrationScale;
+    return Math.max(0, Math.min(1, f));
+  }
+
+  var api = {
+    DEFAULTS: DEFAULTS,
+    rng: rng,
+    interp: interp,
+    temperatureFor: function (s, opts) { return temperatureFor(s, merge(DEFAULTS, opts)); },
+    humanPolicy: humanPolicy,
+    humanMove: humanMove,
+    chooseMove: chooseMove,
+    updateFrustration: updateFrustration
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ChessMentor = api;
+})(typeof window !== 'undefined' ? window : this);

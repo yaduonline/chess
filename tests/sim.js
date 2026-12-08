@@ -1,0 +1,103 @@
+// Self-play simulator. Not part of `node tests/run.js` (it is slow); run:
+//   node tests/sim.js calibrate        ACPL of synthetic players by strength
+//   node tests/sim.js flow [games]     synthetic players vs the mentor
+// Synthetic players use mentor.humanMove at a fixed "true" strength, so they
+// are only as human as our prior. Results go in docs/SIMULATIONS.md.
+'use strict';
+var E = require('../web/engine.js');
+var S = require('../web/search.js');
+var M = require('../web/mentor.js');
+var L = require('../web/learner.js');
+
+var BUDGET = { searchNodes: 25000, searchDepth: 3 };
+var MAX_PLIES = 160;
+
+function score(pos, n) { return S.scoreMoves(pos, { nodes: n || BUDGET.searchNodes, depth: BUDGET.searchDepth }); }
+
+// Plays one game. white/black are functions (pos, scored, lastMove) -> uci.
+// onMove(colour, pos, scored, uci) sees every move. Returns 1 / 0.5 / 0 for White.
+function playGame(white, black, onMove) {
+  var pos = E.newGame(), last = null;
+  for (var ply = 0; ply < MAX_PLIES; ply++) {
+    var st = E.status(pos);
+    if (st.over) return st.result === '1-0' ? 1 : st.result === '0-1' ? 0 : 0.5;
+    var scored = score(pos);
+    var side = pos.turn === E.WHITE ? white : black;
+    var uci = side(pos, scored, last);
+    if (onMove) onMove(pos.turn, pos, scored, uci);
+    last = E.fromUCI(pos, uci);
+    pos = E.play(pos, uci);
+  }
+  // Adjudicate long games by evaluation.
+  var ev = score(pos)[0];
+  var w = ev ? (pos.turn === E.WHITE ? ev.score : -ev.score) : 0;
+  return w > 300 ? 1 : w < -300 ? 0 : 0.5;
+}
+
+function synthetic(strength, rand) {
+  return function (pos, scored, last) {
+    return M.humanMove(pos, strength, rand, { scored: scored, lastMove: last }).uci;
+  };
+}
+
+function calibrate() {
+  var rand = M.rng(12345);
+  var rows = [];
+  [300, 600, 900, 1200, 1500, 1800, 2100].forEach(function (s) {
+    var losses = [];
+    for (var g = 0; g < 4; g++) {
+      playGame(synthetic(s, rand), synthetic(s, rand), function (c, pos, scored, uci) {
+        var q = L.moveQuality(scored, uci);
+        if (q && Math.abs(q.best) <= L.DEFAULTS.decidedEval && q.of > 1) losses.push(Math.min(q.loss, L.DEFAULTS.lossCap));
+      });
+    }
+    var acpl = losses.reduce(function (a, b) { return a + b; }, 0) / losses.length;
+    rows.push([s, acpl]);
+    console.log('strength ' + s + '  acpl ' + acpl.toFixed(1) + '  moves ' + losses.length + '  mapped ' + Math.round(L.strengthFor(acpl)));
+  });
+  // Least squares fit of ln(s) = ln(A) - acpl/B.
+  var n = rows.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  rows.forEach(function (r) { var x = r[1], y = Math.log(r[0]); sx += x; sy += y; sxx += x * x; sxy += x * y; });
+  var slope = (n * sxy - sx * sy) / (n * sxx - sx * sx), icpt = (sy - slope * sx) / n;
+  console.log('target acpl from learner curve: ' + rows.map(function (r) { return r[0] + '→' + L.acplFor(r[0]).toFixed(0); }).join(' '));
+  console.log('fit: acplA = ' + Math.round(Math.exp(icpt)) + ', acplB = ' + Math.round(-1 / slope));
+}
+
+function flow(games) {
+  games = games || 30;
+  [500, 1000, 1500].forEach(function (truth) {
+    var rand = M.rng(truth * 7 + 1);
+    var profile = L.newProfile('sim-' + truth);
+    var scores = [];
+    for (var g = 0; g < games; g++) {
+      var playerWhite = g % 2 === 0;
+      var oppStrength = L.opponentStrength(profile);
+      var frustration = 0;
+      var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
+      var player = synthetic(truth, rand);
+      var mentor = function (pos, scored, last) {
+        return M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored }).uci;
+      };
+      var playerColour = playerWhite ? E.WHITE : E.BLACK;
+      var r = playGame(playerWhite ? player : mentor, playerWhite ? mentor : player, function (c, pos, scored, uci) {
+        if (c !== playerColour) return;
+        var q = L.moveQuality(scored, uci);
+        profile = L.recordMove(profile, q);
+        if (q) frustration = M.updateFrustration(frustration, q.loss);
+      });
+      var s = playerWhite ? r : 1 - r;
+      scores.push(s);
+      profile = L.recordResult(profile, s);
+    }
+    var last = scores.slice(-Math.floor(games / 2));
+    var avg = function (a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; };
+    console.log('true ' + truth + ': estimate ' + profile.strength + ', edge ' + profile.edge +
+      ', score all ' + avg(scores).toFixed(2) + ', second half ' + avg(last).toFixed(2) +
+      '  [' + scores.map(function (x) { return x === 1 ? 'W' : x === 0 ? 'L' : 'D'; }).join('') + ']');
+  });
+}
+
+var cmd = process.argv[2];
+if (cmd === 'calibrate') calibrate();
+else if (cmd === 'flow') flow(+process.argv[3] || 30);
+else console.log('usage: node tests/sim.js calibrate | flow [games]');

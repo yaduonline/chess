@@ -1,0 +1,110 @@
+// Mentor and learner tests: the guardrails and the direction of every dial.
+(function (root) {
+  'use strict';
+  var req = typeof require !== 'undefined';
+  var E = req ? require('../web/engine.js') : root.ChessEngine;
+  var S = req ? require('../web/search.js') : root.ChessSearch;
+  var M = req ? require('../web/mentor.js') : root.ChessMentor;
+  var L = req ? require('../web/learner.js') : root.ChessLearner;
+  var assert = req ? require('./assert.js') : root.assert;
+
+  var FAST = { searchNodes: 20000, searchDepth: 3 };
+
+  var tests = {
+    'rng is deterministic per seed': function () {
+      var a = M.rng(42), b = M.rng(42);
+      for (var i = 0; i < 5; i++) assert.equal(a(), b());
+    },
+
+    'chooses a legal move': function () {
+      var pos = E.newGame();
+      var r = M.chooseMove(pos, { strength: 800, rand: M.rng(1) }, FAST);
+      assert.ok(E.fromUCI(pos, r.uci), 'legal: ' + r.uci);
+    },
+
+    'weaker strength means a flatter, more forgiving human prior': function () {
+      assert.ok(M.temperatureFor(400) > M.temperatureFor(1200));
+      assert.ok(M.temperatureFor(1200) > M.temperatureFor(2000));
+    },
+
+    'a strong opponent takes mate in one': function () {
+      var pos = E.fromFEN('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');
+      var rand = M.rng(7);
+      for (var i = 0; i < 10; i++) assert.equal(M.chooseMove(pos, { strength: 1800, rand: rand }, FAST).uci, 'd1d8');
+    },
+
+    'guardrail: a 1800 opponent never gives away more than its gift bound': function () {
+      // Lots of ways to blunder the queen here.
+      var pos = E.fromFEN('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4');
+      var scored = S.scoreMoves(pos, { nodes: 40000, depth: 3 });
+      var bound = M.interp(M.DEFAULTS.giftTable, 1800);
+      var rand = M.rng(99);
+      for (var i = 0; i < 40; i++) {
+        var r = M.chooseMove(pos, { strength: 1800, rand: rand, scored: scored }, FAST);
+        var s = scored.filter(function (x) { return x.uci === r.uci; })[0].score;
+        assert.ok(scored[0].score - s <= bound, r.uci + ' gives away ' + (scored[0].score - s));
+      }
+    },
+
+    'flow: a frustrated player meets an opponent that stops pressing': function () {
+      // White (opponent) is a rook up and can win more material.
+      var pos = E.fromFEN('r3k3/ppp2ppp/2n5/8/8/8/PPP2PPP/R2RK3 w - - 0 1');
+      var scored = S.scoreMoves(pos, { nodes: 40000, depth: 3 });
+      function avg(f) {
+        var rand = M.rng(5), t = 0;
+        for (var i = 0; i < 60; i++) {
+          var r = M.chooseMove(pos, { strength: 1400, frustration: f, rand: rand, scored: scored }, FAST);
+          t += scored.filter(function (x) { return x.uci === r.uci; })[0].score;
+        }
+        return t / 60;
+      }
+      var calm = avg(0), upset = avg(1);
+      assert.ok(upset < calm, 'frustrated ' + upset.toFixed(0) + ' vs calm ' + calm.toFixed(0));
+    },
+
+    'frustration rises on a blunder and fades': function () {
+      var f = M.updateFrustration(0, 900);
+      assert.ok(f > 0.5, 'after blunder ' + f);
+      var g = M.updateFrustration(f, 10);
+      assert.ok(g < f);
+      assert.equal(M.updateFrustration(0, 50), 0);
+    },
+
+    'learner: big losses lower the strength estimate, accurate play raises it': function () {
+      var p = L.newProfile('A');
+      var bad = p, good = p;
+      for (var i = 0; i < 30; i++) {
+        bad = L.recordMove(bad, { best: 0, score: -400, loss: 400, rank: 5, of: 20 });
+        good = L.recordMove(good, { best: 20, score: 20, loss: 0, rank: 0, of: 20 });
+      }
+      assert.ok(bad.strength < p.strength, 'bad ' + bad.strength);
+      assert.ok(good.strength > p.strength, 'good ' + good.strength);
+    },
+
+    'learner: moves in decided positions and forced moves are ignored': function () {
+      var p = L.newProfile('A');
+      assert.equal(L.recordMove(p, { best: 1500, score: 0, loss: 1500, rank: 3, of: 20 }), p);
+      assert.equal(L.recordMove(p, { best: 0, score: 0, loss: 0, rank: 0, of: 1 }), p);
+    },
+
+    'learner: winning streak makes the opponent stronger, losing streak weaker': function () {
+      var w = L.newProfile('A'), l = w;
+      for (var i = 0; i < 4; i++) { w = L.recordResult(w, 1); l = L.recordResult(l, 0); }
+      assert.ok(L.opponentStrength(w) > L.opponentStrength(l));
+      assert.ok(w.edge > 0 && l.edge < 0);
+      assert.equal(L.losingStreak(l), 4);
+    },
+
+    'learner: profile survives JSON': function () {
+      var p = L.recordResult(L.newProfile('Kid'), 0.5);
+      assert.equal(JSON.stringify(JSON.parse(JSON.stringify(p))), JSON.stringify(p));
+    },
+
+    'learner: strength mapping round-trips': function () {
+      [400, 1000, 1800].forEach(function (s) { assert.ok(Math.abs(L.strengthFor(L.acplFor(s)) - s) < 1e-6); });
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = tests;
+  else (root.TESTS = root.TESTS || {})['mentor.test.js'] = tests;
+})(typeof window !== 'undefined' ? window : this);

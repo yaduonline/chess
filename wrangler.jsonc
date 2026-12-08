@@ -1,0 +1,16 @@
+{
+  // guavachess.com: static assets only, like strawberryguavalabs.com.
+  // No Worker script, no build step. Serves the web/ folder.
+  "name": "guavachess",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "guavachess.com", "custom_domain": true },
+    { "pattern": "www.guavachess.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./web",
+    "not_found_handling": "404-page"
+  }
+}

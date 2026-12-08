@@ -3,16 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess tests</title>
+  <title>Guava Chess tests</title>
   <style>body{font:14px/1.5 ui-monospace,monospace;margin:1rem}.ok{color:#3f5b56}.fail{color:#9a4a3c}</style>
 </head>
 <body>
-  <h1>Chess tests</h1>
+  <h1>Guava Chess tests</h1>
   <pre id="out">Running…</pre>
   <!-- Same files the game loads, then the same test files Node runs. -->
   <script src="../web/engine.js"></script>
   <script src="assert.js"></script>
+  <script src="../web/search.js"></script>
+  <script src="../web/learner.js"></script>
+  <script src="../web/mentor.js"></script>
   <script src="engine.test.js"></script>
+  <script src="search.test.js"></script>
+  <script src="mentor.test.js"></script>
   <script>
     (function () {
       var out = [], passed = 0, failed = 0;

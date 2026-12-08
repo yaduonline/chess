@@ -1,4 +1,4 @@
-# Chess (working title) — Strawberry Guava Labs
+# Guava Chess — Strawberry Guava Labs
 
 A chess game you just play. The opponent adapts to you, game by game and move
 by move, so that you keep wanting to play and keep running into things you are
@@ -31,7 +31,7 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   Guava Merge. Native code only for haptics and storage bridging. The apps
   are paid once: no accounts, no subscriptions, no ads, no network.
 - **Cloud only when needed, and then Google Cloud.** v1 needs none: the web
-  game is static files on strawberryguavalabs.com.
+  game is static files on guavachess.com (Cloudflare, like the main site).
 
 ## Chess-specific rules
 
@@ -48,11 +48,13 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   No Stockfish or other GPL code (see DECISIONS D3). Maia-2 (MIT) is allowed
   with its notice kept; Maia-1 (GPL) and Maia-3 (AGPL) are not.
 
-## Shipping to the site
+## Shipping
 
-`web/` is copied to `strawberryguavalabs/games/chess/` (like Guava Grove,
-which is developed in its own repo and copied across). Change it here, then
-copy it. Update the site's `/games/` index and sitemap in that repo.
+`web/` is served at guavachess.com by Cloudflare Workers static assets
+(`wrangler.jsonc`, no build). strawberryguavalabs.com/games links to it; add
+the listing and sitemap entry in that repo. `web/` must also work when opened
+from disk or copied under `/games/chess/` on the main site, so use relative
+paths for the game's own files.
 
 ## Working in this repo
 

@@ -44,8 +44,22 @@ projects and services are needed (2026-12-08). _Revisit:_ at M3.
 research gives a number; 55% leans toward "winnable" for motivation. Tuned by
 simulation and the player's own streaks. _Revisit:_ after real play.
 
-**D10. Development repo is `yaduonline/chess`; ship by copying `web/` into
-`strawberryguavalabs/games/chess/`.** Same pattern as Guava Grove.
+**D10. Development repo is `yaduonline/chess`.** Superseded for hosting by
+D12; a copy in `strawberryguavalabs/games/chess/` stays optional.
 
-**D11. Working title "Chess".** (Assumed.) A real name can come later; the
-site's other games have short one-word names.
+**D11. Name: Guava Chess.** Follows the domain Yadnyesh bought
+(guavachess.com) and the Guava Merge / Guava Grove family.
+
+**D12. Home is guavachess.com, served like strawberryguavalabs.com.**
+Yadnyesh bought guavachess.com on Cloudflare (2026-12-08). We serve `web/` as
+static assets with Cloudflare Workers (a `wrangler.jsonc` with an assets
+directory, no Worker script, no build), the same setup as the main site, with
+the same security headers. strawberryguavalabs.com/games lists it and links
+there. Google Cloud stays for anything that needs a server or large files
+(D8). _Revisit:_ if a backend is ever needed on the same origin.
+
+**D13. The opponent's human prior is calibrated to rough ACPL-by-rating
+figures; the flow dial is checked by simulation.** See docs/SIMULATIONS.md.
+The pool keeps the long tail of unlikely moves, because those are the
+blunders that make weak play weak; trimming it made the opponent much
+stronger than its nominal rating.

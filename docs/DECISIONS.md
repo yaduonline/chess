@@ -134,3 +134,18 @@ the site, with no egress fees on R2. Yadnyesh chose this on 2026-12-08 over
 Google Cloud (Cloud Run + Firestore or Firebase); this replaces "then Google
 Cloud" in CLAUDE.md and D8. _Revisit:_ if we need something Cloudflare lacks
 (for example GPU inference or a managed service only Google offers).
+
+**D23. Pieces are the Celtic SVG set (MIT), not Unicode glyphs.** Yadnyesh
+asked on 2026-12-08 for smoother, slightly 3D pieces, with chess.com's
+default set as the feel he likes but not to copy. Unicode glyphs look
+different on every device and are flat. Candidates checked against a paid
+App Store app: Cburnett (GPLv2+ as Lichess ships it), Merida (GPLv2+) and
+most modern Lichess sets (CC BY-NC-SA, non-commercial) are out; Chessnut
+(Apache 2.0) and RhosGFX (CC0) are fine but flat or cartoonish; Maurizio
+Monge's Celtic, Spatial and Fantasy sets are MIT. Celtic has classic
+Staunton shapes with a gentle gradient, closest to the requested feel, and
+a CSS drop shadow adds lift. We warmed its cool blue-grey gradient stops
+to match the board. Files are served as `<img>` from `web/pieces/`
+(each SVG keeps its own gradient ids, which would clash inline). MIT notice
+kept in `web/pieces/LICENSE`. _Revisit:_ if we commission our own set, or
+the shadow or outline reads badly on a phone in dark mode.

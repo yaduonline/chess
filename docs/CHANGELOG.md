@@ -12,3 +12,5 @@
 - guavachess.com is live from `main` through Cloudflare Workers Builds.
 - iOS app shell (`apps/ios`), not yet built on a Mac.
 - M2 part 1: concept detectors, per-concept ratings, named turning points.
+- Pieces: Unicode glyphs replaced by the Celtic SVG set (MIT) with a soft
+  shadow, for smoother, slightly 3D pieces (D23).

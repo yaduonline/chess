@@ -83,7 +83,8 @@
       gap: 8px;
     }
     .bar { width: 100%; max-width: 640px; display: flex; align-items: center; gap: 6px; }
-    .bar .title { font-weight: 700; letter-spacing: .01em; margin-right: auto; }
+    .bar .title { font-weight: 700; letter-spacing: .01em; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .in-app .game-back { display: none; }
     .btn {
       border: 1px solid var(--edge); background: var(--panel); border-radius: 9px;
       padding: 7px 11px; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
@@ -157,6 +158,7 @@
     @media (max-width: 480px) {
       .btn { padding: 6px 8px; font-size: .8rem; }
       .bar .title { font-size: .95rem; }
+      #profileBtn { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
       .hide-small { display: none; }
     }
     @media (prefers-reduced-motion: reduce) { .thinking::after { animation: none; } }

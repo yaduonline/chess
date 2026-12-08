@@ -82,14 +82,24 @@
   try {
     if (location.protocol !== 'file:' && window.Worker) {
       worker = new Worker('worker.js');
-      worker.onmessage = function (e) { var cb = pending[e.data.id]; delete pending[e.data.id]; if (cb) cb(e.data.result); };
-      worker.onerror = function () { worker = null; };
+      worker.onmessage = function (e) { var job = pending[e.data.id]; delete pending[e.data.id]; if (job) job.cb(e.data.result); };
+      // If the worker dies (blocked by a web view, out of memory), finish the
+      // waiting turns on the main thread so the game never hangs.
+      worker.onerror = function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        worker = null;
+        var waiting = pending; pending = {};
+        Object.keys(waiting).forEach(function (id) {
+          var job = waiting[id];
+          setTimeout(function () { job.cb(window.GuavaTurn.handle(job.req)); }, 0);
+        });
+      };
     }
   } catch (e) { worker = null; }
 
   function runTurn(req, cb) {
     req.id = ++requestId;
-    if (worker) { pending[req.id] = cb; worker.postMessage(req); }
+    if (worker) { pending[req.id] = { req: req, cb: cb }; worker.postMessage(req); }
     else setTimeout(function () { cb(window.GuavaTurn.handle(req)); }, 30);
     return req.id;
   }
@@ -238,13 +248,15 @@
     if (!best) return null;
     var P = positionsBefore(), before = P[best.i], x2 = plies[best.i];
     var played = E.fromUCI(before, x2.uci), better = E.fromUCI(before, x2.bestUci);
+    var prevUci = best.i > 0 ? plies[best.i - 1].uci : null;
+    var prevMove = prevUci ? { from: E.parseSquare(prevUci.slice(0, 2)), to: E.parseSquare(prevUci.slice(2, 4)) } : null;
     var san = E.toSAN(before, played), bsan = better ? E.toSAN(before, better) : '';
     var moveNo = before.fullmove + (before.turn === E.BLACK ? '…' : '.');
     var frames;
     if (best.kind === 'found') {
       best.teaser = 'Nice: on move ' + moveNo + ' you spotted ' + san + ' and won ' + worth(best.gain) + '.';
       frames = [
-        { pos: before, last: null, msg: 'Move ' + moveNo + ' Guava just slipped. What would you play?' },
+        { pos: before, last: prevMove, msg: 'Move ' + moveNo + ' Guava just slipped. What would you play?' },
         { pos: P[best.i + 1], last: played, msg: 'You found ' + san + ', worth ' + worth(best.gain) + '.' }
       ];
     } else {
@@ -253,7 +265,7 @@
         : 'The game turned on move ' + moveNo;
       best.teaser = lead + ' Want to see it?';
       frames = [
-        { pos: before, last: null, msg: best.kind === 'missed' ? 'Move ' + moveNo + ' Guava\'s last move left something. Look again.' : 'Move ' + moveNo + ' Take a look before you move.' },
+        { pos: before, last: prevMove, msg: best.kind === 'missed' ? 'Move ' + moveNo + ' Guava\'s last move left something. Look again.' : 'Move ' + moveNo + ' Take a look before you move.' },
         { pos: P[best.i + 1], last: played, msg: 'You played ' + san + '.' },
         { pos: better ? E.play(before, better) : before, last: better, msg: bsan + ' was the move: worth ' + worth(best.gain) + '.' }
       ];
@@ -558,6 +570,11 @@
   }
 
   // ---------- start ----------
+
+  // Inside the iOS / Android app there is no site to go back to.
+  var inApp = /[?&]app=/.test(location.search) ||
+    !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) || !!window.AndroidBridge;
+  if (inApp) document.documentElement.classList.add('in-app');
 
   buildBoard();
   ensureProfile();

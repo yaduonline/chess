@@ -103,3 +103,102 @@ every detected opportunity, baited or not.
 ## 5. Milestones
 
 See `docs/ROADMAP.md`.
+
+## 6. Accounts, sync and the report card (added 2026-12-08)
+
+Yadnyesh, 2026-12-08: a player's progress must follow them across Mac,
+iPhone and iPad with no export or import; the game should grow a report
+card that shows progress with evidence; and the "brain" that decides what
+help a player needs must be able to explain itself ("you've been missing
+forks, so games are giving you fork chances"). Decisions D27–D30.
+
+### 6.1 How the brain works today (plain terms)
+
+Everything below runs on the player's device, inside the game, in a
+background thread. No server is involved and nothing waits on the network.
+
+- **Before each game** (`learner.focusConcept`): look at the player's
+  record per pattern (fork, pin, skewer, loose piece, back rank, …). Pick
+  this game's *focus*: a pattern they find about half the time, not one
+  they always find or never find, and not the same as last game.
+- **Every opponent move** (`turn.js` → `mentor.chooseMove`):
+  1. Maia-2 says how likely a person at the chosen strength is to play each
+     legal move (from move 10; before that a simpler built-in model).
+  2. Our search engine scores every move, and moves that would give away
+     more than a person of that strength plausibly would are removed.
+  3. Moves that would put the opponent too far ahead after the player has
+     had a rough game are discouraged (keeps games close).
+  4. Among the six most human moves, any that leave the player a chance to
+     use the focus pattern (worth roughly a pawn to three and a half) get a
+     nudge. Then one move is drawn at random by those weights.
+- **After every player move** (`turn.opportunity`): did the player have a
+  real chance (best move clearly better than the usual ones, and a detector
+  can name why)? Did they take it? That updates their rating for that
+  pattern, which feeds the next game's focus.
+- **After each game**: one moment ("a fork was waiting for you"), replayable.
+
+What is missing is *showing* this: the reasons exist only inside the code.
+6.3 fixes that.
+
+### 6.2 Accounts and sync
+
+- **Local first, synced always.** The device keeps playing offline; when
+  online it syncs within seconds of each game. "Always online" in the sense
+  that progress is never stranded on one device, not that play needs a
+  connection.
+- **State is a set of finished games.** Each game is an immutable record
+  (moves, per-move quality, chances and whether found, focus and why,
+  result, device, time). A player's profile (strength, edge, per-pattern
+  ratings, report card) is *computed* by replaying their games in time
+  order, the same code on every device. Two devices can never conflict:
+  sync is "send the games you have that I don't". The game in progress
+  syncs too, so a game started on the iPhone can be finished on the Mac.
+- **Backend:** one Cloudflare Worker on `guavachess.com/api/*` with D1
+  (SQLite): `accounts`, `passkeys`, `sessions`, `games` (JSON per game,
+  a few KB). About 10,000 players × 40 games × 4 KB is 1.6 GB, inside D1's
+  limits on the paid Workers plan. No chess runs on the server.
+- **Sign-in:** passkeys (WebAuthn): no passwords, no email service; on
+  Apple devices the passkey syncs through iCloud Keychain, so signing in on
+  the iPad is Face ID and done. In the iOS/macOS app the passkey call goes
+  through native `AuthenticationServices` with the associated domain
+  `webcredentials:guavachess.com` (WKWebView pages from our `guava://`
+  scheme can't call WebAuthn themselves). Optional later: Sign in with
+  Apple, email recovery codes. Playing without an account stays possible
+  (one device only), and signing in uploads that device's games.
+- **Privacy:** an account holds a display name, passkey public keys and
+  games. No email unless we add recovery. No analytics. The apps' privacy
+  label changes from "no data collected" to "game data linked to you, not
+  used for tracking". House rules in CLAUDE.md updated.
+
+### 6.3 Report card and explanations
+
+A screen the player opens on purpose ("Your progress"); the board stays
+free of lessons.
+
+- **Rating estimate with a range**, from two independent methods so the
+  number is checkable: (a) accuracy: average centipawn loss mapped to a
+  rating with our calibrated curve (`learner.strengthFor`, after Regan and
+  Haworth's intrinsic ratings, AAAI 2011); (b) **Maia-2 match**: the rating
+  bucket whose Maia-2 model gives the player's actual moves the highest
+  likelihood (the method of McIlroy-Young et al., KDD 2020). Shown as
+  "about 1250 (1150–1350)", with a note that ratings differ between sites
+  and this is our estimate, not an official rating.
+- **Phases, 0–10:** opening (moves 1–10), middlegame, endgame (few pieces
+  left). Score = how the player's accuracy in that phase compares with
+  people at their estimated rating (ACPL percentile from Maia-2 self-play
+  at that rating), mapped to 0–10. Each score links to the moves it came
+  from.
+- **Patterns:** per pattern, found/missed counts and the rating trend
+  ("forks: found 3 of 8, up from 1 of 6 last week").
+- **Why this game:** every game record carries its focus and the reason
+  in words, built from the numbers that chose it: "Forks: you found 2 of
+  7 recent chances; players around your rating find about half. This game
+  the opponent left fork chances twice (moves 14 and 22); you found one."
+  The bait moves are marked in the replay.
+- **Evidence:** a list of past games, each replayable, with its key moment.
+
+### 6.4 Order
+
+M6 (game records and replay of the profile from games, on device), M7
+(accounts + sync), M8 (report card and "why this game"). M6 is needed by
+both; M8 needs no backend and can ship before M7 if sign-in waits.

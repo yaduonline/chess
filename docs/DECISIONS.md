@@ -195,3 +195,41 @@ table allows (a free rook at 2000 is impossible; tested). We chose this
 over a separate "set up a tactic" search because that would pick
 contrived, non-human moves and cost much more time. _Revisit:_ when real
 games show whether players notice, and whether per-concept ratings move.
+
+**D27. Accounts and always-on sync are in the MVP (amends D18 and D21).**
+Yadnyesh wants progress to follow a player across Mac, iPhone and iPad
+with no export/import (2026-12-08). So the MVP has a small backend after
+all, but only for identity and storage: every chess computation (search,
+Maia-2, the mentor) stays on the device, as D18 decided. Backend per D22:
+a Cloudflare Worker at `guavachess.com/api/*` with D1. The apps gain
+network access for sync only; they still play fully offline.
+_Revisit:_ if D1 limits or cost bite (move game blobs to R2).
+
+**D28. A player's state is the set of their finished games; the profile is
+recomputed from it.** Games are immutable records, so sync is a union with
+no conflicts, any device can rebuild the profile, and the report card's
+evidence is the same data. Alternatives: last-writer-wins on the profile
+JSON (loses progress when two devices play offline) or a CRDT per field
+(complex). Cost: replaying hundreds of games on load; the learner update is
+cheap (no search), so a few milliseconds per game. _Revisit:_ past ~2,000
+games per player (then cache a profile snapshot with the game count it
+covers).
+
+**D29. Sign-in with passkeys.** No passwords to store or leak, no email
+provider, and on Apple devices passkeys sync through iCloud Keychain, which
+matches "Mac, iPhone, iPad". The apps call `AuthenticationServices`
+natively (associated domain `webcredentials:guavachess.com`) and hand the
+result to the web code; this adds sign-in to the native bridge besides
+haptics and storage. Sign in with Apple is not required by App Review
+because we offer no third-party login (guideline 4.8). Account recovery
+when every device is lost: later (recovery codes or email). _Revisit:_ if
+players on Windows/Android without a synced passkey get stuck.
+
+**D30. The brain explains itself from the numbers that drove it, and the
+rating estimate is shown with its method.** Each game stores its focus,
+the reason (find rate vs. expected), and which opponent moves were bait;
+the report card turns those into sentences. The projected rating uses two
+cited methods (accuracy → rating after Regan & Haworth 2011; best-matching
+Maia-2 bucket after McIlroy-Young et al. 2020) and shows a range, never a
+single "official" number. _Revisit:_ when real players compare it with
+their Lichess or chess.com ratings.

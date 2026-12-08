@@ -290,3 +290,23 @@ onboarding, FOR-YADNYESH) and is built next; it is the only personal data
 we would hold and only if the player adds it. _Alternatives:_ email
 required (breaks "no email needed"); code only (people lose codes).
 _Revisit:_ if support requests show players lose both.
+
+**D34. Principles and defence are judged against the engine, move by move
+(M9 part 1).** `web/principles.js` looks at each player move and records
+an observation for an opening principle (centre, develop, castle,
+early-queen, tempo) or for defence (threats, defend-double, defend-pin,
+defend-mate, blunder-check) only when it was really at stake: a move that
+follows the principle was within 40 cp of the best, or breaking it cost at
+least 60 cp. A strong move that ignores a rule of thumb is never a miss.
+Threats come from a small null-move search ("if it were their move, what
+would they win?"); "walked into a fork" needs the opponent's best reply to
+be a named tactic and the move to lose 150 cp or more. Observations fold
+into the same per-concept ratings as tactics (learner Elo), so they feed
+the report card (M8). They are watched and rated but not yet shortlisted:
+the opponent does not steer toward them until steering exists.
+Thresholds live in `mentor.js DEFAULTS.principles` (guesses; `tests/sim.js
+principles` shows how often each fires by strength). _Alternatives:_ a
+hand-tuned evaluation split into terms (more work, and still needs
+judging against best play); rules alone (punishes good unprincipled
+moves). _Revisit:_ when play data shows a principle firing on most moves
+or never, or when steering toward principles is built.

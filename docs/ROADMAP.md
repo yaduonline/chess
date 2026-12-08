@@ -72,7 +72,10 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Name every move by the term it gained or lost against the best move;
   per-principle ratings; principles join the shortlist. Opening principles
   first. Defensive side of tactics ("you walked into a fork") too.
-- Bring the 45 M9 entries of the settled curriculum (docs/CURRICULUM.md,
+- [x] Part 1 (D34): opening principles (centre, develop, castle, early
+  queen, tempo) and defence (threats, double attacks, pins, mate threats,
+  walking into tactics) are judged on every move and rated.
+- Bring the remaining M9 entries of the settled curriculum (docs/CURRICULUM.md,
   D32) live: each needs a detector, then it joins the shortlist through
   `ChessCurriculum.live()`. Order: opening principles, defence, split
   tactics, basic endings, strategy terms.

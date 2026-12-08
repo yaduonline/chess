@@ -167,8 +167,38 @@ function bait(games) {
   });
 }
 
+// Principles and defence (D34): how often each is observed per game, and
+// how often followed, for synthetic players of a few strengths against an
+// equal opponent. Checks the thresholds in mentor.js DEFAULTS.principles
+// fire neither never nor on every move, and that stronger players follow
+// principles more often.
+function principles(games) {
+  var P = require('../web/principles.js');
+  console.log('principles: ' + games + ' games per strength');
+  pick([600, 1200, 1800]).forEach(function (s) {
+    var rand = M.rng(7 + s), tally = {}, moves = 0;
+    for (var g = 0; g < games; g++) {
+      var bot = synthetic(s, rand), pending = null;
+      playGame(bot, bot, function (c, pos, scored, uci) {
+        if (c !== E.WHITE) return;   // observe White's moves only
+        moves++;
+        var after = E.play(pos, uci);
+        var reply = E.status(after).over ? null : score(after, 20000)[0];
+        P.observe(pos, uci, scored, reply).forEach(function (o) {
+          var t = tally[o.concept] = tally[o.concept] || { n: 0, f: 0 };
+          t.n++; if (o.found) t.f++;
+        });
+      });
+    }
+    console.log('strength ' + s + ' (' + moves + ' moves): ' + Object.keys(tally).sort().map(function (k) {
+      return k + ' ' + (tally[k].n / games).toFixed(1) + '/game ' + Math.round(100 * tally[k].f / tally[k].n) + '%';
+    }).join(', '));
+  });
+}
+
 var cmd = args[0];
 if (cmd === 'calibrate') calibrate();
 else if (cmd === 'flow') flow(+args[1] || 30);
 else if (cmd === 'bait') bait(+args[1] || 16);
-else console.log('usage: node tests/sim.js calibrate | flow [games] | bait [games]  [--maia] [--only=S,...]');
+else if (cmd === 'principles') principles(+args[1] || 6);
+else console.log('usage: node tests/sim.js calibrate | flow [games] | bait [games] | principles [games]  [--maia] [--only=S,...]');

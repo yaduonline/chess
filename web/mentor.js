@@ -95,7 +95,20 @@
     // otherwise. Gemini used "eval drop > 5.0"; we use a smooth version.
     frustrationBlunder: 250, // cp loss that starts to count
     frustrationScale: 800,   // cp loss that adds a full 1.0
-    frustrationDecay: 0.85
+    frustrationDecay: 0.85,
+    // Principles and defence (principles.js, D34). Only decide when a
+    // player's move is counted as following or breaking a principle; they
+    // never change how the opponent plays. Guesses (cp), checked for how
+    // often they fire in tests/sim.js principles.
+    principles: {
+      openingMoves: 12,   // full moves counted as the opening
+      near: 40,           // a principled move this close to best was a real option
+      cost: 60,           // breaking a principle mattered when it lost this much (30 was search noise)
+      threat: 200,        // a null-move gain this big is a threat (150 fired ~9 times a game in sim)
+      blunder: 150,       // a loss this big that a tactic explains: "walked into"
+      minefield: 0.4,     // share of moves losing `blunder`: a test of care (0.25 fired ~14 times a game)
+      nullBudget: { nodes: 6000, depth: 2 }
+    }
   };
 
   function merge(a, b) {

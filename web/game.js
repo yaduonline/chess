@@ -167,6 +167,7 @@
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; }
         last.bestUci = r.bestUci;
         if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
+        if (r.principles && r.principles.length) last.prin = r.principles;
         g.frustration = r.frustration;
       }
       g.seed = r.seed;
@@ -206,6 +207,7 @@
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }
         if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
+        if (r.principles && r.principles.length) last.prin = r.principles;
         afterMove();
       });
       return;

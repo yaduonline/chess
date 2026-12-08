@@ -80,20 +80,20 @@
     { id: 'king-centre', name: 'using a lead in development against an uncastled king', family: 'mate', phase: 'opening', step: 5, rating: 1500, detect: 'term', practise: 'steer', status: 'later' },
 
     // ---------- defence and awareness ----------
-    { id: 'blunder-check', name: 'checking for loose pieces before moving', family: 'defence', phase: 'all', step: 1, rating: 700, detect: 'defence', practise: 'bait', status: 'M9' },
-    { id: 'defend-mate', name: 'defending against mate', family: 'defence', phase: 'all', step: 1, rating: 800, detect: 'defence', practise: 'steer', status: 'M9' },
-    { id: 'threats', name: "seeing your opponent's threat", family: 'defence', phase: 'all', step: 3, rating: 1100, detect: 'defence', practise: 'steer', status: 'M9' },
-    { id: 'defend-double', name: 'defending against a double attack', family: 'defence', phase: 'middlegame', step: 3, rating: 1150, detect: 'defence', practise: 'steer', status: 'M9' },
-    { id: 'defend-pin', name: 'defending against a pin', family: 'defence', phase: 'middlegame', step: 3, rating: 1200, detect: 'defence', practise: 'steer', status: 'M9' },
+    { id: 'blunder-check', name: 'not walking into tactics', family: 'defence', phase: 'all', step: 1, rating: 700, detect: 'defence', practise: 'steer', status: 'live' },
+    { id: 'defend-mate', name: 'defending against mate', family: 'defence', phase: 'all', step: 1, rating: 800, detect: 'defence', practise: 'steer', status: 'live' },
+    { id: 'threats', name: "seeing your opponent's threat", family: 'defence', phase: 'all', step: 3, rating: 1100, detect: 'defence', practise: 'steer', status: 'live' },
+    { id: 'defend-double', name: 'defending against a double attack', family: 'defence', phase: 'middlegame', step: 3, rating: 1150, detect: 'defence', practise: 'steer', status: 'live' },
+    { id: 'defend-pin', name: 'defending against a pin', family: 'defence', phase: 'middlegame', step: 3, rating: 1200, detect: 'defence', practise: 'steer', status: 'live' },
     { id: 'avoid-stalemate', name: 'winning without stalemating', family: 'defence', phase: 'endgame', step: 1, rating: 750, detect: 'ending', practise: 'steer', status: 'M9' },
     { id: 'draw-save', name: 'saving a lost game: stalemate, perpetual check', family: 'defence', phase: 'endgame', step: 2, rating: 1200, detect: 'tactic', practise: 'none', status: 'later' },
 
     // ---------- opening principles ----------
-    { id: 'centre', name: 'fighting for the centre', family: 'opening', phase: 'opening', step: 2, rating: 700, detect: 'term', practise: 'steer', status: 'M9' },
-    { id: 'develop', name: 'developing knights and bishops', family: 'opening', phase: 'opening', step: 2, rating: 750, detect: 'term', practise: 'steer', status: 'M9' },
-    { id: 'castle', name: 'castling early', family: 'opening', phase: 'opening', step: 1, rating: 700, detect: 'term', practise: 'steer', status: 'M9' },
-    { id: 'early-queen', name: 'not bringing the queen out early', family: 'opening', phase: 'opening', step: 2, rating: 800, detect: 'term', practise: 'steer', status: 'M9' },
-    { id: 'tempo', name: 'not moving a piece twice in the opening', family: 'opening', phase: 'opening', step: 3, rating: 1000, detect: 'term', practise: 'steer', status: 'M9' },
+    { id: 'centre', name: 'fighting for the centre', family: 'opening', phase: 'opening', step: 2, rating: 700, detect: 'term', practise: 'steer', status: 'live' },
+    { id: 'develop', name: 'developing knights and bishops', family: 'opening', phase: 'opening', step: 2, rating: 750, detect: 'term', practise: 'steer', status: 'live' },
+    { id: 'castle', name: 'castling early', family: 'opening', phase: 'opening', step: 1, rating: 700, detect: 'term', practise: 'steer', status: 'live' },
+    { id: 'early-queen', name: 'not bringing the queen out early', family: 'opening', phase: 'opening', step: 2, rating: 800, detect: 'term', practise: 'steer', status: 'live' },
+    { id: 'tempo', name: 'not moving a piece twice in the opening', family: 'opening', phase: 'opening', step: 3, rating: 1000, detect: 'term', practise: 'steer', status: 'live' },
     { id: 'gambit', name: 'material against development (gambits)', family: 'opening', phase: 'opening', step: 5, rating: 1400, detect: 'term', practise: 'steer', status: 'later' },
 
     // ---------- middlegame strategy ----------
@@ -132,17 +132,21 @@
   var byId = {};
   C.forEach(function (c) { byId[c.id] = c; });
 
-  // The catalogue the shortlist draws from: entries the game can detect
-  // and practise today, as { id: { rating } } like concepts.js CONCEPTS.
+  // The catalogue the shortlist draws from: live entries the opponent can
+  // create chances for (practise 'bait'), as { id: { rating, label } } like
+  // concepts.js CONCEPTS. Live entries it can only watch (principles,
+  // defence; D34) are rated and reported but not shortlisted yet.
   function live(detectors) {
     var out = {};
     C.forEach(function (c) {
-      if (c.status === 'live' && c.practise !== 'none' && (!detectors || detectors[c.id])) out[c.id] = { rating: c.rating, label: c.name };
+      if (c.status === 'live' && c.practise === 'bait' && (!detectors || detectors[c.id])) out[c.id] = { rating: c.rating, label: c.name };
     });
     return out;
   }
+  // Every entry the game rates today.
+  function tracked() { return C.filter(function (c) { return c.status === 'live'; }); }
 
-  var api = { ITEMS: C, byId: byId, live: live, FAMILIES: ['tactic', 'mate', 'defence', 'opening', 'strategy', 'endgame', 'skill'] };
+  var api = { ITEMS: C, byId: byId, live: live, tracked: tracked, FAMILIES: ['tactic', 'mate', 'defence', 'opening', 'strategy', 'endgame', 'skill'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessCurriculum = api;
 })(typeof self !== 'undefined' ? self : this);

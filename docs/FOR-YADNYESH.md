@@ -18,4 +18,4 @@ Things only you can do, batched. Each has a recommendation; newest last.
    opponent feels slow.** Since the Maia-2 update it thinks for about a
    quarter of a second on a fast computer, longer on a phone. The first
    visit downloads a 20 MB model (once). If replies take over a second,
-   I'll speed it up (D23 says how).
+   I'll speed it up (D24 says how).

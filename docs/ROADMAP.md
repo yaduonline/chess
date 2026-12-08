@@ -49,9 +49,11 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
   paid once, no network permission. Store listings, privacy page on the site.
 
 ## M6 — Game records (PLAN §6.2, D28)
-- Every finished game stored as an immutable record (moves, per-move
-  quality, chances, focus and its reason, bait moves, result, device).
-- Profile recomputed from records; migration from `guavachess.v1`.
+- [x] Every finished game stored as an immutable record (moves, per-move
+      quality, chances, focus and its reason, bait moves, result, device).
+- [x] Profile recomputed from records; migration from `guavachess.v1`.
+- Later: move records from localStorage (~3 KB a game, ~1,500 games in
+  5 MB) to IndexedDB or the server copy when M7 lands.
 
 ## M7 — Accounts and sync (D27, D29)
 - Worker + D1 on `guavachess.com/api/*`; passkey sign-in; sync of game

@@ -32,7 +32,7 @@ no ratings to chase.
 - At the end: one turning point, replayable on the board in a few seconds,
   named when a pattern explains it ("a fork was waiting for you").
 - Quietly tracks, per player, which patterns they find and which they miss.
-- Game saved after every move and restored on launch.
+- Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
 
 ## Controls
 - Tap a piece, tap a square; or drag. Keyboard: arrows move a cursor, Enter
@@ -46,6 +46,7 @@ no ratings to chase.
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.
+- `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `pieces/`: the twelve piece SVGs and their MIT licence.

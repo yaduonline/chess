@@ -99,6 +99,15 @@ async function run(browser, url, size, scheme, tag, init) {
       await page.click('#newBtn'); await page.click('#newBtn');
     }
   }
+  // Every finished or abandoned game leaves a record (D28) that rebuilds the profile.
+  var recs = await page.evaluate(function () {
+    var s = JSON.parse(localStorage.getItem('guavachess.v1')), p = s.profiles[s.current];
+    var q = window.ChessRecords.rebuild(window.ChessRecords.identityOf(p), s.records);
+    return { n: (s.records || []).length, games: p.games, same: q.strength === p.strength && q.edge === p.edge && q.games === p.games };
+  });
+  if (!recs.n || recs.n !== recs.games) errors.push('records ' + recs.n + ' vs games ' + recs.games);
+  if (!recs.same) errors.push('profile rebuilt from records differs');
+
   // Layout: nothing wider than the viewport, back link visible.
   var over = await page.evaluate(function () { return document.documentElement.scrollWidth > innerWidth + 1; });
   if (over) errors.push('horizontal overflow');

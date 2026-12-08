@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -59,6 +59,10 @@
   function newGame() {
     ensureProfile();
     var p = profile();
+    // This game's teaching focus: a pattern the player is nearly ready to
+    // see. The opponent quietly prefers moves that leave one on the board.
+    var focus = L.focusConcept(p, C.CONCEPTS, Math.random, p.lastFocus);
+    p.lastFocus = focus;
     store.game = {
       id: Date.now(),
       start: E.START_FEN,
@@ -67,6 +71,7 @@
       player: p.games % 2 === 0 ? E.WHITE : E.BLACK,
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
+      focus: focus,
       cruising: L.recentScore(p) > p.targetScore + 0.15,
       frustration: 0,
       seed: (Math.random() * 4294967296) >>> 0,
@@ -119,7 +124,7 @@
     busy = true; render();
     var id = runTurn({
       kind: kind, pos: posBefore || pos, playerUci: playerUci,
-      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed }
+      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: g.focus || null }
     }, function (r) {
       if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
       if (kind === 'reply') {

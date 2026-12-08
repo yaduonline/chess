@@ -41,7 +41,13 @@
     // Per-concept ratings (Elo-style learner model, Pelánek; PLAN §2).
     // Expected find rate = 1 / (1 + 10^((difficulty - rating) / 400)).
     conceptK: 40,            // update size per opportunity. Guess.
-    conceptStartOffset: 0    // new concept rating = strength + offset
+    conceptStartOffset: 0,   // new concept rating = strength + offset
+    // Focus concept for a game: the one the player is nearest to finding
+    // half the time. Weight = chance·(1 − chance), so concepts they always
+    // find or never find are rarely chosen. Last game's focus is damped so
+    // games vary (spacing). Guess.
+    focusRepeat: 0.3,
+    focusFloor: 0.02          // every concept keeps a small chance
   };
 
   function newProfile(name, opts) {
@@ -162,7 +168,23 @@
     return 1 / (1 + Math.pow(10, (difficulty - r) / 400));
   }
 
+  // Pick this game's focus concept. `catalogue` is concepts.js CONCEPTS
+  // ({ name: { rating } }), `rand` a 0..1 generator, `last` last game's focus.
+  function focusConcept(profile, catalogue, rand, last, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var names = Object.keys(catalogue), w = [], total = 0;
+    names.forEach(function (k) {
+      var c = findChance(profile, k, catalogue[k].rating);
+      var x = Math.max(cfg.focusFloor, c * (1 - c)) * (k === last ? cfg.focusRepeat : 1);
+      w.push(x); total += x;
+    });
+    var r = rand() * total;
+    for (var i = 0; i < names.length; i++) { r -= w[i]; if (r <= 0) return names[i]; }
+    return names[names.length - 1];
+  }
+
   var api = {
+    focusConcept: focusConcept,
     recordOpportunity: recordOpportunity,
     findChance: findChance,
     DEFAULTS: DEFAULTS,

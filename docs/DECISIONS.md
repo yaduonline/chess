@@ -179,3 +179,19 @@ Below Maia-2's lowest bucket (under 1100) its probabilities are flattened
 as `p^(1/τ)`, `τ = 1 + (1100 − s) / maiaFlatten`, so a 400 is looser than a
 1000. Synthetic players in `tests/sim.js --maia` use the same prior, which
 makes them more human than before. _Revisit:_ with real play data.
+
+**D26. One focus concept per game, chosen by readiness; the bait is a
+bonus on a few human moves, never a gift.** The focus is drawn with weight
+`chance·(1 − chance)` from the per-concept ratings (D4), where `chance` is
+the player's predicted find rate: patterns they find about half the time
+come up most, ones they always or never find rarely, and last game's focus
+is damped (×0.3) so games vary. The mentor adds `wBait` to the utility of
+a move only if, after it, the player has a chance of the focus concept
+worth 80–350 cp, and only checks the `baitCandidates` most likely moves
+(each check is a 6k-node search), so the bait reshapes choices among
+moves a person of that strength would plausibly play. It runs after the
+gift bound, so above the beginner band it can't offer more than the gift
+table allows (a free rook at 2000 is impossible; tested). We chose this
+over a separate "set up a tactic" search because that would pick
+contrived, non-human moves and cost much more time. _Revisit:_ when real
+games show whether players notice, and whether per-concept ratings move.

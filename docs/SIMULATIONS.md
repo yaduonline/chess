@@ -68,3 +68,26 @@ first 10 games before the edge caught up (the opponent starts too strong for
 true beginners), and the learner under-rates a Maia-2 1500 (908), so the
 opponent's nominal strength reads low for strong players. Neither breaks a
 promise: the gift bound and mate rules are unchanged.
+
+## 2026-12-08 — teaching bait on vs off (`node tests/sim.js bait 24`)
+
+Same synthetic player and seeds per row pair; a "focus chance" is a chance
+(turn.js `opportunity`) whose concept is that game's focus.
+
+| prior | true | wBait | focus chances | games with one | all chances | score |
+|---|---|---|---|---|---|---|
+| old | 800 | 0 | 71 | 11/24 | 386 | 0.58 |
+| old | 800 | 1.2 | 85 | 16/24 | 361 | 0.60 |
+| old | 1200 | 0 | 36 | 11/24 | 277 | 0.56 |
+| old | 1200 | 1.2 | 52 | 12/24 | 264 | 0.48 |
+| Maia-2 | 800 | 0 | 34 | 7/24 | 271 | 0.42 |
+| Maia-2 | 800 | 1.2 | 70 | 14/24 | 303 | 0.48 |
+| Maia-2 | 1200 | 0 | 47 | 12/24 | 225 | 0.50 |
+| Maia-2 | 1200 | 1.2 | 29 | 13/24 | 233 | 0.54 |
+
+wBait 1.2 with 6 candidates: more games reach their focus pattern in all
+four pairs (+1 to +7 games of 24), the bait was picked 17–40 times in 24
+games (about once or twice a game, so it stays subtle), and scores stay
+within noise of the target. Chance counts swing because the focus draw
+differs once the games diverge. wBait 2.0 with 10 candidates (old prior)
+was not better (9/24 and 13/24 games), so 1.2 / 6 stays.

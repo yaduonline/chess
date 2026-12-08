@@ -87,3 +87,50 @@ more and a detector can explain it. The player "found" it if they lost
 less than 60 cp against it.** These are guessed thresholds, kept in
 `web/turn.js`. Every chance updates that concept's rating, whether or not
 the opponent set it up. _Revisit:_ when there is real play data.
+
+## MVP architecture review (2026-12-08)
+
+Full review with costs, licences and a diagram:
+[Guava Chess MVP architecture review](https://claude.ai/artifact/3HfKeUXkj5DXe2xPkdHRAL).
+
+**D18. The public MVP has no backend; every chess computation runs on the
+player's device.** Engines are hard to write but small to ship: Stockfish
+lite is a 1.7 MB WASM file that Lichess runs in browsers, and Maia-2 is about
+23 MB int8. On-device play costs $0 per game, works offline and keeps the
+paid app free of network access. Server play (Stockfish + Maia-2 on Cloud
+Run) estimates at about $0.0008 per game, about $300 a month for 10,000
+players at 40 games each, plus a warm instance, and adds a round trip per
+move. _Revisit:_ if we choose cross-device sync or a web-plus-app
+subscription (D21), or real phones are too slow.
+
+**D19. Maia-2 runs on the device, not on a server (narrows D6).** MIT code
+and weights; proven in browsers with onnxruntime-web (MIT). The runtime
+choice (vendored onnxruntime-web vs our own inference code) is still the M3
+spike. The model ships as a static asset if it is under Cloudflare's 25 MiB
+per-file limit; otherwise it goes where D22 says (this updates D8).
+_Revisit:_ if the spike shows more than 300 ms a move or over 40 MB on a
+mid-range phone.
+
+**D20. No Stockfish in the web game or the apps (amends D3).** Running
+Stockfish on our own server is legal under GPLv3 (running is not
+distribution), and serving it to browsers as a separate worker with its
+source published is legal too, but neither is needed for players under
+~1800, and web-only Stockfish would split web and app (D2). If we need more
+strength, Leorik is MIT and rated about 3400 CCRL (needs a port from C#).
+Check each engine's licence at the version taken: Viridithas moved from MIT
+to AGPL. _Revisit:_ if players above ~1800 find the opponent's judgement
+wrong.
+
+**D21. The business model decides whether we need a backend.** Web free +
+app paid once: none. App-only subscription through Apple: none, because
+StoreKit 2 verifies signed purchases on the device. One subscription across
+web and app, or cross-device progress: sign-in plus a small profile store
+(a learner profile is kilobytes of JSON). Opt-in play data for tuning: an
+upload endpoint and a bucket. _Revisit:_ when pricing is decided.
+
+**D22. A backend, if we build one, lives on Cloudflare.** Worker + D1 or KV
+on guavachess.com, R2 for large files: the same vendor, domain and bill as
+the site, with no egress fees on R2. Yadnyesh chose this on 2026-12-08 over
+Google Cloud (Cloud Run + Firestore or Firebase); this replaces "then Google
+Cloud" in CLAUDE.md and D8. _Revisit:_ if we need something Cloudflare lacks
+(for example GPU inference or a managed service only Google offers).

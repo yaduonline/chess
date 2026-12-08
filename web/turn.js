@@ -4,7 +4,9 @@
  *
  * request: { kind: 'reply', pos, playerUci, ctx }
  *   pos: position before the player's move (engine JSON)
- *   ctx: { strength, frustration, cruising, seed, lastMove }
+ *   ctx: { strength, playerStrength, frustration, cruising, seed, lastMove }
+ * maia (optional): a loaded Maia-2 model (maia.js). When given, the
+ *   opponent's human prior comes from Maia-2 from ply 10 on.
  * result: { quality, evalBefore, after: pos, oppUci, oppLoss, oppScored0,
  *           seed, frustration }
  * request: { kind: 'opening', pos, ctx } — the opponent moves first.
@@ -17,6 +19,7 @@
   var L = req ? require('./learner.js') : root.ChessLearner;
   var M = req ? require('./mentor.js') : root.ChessMentor;
   var C = req ? require('./concepts.js') : root.ChessConcepts;
+  var MA = req ? require('./maia.js') : root.ChessMaia;
 
   // A chance worth naming: the best move clearly beats the usual
   // alternatives and a detector can say why. Guess thresholds (cp).
@@ -35,17 +38,26 @@
 
   function budget() { return { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth }; }
 
-  function opponent(pos, ctx, rand, lastMove) {
+  // Maia-2's probabilities for the side to move, as { uci: p }, or null
+  // when there is no model or the game is still in the opening.
+  function maiaPrior(pos, ctx, maia) {
+    if (!maia || !M.usesMaia(pos)) return null;
+    var r = MA.policy(maia, pos, ctx.strength, ctx.playerStrength || ctx.strength), prior = {};
+    r.moves.forEach(function (m) { prior[m.uci] = m.p; });
+    return prior;
+  }
+
+  function opponent(pos, ctx, rand, lastMove, maia) {
     var r = M.chooseMove(pos, {
       strength: ctx.strength, frustration: ctx.frustration, cruising: ctx.cruising,
-      rand: rand, lastMove: lastMove
+      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia)
     });
     if (!r) return null;
     var chosen = r.scored.filter(function (x) { return x.uci === r.uci; })[0];
-    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score) };
+    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia };
   }
 
-  function handle(q) {
+  function handle(q, maia) {
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };
@@ -61,15 +73,15 @@
       pos = E.play(pos, q.playerUci);
     }
     if (!E.status(pos).over) {
-      var ctx = { strength: q.ctx.strength, frustration: out.frustration, cruising: q.ctx.cruising };
-      var opp = opponent(pos, ctx, rand, lastMove);
+      var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising };
+      var opp = opponent(pos, ctx, rand, lastMove, maia);
       if (opp) out.opp = opp;
     }
     out.seed = rand.state();
     return out;
   }
 
-  var api = { handle: handle, opportunity: opportunity };
+  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

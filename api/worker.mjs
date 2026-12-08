@@ -1,0 +1,318 @@
+/*
+ * Guava Chess — accounts and sync (DECISIONS D27-D29).
+ *
+ * A Cloudflare Worker on guavachess.com/api/*, with one D1 database
+ * (api/schema.sql). It stores who a player is (passkeys) and their game
+ * records (web/records.js). No chess runs here, and nothing else is kept:
+ * no email, no IP addresses, no analytics.
+ *
+ *   POST /api/register/options  { name }            → WebAuthn creation options
+ *   POST /api/register/verify   { challengeId, credential, identity } → { token, account }
+ *   POST /api/login/options     {}                  → WebAuthn request options
+ *   POST /api/login/verify      { challengeId, credential } → { token, account }
+ *   GET  /api/me                                    → { account }
+ *   POST /api/sync              { cursor, records, game? } → { cursor, records, more, game, identity }
+ *   POST /api/logout
+ *   DELETE /api/account                             (deletes everything)
+ *
+ * Passkeys are verified with WebCrypto only: browsers hand us the public
+ * key as SubjectPublicKeyInfo (AuthenticatorAttestationResponse
+ * .getPublicKey()) and the authenticator data, so no CBOR parsing and no
+ * dependencies. Attestation is "none": we trust the platform, as most
+ * sites do.
+ *
+ * Everything else (static files) is served by the assets binding; the
+ * Worker runs only for /api/* (wrangler.jsonc run_worker_first).
+ */
+
+const LIMITS = { body: 2 * 1024 * 1024, records: 200, record: 32 * 1024, page: 300, name: 24 };
+const CHALLENGE_MS = 5 * 60 * 1000;
+const enc = new TextEncoder();
+
+// ---------- small helpers ----------
+
+export function b64url(bytes) {
+  let s = '';
+  const u = new Uint8Array(bytes);
+  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function unb64url(str) {
+  const s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '==='.slice((s.length + 3) % 4));
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+function random(n) { const u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+async function sha256(data) { return new Uint8Array(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? enc.encode(data) : data)); }
+function hex(u) { return Array.from(u, (b) => b.toString(16).padStart(2, '0')).join(''); }
+function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; }
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const fail = (status, msg) => { throw new HttpError(status, msg); };
+
+function origins(env) { return String(env.ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean); }
+
+function cors(request, env) {
+  const o = request.headers.get('Origin');
+  const allowed = origins(env).concat(String(env.APP_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean));
+  if (!o || allowed.indexOf(o) < 0) return {};
+  return { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, DELETE', Vary: 'Origin' };
+}
+
+function json(data, status, extra) {
+  return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, extra || {}) });
+}
+
+async function body(request) {
+  const len = +(request.headers.get('Content-Length') || 0);
+  if (len > LIMITS.body) fail(413, 'too large');
+  const text = await request.text();
+  if (text.length > LIMITS.body) fail(413, 'too large');
+  try { return text ? JSON.parse(text) : {}; } catch (e) { fail(400, 'bad json'); }
+}
+
+// ---------- WebAuthn ----------
+
+// clientDataJSON: type, challenge and origin must be what we asked for.
+async function checkClientData(env, clientDataB64, type, challenge) {
+  const raw = unb64url(clientDataB64);
+  let cd;
+  try { cd = JSON.parse(new TextDecoder().decode(raw)); } catch (e) { fail(400, 'bad client data'); }
+  if (cd.type !== type) fail(400, 'wrong type');
+  if (cd.challenge !== challenge) fail(400, 'wrong challenge');
+  if (origins(env).indexOf(cd.origin) < 0) fail(400, 'wrong origin');
+  return raw;
+}
+
+// Authenticator data: rpIdHash (32) | flags (1) | signCount (4) | ...
+async function checkAuthData(env, authB64) {
+  const a = unb64url(authB64);
+  if (a.length < 37) fail(400, 'short authenticator data');
+  if (!same(a.subarray(0, 32), await sha256(env.RP_ID))) fail(400, 'wrong rp');
+  const flags = a[32];
+  if (!(flags & 0x01)) fail(400, 'user not present');
+  const count = ((a[33] << 24) >>> 0) + (a[34] << 16) + (a[35] << 8) + a[36];
+  return { bytes: a, flags, count };
+}
+
+function importKey(spki, alg) {
+  if (alg === -7) return crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  if (alg === -257) return crypto.subtle.importKey('spki', spki, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  fail(400, 'unsupported algorithm');
+}
+
+// WebAuthn ES256 signatures are DER; WebCrypto wants r||s, 32 bytes each.
+export function derToRaw(der) {
+  if (der[0] !== 0x30) fail(400, 'bad signature');
+  let i = 2;
+  if (der[1] & 0x80) i = 2 + (der[1] & 0x7f);
+  const out = new Uint8Array(64);
+  for (let k = 0; k < 2; k++) {
+    if (der[i] !== 0x02) fail(400, 'bad signature');
+    let len = der[i + 1], start = i + 2;
+    while (len > 32 && der[start] === 0) { start++; len--; }
+    if (len > 32) fail(400, 'bad signature');
+    out.set(der.subarray(start, start + len), k * 32 + (32 - len));
+    i = i + 2 + der[i + 1];
+  }
+  return out;
+}
+
+async function newChallenge(env, kind, account) {
+  const id = b64url(random(12)), challenge = b64url(random(32));
+  await env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(Date.now()).run();
+  await env.DB.prepare('INSERT INTO challenges (id, challenge, kind, account, expires) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, challenge, kind, account || null, Date.now() + CHALLENGE_MS).run();
+  return { id, challenge };
+}
+
+async function takeChallenge(env, id, kind) {
+  const row = await env.DB.prepare('SELECT * FROM challenges WHERE id = ?').bind(String(id || '')).first();
+  if (!row || row.kind !== kind || row.expires < Date.now()) fail(400, 'challenge expired');
+  await env.DB.prepare('DELETE FROM challenges WHERE id = ?').bind(row.id).run();
+  return row;
+}
+
+async function newSession(env, account) {
+  const token = b64url(random(32));
+  const now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions (hash, account, created, seen) VALUES (?, ?, ?, ?)').bind(hex(await sha256(token)), account, now, now).run();
+  return token;
+}
+
+async function sessionAccount(env, request) {
+  const h = request.headers.get('Authorization') || '';
+  const m = /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(h);
+  if (!m) fail(401, 'sign in');
+  const hash = hex(await sha256(m[1]));
+  const s = await env.DB.prepare('SELECT account FROM sessions WHERE hash = ?').bind(hash).first();
+  if (!s) fail(401, 'sign in');
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(s.account).first();
+  if (!a) fail(401, 'sign in');
+  await env.DB.prepare('UPDATE sessions SET seen = ? WHERE hash = ?').bind(Date.now(), hash).run();
+  return { account: a, hash };
+}
+
+function publicAccount(a) { return { id: a.id, name: a.name, profile: a.profile, identity: JSON.parse(a.identity) }; }
+
+// ---------- routes ----------
+
+async function registerOptions(env, req) {
+  const name = String(req.name || 'Player').trim().slice(0, LIMITS.name) || 'Player';
+  const accountId = b64url(random(16));
+  const c = await newChallenge(env, 'register', accountId);
+  return {
+    challengeId: c.id,
+    publicKey: {
+      challenge: c.challenge,
+      rp: { id: env.RP_ID, name: 'Guava Chess' },
+      user: { id: accountId, name: name, displayName: name },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      attestation: 'none',
+      timeout: CHALLENGE_MS
+    }
+  };
+}
+
+function cleanIdentity(identity, name) {
+  if (!identity || typeof identity.id !== 'string' || identity.id.length > 64) fail(400, 'bad profile');
+  const out = { id: identity.id, name: String(name).slice(0, LIMITS.name), created: +identity.created || Date.now() };
+  if (identity.base && typeof identity.base === 'object') {
+    const b = JSON.stringify(identity.base);
+    if (b.length > LIMITS.record) fail(400, 'bad profile');
+    out.base = JSON.parse(b);
+  }
+  return out;
+}
+
+async function registerVerify(env, req) {
+  const ch = await takeChallenge(env, req.challengeId, 'register');
+  const cr = req.credential || {};
+  await checkClientData(env, cr.clientDataJSON, 'webauthn.create', ch.challenge);
+  const ad = await checkAuthData(env, cr.authenticatorData);
+  if (!(ad.flags & 0x40)) fail(400, 'no credential data');
+  const alg = +cr.publicKeyAlgorithm;
+  const spki = unb64url(cr.publicKey);
+  await importKey(spki, alg); // throws on a malformed key
+  const credId = String(cr.id || '');
+  if (!/^[A-Za-z0-9_-]{16,1400}$/.test(credId)) fail(400, 'bad credential id');
+  const name = String(req.name || (req.identity && req.identity.name) || 'Player').trim().slice(0, LIMITS.name) || 'Player';
+  const identity = cleanIdentity(req.identity, name);
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO accounts (id, name, profile, identity, created) VALUES (?, ?, ?, ?, ?)').bind(ch.account, name, identity.id, JSON.stringify(identity), now),
+    env.DB.prepare('INSERT INTO passkeys (id, account, spki, alg, sign_count, created) VALUES (?, ?, ?, ?, ?, ?)').bind(credId, ch.account, b64url(spki), alg, ad.count, now)
+  ]);
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(ch.account).first();
+  return { token: await newSession(env, a.id), account: publicAccount(a) };
+}
+
+async function loginOptions(env) {
+  const c = await newChallenge(env, 'login');
+  return { challengeId: c.id, publicKey: { challenge: c.challenge, rpId: env.RP_ID, userVerification: 'preferred', timeout: CHALLENGE_MS, allowCredentials: [] } };
+}
+
+async function loginVerify(env, req) {
+  const ch = await takeChallenge(env, req.challengeId, 'login');
+  const cr = req.credential || {};
+  const pk = await env.DB.prepare('SELECT * FROM passkeys WHERE id = ?').bind(String(cr.id || '')).first();
+  if (!pk) fail(401, 'unknown passkey');
+  const cdRaw = await checkClientData(env, cr.clientDataJSON, 'webauthn.get', ch.challenge);
+  const ad = await checkAuthData(env, cr.authenticatorData);
+  const signed = new Uint8Array(ad.bytes.length + 32);
+  signed.set(ad.bytes, 0); signed.set(await sha256(cdRaw), ad.bytes.length);
+  const key = await importKey(unb64url(pk.spki), pk.alg);
+  let sig = unb64url(cr.signature);
+  const algo = pk.alg === -7 ? { name: 'ECDSA', hash: 'SHA-256' } : { name: 'RSASSA-PKCS1-v1_5' };
+  if (pk.alg === -7) sig = derToRaw(sig);
+  if (!(await crypto.subtle.verify(algo, key, sig, signed))) fail(401, 'bad signature');
+  // A counter that goes backwards means a cloned authenticator. Synced
+  // passkeys (iCloud Keychain) always report 0, which is fine.
+  if (pk.sign_count > 0 && ad.count <= pk.sign_count) fail(401, 'passkey counter');
+  await env.DB.prepare('UPDATE passkeys SET sign_count = ? WHERE id = ?').bind(ad.count, pk.id).run();
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(pk.account).first();
+  if (!a) fail(401, 'unknown account');
+  return { token: await newSession(env, a.id), account: publicAccount(a) };
+}
+
+function validRecord(r, profile) {
+  return r && typeof r === 'object' && r.v === 1 && typeof r.id === 'string' && r.id.length > 0 && r.id.length <= 64 &&
+    r.profile === profile && typeof r.ended === 'number' && isFinite(r.ended);
+}
+
+async function sync(env, a, req) {
+  const recs = Array.isArray(req.records) ? req.records : [];
+  if (recs.length > LIMITS.records) fail(413, 'too many records');
+  const stmts = [];
+  recs.forEach((r) => {
+    if (!validRecord(r, a.profile)) return;
+    const body = JSON.stringify(r);
+    if (body.length > LIMITS.record) return;
+    stmts.push(env.DB.prepare('INSERT OR IGNORE INTO records (account, id, ended, body) VALUES (?, ?, ?, ?)').bind(a.id, r.id, r.ended, body));
+  });
+  // The game in progress: the newest one wins.
+  const g = req.game;
+  if (g && typeof g.at === 'number' && (!a.game_at || g.at > a.game_at)) {
+    const gb = g.body == null ? null : JSON.stringify(g.body);
+    if (gb && gb.length > LIMITS.record * 2) fail(413, 'game too large');
+    stmts.push(env.DB.prepare('UPDATE accounts SET game = ?, game_at = ? WHERE id = ?').bind(gb, g.at, a.id));
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  const cursor = Math.max(0, +req.cursor || 0);
+  const rows = await env.DB.prepare('SELECT seq, body FROM records WHERE account = ? AND seq > ? ORDER BY seq LIMIT ?').bind(a.id, cursor, LIMITS.page + 1).all();
+  const list = rows.results || [];
+  const more = list.length > LIMITS.page;
+  const page = list.slice(0, LIMITS.page);
+  const fresh = await env.DB.prepare('SELECT game, game_at, identity FROM accounts WHERE id = ?').bind(a.id).first();
+  return {
+    cursor: page.length ? page[page.length - 1].seq : cursor,
+    records: page.map((x) => JSON.parse(x.body)),
+    more,
+    identity: JSON.parse(fresh.identity),
+    game: fresh.game_at ? { at: fresh.game_at, body: fresh.game ? JSON.parse(fresh.game) : null } : null
+  };
+}
+
+async function deleteAccount(env, a) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM records WHERE account = ?').bind(a.id),
+    env.DB.prepare('DELETE FROM passkeys WHERE account = ?').bind(a.id),
+    env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(a.id),
+    env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id)
+  ]);
+  return { deleted: true };
+}
+
+export async function handleApi(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  const h = cors(request, env);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+  try {
+    let out;
+    if (request.method === 'POST' && path === '/api/register/options') out = await registerOptions(env, await body(request));
+    else if (request.method === 'POST' && path === '/api/register/verify') out = await registerVerify(env, await body(request));
+    else if (request.method === 'POST' && path === '/api/login/options') out = await loginOptions(env);
+    else if (request.method === 'POST' && path === '/api/login/verify') out = await loginVerify(env, await body(request));
+    else if (request.method === 'GET' && path === '/api/me') out = { account: publicAccount((await sessionAccount(env, request)).account) };
+    else if (request.method === 'POST' && path === '/api/sync') { const s = await sessionAccount(env, request); out = await sync(env, s.account, await body(request)); }
+    else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
+    else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);
+    else fail(404, 'not found');
+    return json(out, 200, h);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status, h);
+    return json({ error: 'server error' }, 500, h);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    return env.ASSETS.fetch(request);
+  }
+};

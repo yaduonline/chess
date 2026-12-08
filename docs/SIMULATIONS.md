@@ -91,3 +91,18 @@ games (about once or twice a game, so it stays subtle), and scores stay
 within noise of the target. Chance counts swing because the focus draw
 differs once the games diverge. wBait 2.0 with 10 candidates (old prior)
 was not better (9/24 and 13/24 games), so 1.2 / 6 stays.
+
+## 2026-12-08 — shortlist (D31), `node tests/sim.js bait 24` (old prior)
+
+| true | wBait | distinct shortlist patterns met a game | games with 2+ | bait picks | score |
+|---|---|---|---|---|---|
+| 800 | 0 | 3.63 | 23/24 | 0 | 0.65 |
+| 800 | 1.2 | 3.71 | 24/24 | 33 | 0.63 |
+| 1200 | 0 | 3.04 | 21/24 | 0 | 0.50 |
+| 1200 | 1.2 | 3.13 | 23/24 | 30 | 0.58 |
+
+With today's 8 patterns a 10-pattern shortlist holds all of them, so
+synthetic games already meet about 3 shortlist patterns each; the bait
+nudges the remaining games to 2+ (21→23, 23→24) and stops after 3. The
+shortlist starts to select once the catalogue grows (M9). Scores within
+noise of target.

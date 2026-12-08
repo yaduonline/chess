@@ -22,6 +22,7 @@
   var M = req ? require('./mentor.js') : root.ChessMentor;
   var C = req ? require('./concepts.js') : root.ChessConcepts;
   var MA = req ? require('./maia.js') : root.ChessMaia;
+  var P = req ? require('./principles.js') : root.ChessPrinciples;
 
   // A chance worth naming: the best move clearly beats the usual
   // alternatives and a detector can say why. Guess thresholds (cp).
@@ -76,16 +77,16 @@
     });
     if (!r) return null;
     var chosen = r.scored.filter(function (x) { return x.uci === r.uci; })[0];
-    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait' };
+    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait', top: r.scored[0] };
   }
 
   function handle(q, maia) {
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };
-    var lastMove = null;
+    var lastMove = null, before = pos, scored = null;
     if (q.kind === 'reply') {
-      var scored = S.scoreMoves(pos, budget());
+      scored = S.scoreMoves(pos, budget());
       var quality = L.moveQuality(scored, q.playerUci);
       out.quality = quality;
       out.bestUci = scored.length ? scored[0].uci : null;
@@ -94,11 +95,15 @@
       lastMove = E.fromUCI(pos, q.playerUci);
       pos = E.play(pos, q.playerUci);
     }
+    var opp = null;
     if (!E.status(pos).over) {
       var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising, focus: q.ctx.focus };
-      var opp = opponent(pos, ctx, rand, lastMove, maia);
-      if (opp) out.opp = opp;
+      opp = opponent(pos, ctx, rand, lastMove, maia);
+      if (opp) { out.opp = opp; delete opp.top; }
     }
+    // Principles and defence (D34): what the player's move showed, using
+    // the opponent's best answer to it when there is one.
+    if (scored) out.principles = P.observe(before, q.playerUci, scored, opp && opp.top ? opp.top : null);
     out.seed = rand.state();
     return out;
   }

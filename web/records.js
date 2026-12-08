@@ -57,6 +57,8 @@
       if (x.by === 'p' && typeof x.loss === 'number') {
         var r = { i: i, loss: x.loss, best: x.best, of: x.of || 2 };
         if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain };
+        // Principles and defence (D34): what the move showed beyond tactics.
+        if (x.prin && x.prin.length) r.prin = x.prin.map(function (o) { return { concept: o.concept, difficulty: o.difficulty, found: !!o.found, detail: o.detail }; });
         plies.push(r);
       }
       if (x.by === 'o' && x.bait) bait.push(i);
@@ -84,6 +86,7 @@
     } else {
       rec.plies.forEach(function (x) { p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of }); });
       rec.plies.forEach(function (x) { if (x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
+      rec.plies.forEach(function (x) { (x.prin || []).forEach(function (o) { p = L.recordOpportunity(p, o.concept, o.difficulty, o.found, null, rec.ended); }); });
       p = L.recordResult(p, rec.score);
     }
     if (rec.met && rec.met.length) p.lastFocus = rec.met.slice();

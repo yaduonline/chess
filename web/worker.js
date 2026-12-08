@@ -8,7 +8,7 @@
  * is ready, or if it can't load (offline on a first visit, old browser, out
  * of memory), the opponent uses its built-in human prior. Nothing waits.
  */
-importScripts('engine.js', 'search.js', 'learner.js', 'mentor.js', 'concepts.js', 'maia.js', 'turn.js');
+importScripts('engine.js', 'search.js', 'learner.js', 'mentor.js', 'concepts.js', 'curriculum.js', 'principles.js', 'maia.js', 'turn.js');
 
 var MAIA_URL = 'maia/maia2-rapid.q8.bin';
 var maia = null;

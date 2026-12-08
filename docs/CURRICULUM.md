@@ -26,8 +26,8 @@ where it came from and checks it against the standard courses.
    the rules and the How to play page explains them.
 3. **Coverage review.** Every source topic below is mapped to an entry or
    excluded with a reason. Gaps found in the review were added (round 2).
-4. **Settled.** v1 = 74 entries in 7 families. 8 are live today, 45 are
-   next (M9), 21 later. Changes after this go through a decision entry.
+4. **Settled.** v1 = 74 entries in 7 families. 18 are live (8 tactics since M2, 10 principles and defence
+   since M9 part 1, D34), 35 are next (M9), 21 later. Changes after this go through a decision entry.
 
 ## What each field means
 
@@ -111,11 +111,11 @@ where it came from and checks it against the standard courses.
 
 | id | what the player sees | step | start rating | detected by | practised by | status |
 |---|---|---|---|---|---|---|
-| blunder-check | checking for loose pieces before moving | 1 | 700 | defence | bait | M9 |
-| defend-mate | defending against mate | 1 | 800 | defence | steer | M9 |
-| threats | seeing your opponent's threat | 3 | 1100 | defence | steer | M9 |
-| defend-double | defending against a double attack | 3 | 1150 | defence | steer | M9 |
-| defend-pin | defending against a pin | 3 | 1200 | defence | steer | M9 |
+| blunder-check | not walking into tactics | 1 | 700 | defence | steer | live |
+| defend-mate | defending against mate | 1 | 800 | defence | steer | live |
+| threats | seeing your opponent's threat | 3 | 1100 | defence | steer | live |
+| defend-double | defending against a double attack | 3 | 1150 | defence | steer | live |
+| defend-pin | defending against a pin | 3 | 1200 | defence | steer | live |
 | avoid-stalemate | winning without stalemating | 1 | 750 | ending | steer | M9 |
 | draw-save | saving a lost game: stalemate, perpetual check | 2 | 1200 | tactic | none | later |
 
@@ -123,11 +123,11 @@ where it came from and checks it against the standard courses.
 
 | id | what the player sees | step | start rating | detected by | practised by | status |
 |---|---|---|---|---|---|---|
-| centre | fighting for the centre | 2 | 700 | term | steer | M9 |
-| develop | developing knights and bishops | 2 | 750 | term | steer | M9 |
-| castle | castling early | 1 | 700 | term | steer | M9 |
-| early-queen | not bringing the queen out early | 2 | 800 | term | steer | M9 |
-| tempo | not moving a piece twice in the opening | 3 | 1000 | term | steer | M9 |
+| centre | fighting for the centre | 2 | 700 | term | steer | live |
+| develop | developing knights and bishops | 2 | 750 | term | steer | live |
+| castle | castling early | 1 | 700 | term | steer | live |
+| early-queen | not bringing the queen out early | 2 | 800 | term | steer | live |
+| tempo | not moving a piece twice in the opening | 3 | 1000 | term | steer | live |
 | gambit | material against development (gambits) | 5 | 1400 | term | steer | later |
 
 ### Middlegame strategy

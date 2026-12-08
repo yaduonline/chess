@@ -80,6 +80,18 @@
       assert.equal(R.migrate(L.newProfile('New'), false).base, undefined);
     },
 
+    'principles in a record fold into per-principle ratings': function () {
+      var p = L.newProfile('P');
+      var g = { id: 1, start: 'x', moves: ['d1h5'], player: 0, strength: 800, over: { result: '0-1', reason: 'resign', score: 0 },
+                plies: [{ by: 'p', loss: 120, best: false, of: 5, prin: [{ concept: 'early-queen', difficulty: 800, found: false, detail: 'q' }, { concept: 'develop', difficulty: 750, found: false }] }] };
+      var rec = R.fromGame(g, p.id, { id: 'pr', ended: 5 });
+      assert.equal(rec.plies[0].prin.length, 2);
+      var q = R.apply(p, rec);
+      assert.equal(q.concepts['early-queen'].seen, 1);
+      assert.equal(q.concepts['early-queen'].found, 0);
+      assert.ok(q.concepts.develop.r < p.strength, 'a miss lowers the rating');
+    },
+
     'union merges two devices without duplicates': function () {
       var a = [{ id: 'x', ended: 2 }, { id: 'y', ended: 1 }], b = [{ id: 'y', ended: 1 }, { id: 'z', ended: 3 }];
       assert.equal(R.union(a, b).map(function (r) { return r.id; }).join(''), 'yxz');

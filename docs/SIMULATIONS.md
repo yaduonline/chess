@@ -106,3 +106,22 @@ synthetic games already meet about 3 shortlist patterns each; the bait
 nudges the remaining games to 2+ (21→23, 23→24) and stops after 3. The
 shortlist starts to select once the catalogue grows (M9). Scores within
 noise of target.
+
+## Principles and defence (D34), 2026-12-08
+
+`node tests/sim.js principles 6 --only=S` (synthetic players, no Maia, one
+process per strength). Per game, White's moves only; "found" share:
+
+| strength | blunder-check | threats | develop | centre | early-queen | defend-mate |
+|---|---|---|---|---|---|---|
+| 600 | 14.0, 40% | 6.5, 41% | 3.8, 35% | 2.7, 13% | 0.8, 60% | 0.8, 100% |
+| 1200 | 11.7, 66% | 8.0, 65% | 3.0, 44% | 2.3, 29% | 1.2, 57% | – |
+| 1800 | 7.8, 94% | 5.7, 82% | 4.2, 44% | 2.2, 23% | 1.8, 91% | 2.2, 100% |
+
+First run (threat 150, minefield 0.25, misses at 30 cp) fired blunder-check
+13–16 and threats 8–10 times a game, and a 30 cp "miss" was search noise
+in the opening; raised to 200 / 0.4 / 60 cp, and threats must be a named
+tactic. Defence now separates strengths cleanly (40% → 94%). Opening
+"found" rates stay low at all strengths because the synthetic players have
+no opening knowledge (Maia starts at ply 10); real players will show the
+spread. Castling fires under once a game. Revisit with real records.

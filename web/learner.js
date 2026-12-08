@@ -1,0 +1,153 @@
+/*
+ * Chess — learner model.
+ *
+ * What we know about one player, kept on their device:
+ *   - strength: an Elo-like estimate from the *quality of their moves*
+ *     (centipawn loss against our search), not from wins and losses, because
+ *     the opponent shapes the results (docs/DECISIONS.md D5).
+ *   - edge: how much stronger or weaker than `strength` the opponent should
+ *     play right now, nudged after every game so the player's score drifts
+ *     toward their target. This is the flow dial.
+ *   - recent results and a frustration level inside the current game.
+ *   - concepts: per-concept ratings (M2; see docs/PLAN.md §2).
+ *
+ * A profile is plain JSON. No DOM. Every function returns a new profile.
+ */
+(function (root) {
+  'use strict';
+
+  var DEFAULTS = {
+    startStrength: 800,     // guess: a casual adult who knows the moves
+    minStrength: 200,
+    maxStrength: 2400,
+    // Exponential moving average weight per counted move. ~1/40: the
+    // estimate follows the last few games. Guess; tune by simulation.
+    moveWeight: 0.025,
+    // A new profile learns faster for its first moves (weight decays from
+    // firstMoveWeight to moveWeight over warmupMoves).
+    firstMoveWeight: 0.15,
+    warmupMoves: 60,
+    lossCap: 600,           // one blunder counts at most this much (cp)
+    decidedEval: 700,       // skip moves when the game is already decided
+    // Mapping average centipawn loss (our engine, capped) to strength:
+    // strength = A * exp(-acpl / B). Calibrated by tests/sim.js against
+    // synthetic players; replace with real data when we have it.
+    acplA: 3100,
+    acplB: 81,
+    targetScore: 0.55,      // DECISIONS D9: draws count half
+    edgeStep: 90,           // Elo nudge per game per unit of (score - target)
+    edgeMax: 450,
+    resultsKept: 12
+  };
+
+  function newProfile(name, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    return {
+      v: 1,
+      id: 'p' + Math.floor(Math.random() * 1e9).toString(36) + Date.now().toString(36),
+      name: String(name || 'Player').slice(0, 24),
+      created: Date.now(),
+      strength: cfg.startStrength,
+      acpl: acplFor(cfg.startStrength, cfg),
+      movesCounted: 0,
+      edge: 0,
+      targetScore: cfg.targetScore,
+      results: [],
+      games: 0,
+      concepts: {}
+    };
+  }
+
+  function merge(a, b) {
+    var out = {}, k;
+    for (k in a) out[k] = a[k];
+    if (b) for (k in b) out[k] = b[k];
+    return out;
+  }
+
+  function clamp(x, lo, hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+  function strengthFor(acpl, cfg) { return cfg.acplA * Math.exp(-acpl / cfg.acplB); }
+  function acplFor(strength, cfg) { return -cfg.acplB * Math.log(strength / cfg.acplA); }
+
+  // How good was the move the player chose? `scored` is search.scoreMoves()
+  // output for the position before the move (side to move = the player).
+  function moveQuality(scored, uci) {
+    var best = scored[0].score, played = null, rank = -1;
+    for (var i = 0; i < scored.length; i++) if (scored[i].uci === uci) { played = scored[i]; rank = i; break; }
+    if (!played) return null;
+    return { best: best, score: played.score, loss: Math.max(0, best - played.score), rank: rank, of: scored.length };
+  }
+
+  // Update strength from one move's quality.
+  function recordMove(profile, quality, opts) {
+    if (!quality) return profile;
+    var cfg = merge(DEFAULTS, opts);
+    // Already won or lost: sloppiness here says little.
+    if (Math.abs(quality.best) > cfg.decidedEval) return profile;
+    // Only move, or all moves equal: no information.
+    if (quality.of <= 1) return profile;
+    var p = merge(profile);
+    var n = p.movesCounted;
+    var w = n < cfg.warmupMoves
+      ? cfg.firstMoveWeight + (cfg.moveWeight - cfg.firstMoveWeight) * (n / cfg.warmupMoves)
+      : cfg.moveWeight;
+    var loss = Math.min(quality.loss, cfg.lossCap);
+    p.acpl = p.acpl + w * (loss - p.acpl);
+    p.strength = Math.round(clamp(strengthFor(p.acpl, cfg), cfg.minStrength, cfg.maxStrength));
+    p.movesCounted = n + 1;
+    return p;
+  }
+
+  // score: 1 win, 0.5 draw, 0 loss (from the player's side).
+  function recordResult(profile, score, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var p = merge(profile);
+    p.results = profile.results.concat([score]).slice(-cfg.resultsKept);
+    p.games = profile.games + 1;
+    // Flow dial: winning more than the target makes the opponent stronger.
+    // Weighted toward the last game, but a streak keeps pushing.
+    var recent = recentScore(p);
+    var push = 0.6 * (score - p.targetScore) + 0.4 * (recent - p.targetScore);
+    p.edge = Math.round(clamp(profile.edge + cfg.edgeStep * 2 * push, -cfg.edgeMax, cfg.edgeMax));
+    return p;
+  }
+
+  function recentScore(profile) {
+    var r = profile.results;
+    if (!r.length) return profile.targetScore;
+    // Recent games count more.
+    var num = 0, den = 0;
+    for (var i = 0; i < r.length; i++) { var w = Math.pow(0.85, r.length - 1 - i); num += w * r[i]; den += w; }
+    return num / den;
+  }
+
+  // How strong the opponent should play next game.
+  function opponentStrength(profile, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    return clamp(profile.strength + profile.edge, cfg.minStrength, cfg.maxStrength);
+  }
+
+  // Losing streak: how many of the last games in a row were lost.
+  function losingStreak(profile) {
+    var n = 0;
+    for (var i = profile.results.length - 1; i >= 0 && profile.results[i] === 0; i--) n++;
+    return n;
+  }
+
+  var api = {
+    DEFAULTS: DEFAULTS,
+    newProfile: newProfile,
+    moveQuality: moveQuality,
+    recordMove: recordMove,
+    recordResult: recordResult,
+    recentScore: recentScore,
+    opponentStrength: opponentStrength,
+    losingStreak: losingStreak,
+    strengthFor: function (acpl, opts) { return strengthFor(acpl, merge(DEFAULTS, opts)); },
+    acplFor: function (s, opts) { return acplFor(s, merge(DEFAULTS, opts)); }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ChessLearner = api;
+})(typeof window !== 'undefined' ? window : this);

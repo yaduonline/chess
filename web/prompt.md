@@ -48,6 +48,7 @@ no ratings to chase.
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `principles.js`: judges each player move on opening principles and defence (threats, walking into tactics) against the engine's scores, for the per-concept ratings (D34; no DOM).
+- `report.js`: the Your progress report card computed from game records: rating with a range, phase scores, patterns and principles, the brain's reasons, past games (D36; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM).
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.

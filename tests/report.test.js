@@ -1,0 +1,70 @@
+// Report card (web/report.js): rating with a range, phase scores, skills,
+// the brain's reasons in words, and evidence, all from game records.
+(function (root) {
+  'use strict';
+  var req = typeof require !== 'undefined';
+  var E = req ? require('../web/engine.js') : root.ChessEngine;
+  var L = req ? require('../web/learner.js') : root.ChessLearner;
+  var R = req ? require('../web/records.js') : root.ChessRecords;
+  var Rep = req ? require('../web/report.js') : root.ChessReport;
+  var assert = req ? require('./assert.js') : root.assert;
+
+  // A real 40-ply game (Ruy Lopez into an endgame-ish position is not
+  // needed: phases come from move numbers and material).
+  var MOVES = 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4 a5c6 d2b3 a6a5 c1e3 a5a4 b3d2 c8d7 a1c1 c7b7 d2f1 f8c8 f1g3 c6b4 c2b1 a8a5'.split(' ');
+
+  function record(pid, n, opts) {
+    opts = opts || {};
+    var plies = [];
+    for (var i = 0; i < MOVES.length; i += 2) {
+      var opening = i < 20;
+      var p = { i: i, loss: opening ? (opts.openLoss || 20) : (opts.midLoss || 80), best: 30, of: 5 };
+      if (i === 24 && opts.fork != null) p.opp = { concept: 'fork', difficulty: 900, found: opts.fork, gain: 300 };
+      if (i === 4) p.prin = [{ concept: 'develop', difficulty: 750, found: false, detail: '3 pieces were still at home' }];
+      plies.push(p);
+    }
+    return { v: 1, id: 'r' + n, profile: pid, started: n, ended: 1000 + n, device: 'Mac', start: E.START_FEN, moves: MOVES.slice(), player: 0, strength: 900,
+             shortlist: ['fork', 'pin'], why: { fork: { rating: 850, difficulty: 900, chance: 0.43, seen: 4, found: 2 } }, met: opts.fork != null ? ['fork'] : [],
+             result: '1-0', reason: 'checkmate', score: 1, abandoned: false, plies: plies, bait: [23] };
+  }
+
+  var tests = {
+    'phases: opening by move number, endgame by material': function () {
+      assert.equal(Rep.phaseOf(E.fromFEN(E.START_FEN)), 'opening');
+      assert.equal(Rep.phaseOf(E.fromFEN('r1bq1rk1/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w - - 0 12')), 'middlegame');
+      assert.equal(Rep.phaseOf(E.fromFEN('8/5pk1/6p1/8/8/6P1/3R1PK1/8 w - - 0 40')), 'endgame');
+    },
+    'too few games: no rating, no phase scores yet': function () {
+      var p = L.newProfile('A');
+      var rep = Rep.build(p, [record(p.id, 1)]);
+      assert.equal(rep.rating, null);
+      assert.equal(rep.phases[0].score, null);
+      assert.equal(rep.games, 1);
+    },
+    'accurate openings and sloppy middlegames show in the phases': function () {
+      var p = L.newProfile('A'), recs = [];
+      for (var n = 0; n < 6; n++) { recs.push(record(p.id, n, { openLoss: 15, midLoss: 90 + n * 5, fork: n % 2 === 0 })); p = R.apply(p, recs[n]); }
+      var rep = Rep.build(p, recs);
+      assert.ok(rep.rating && rep.rating.low <= rep.rating.value && rep.rating.value <= rep.rating.high, JSON.stringify(rep.rating));
+      var o = rep.phases[0], m = rep.phases[1];
+      assert.ok(o.score > 5 && m.score < 5, o.score + ' / ' + m.score);
+      assert.ok(o.plays > m.plays, 'openings play like a stronger player');
+      var fork = rep.skills.filter(function (s) { return s.id === 'fork'; })[0];
+      assert.equal(fork.seen, 6); assert.equal(fork.found, 3);
+      var dev = rep.skills.filter(function (s) { return s.id === 'develop'; })[0];
+      assert.equal(dev.found, 0);
+      assert.ok(/found 2 of 4 chances/.test(rep.working[0].sentence), rep.working[0].sentence);
+      assert.ok(/move 13/.test(rep.working[0].sentence), rep.working[0].sentence);
+      assert.equal(rep.evidence[0].id, 'r5', 'newest game first');
+      assert.ok(rep.evidence[0].moments.some(function (x) { return x.kind === 'principle' && x.move === 3; }));
+    },
+    'only this player\'s finished games count': function () {
+      var p = L.newProfile('A');
+      var other = record('someone-else', 1), gone = record(p.id, 2); gone.abandoned = true;
+      assert.equal(Rep.build(p, [other, gone]).games, 0);
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = tests;
+  else (root.TESTS = root.TESTS || {})['report.test.js'] = tests;
+})(typeof window !== 'undefined' ? window : this);

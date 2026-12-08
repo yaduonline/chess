@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync, Rep = window.ChessReport;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -348,13 +348,124 @@
     return best;
   }
 
-  function startReplay(tp) {
+  function startReplay(tp, opts) {
+    opts = opts || {};
     closeCards();
-    replay = { frames: tp.frames, i: 0 };
-    flipped = store.game.player === E.BLACK;
+    replay = { frames: tp.frames, i: opts.at || 0, done: opts.done || null };
+    flipped = (opts.player != null ? opts.player : store.game.player) === E.BLACK;
+    $('rDone').textContent = opts.done ? 'Back' : 'Play again';
     $('replayBar').classList.add('open');
     showFrame();
   }
+
+  // ---------- your progress (report card, M8) ----------
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var RESULT = { 1: 'Won', 0: 'Lost', 0.5: 'Draw' };
+
+  function renderProgress() {
+    var body = $('progBody'), p = profile();
+    body.innerHTML = '';
+    body.className = 'rep';
+    var rep = Rep.build(p, store.records);
+    if (!rep.games) {
+      body.appendChild(el('p', 'muted', 'Finish a game and this page starts filling in: how you play in each phase, the patterns you find and miss, and why the game gives you the chances it does.'));
+      return;
+    }
+    // Rating
+    body.appendChild(el('h3', null, 'Your level'));
+    if (rep.rating) {
+      body.appendChild(el('p', 'big', 'About ' + rep.rating.value));
+      body.appendChild(el('p', 'muted', 'Likely between ' + rep.rating.low + ' and ' + rep.rating.high + ', from the accuracy of your last ' + rep.rating.moves + ' moves (' + rep.rating.games + ' games). ' +
+        'This is our estimate on a Lichess-like scale, not an official rating; sites differ by a few hundred points.'));
+    } else {
+      body.appendChild(el('p', 'muted', 'A few more games and we can estimate your level (' + rep.moves + ' of ' + Rep.CFG.minRatingMoves + ' moves so far).'));
+    }
+    // Phases
+    body.appendChild(el('h3', null, 'By phase'));
+    rep.phases.forEach(function (ph) {
+      var row = el('div', 'phase');
+      row.appendChild(el('span', null, ph.name));
+      var m = el('span', 'meter'), fill = el('i');
+      fill.style.width = (ph.score == null ? 0 : ph.score * 10) + '%';
+      m.appendChild(fill); row.appendChild(m);
+      row.appendChild(el('span', 'n', ph.score == null ? '–' : ph.score + '/10'));
+      row.appendChild(el('span', 'sub', ph.score == null ? 'Not enough moves yet (' + ph.moves + ').' : 'From ' + ph.moves + ' of your moves.'));
+      row.setAttribute('aria-label', ph.name + ': ' + (ph.score == null ? 'not enough moves yet' : ph.score + ' out of 10'));
+      body.appendChild(row);
+    });
+    body.appendChild(el('p', 'muted', '5 means as accurate as the rest of your game; higher is a strength, lower is where your points go.'));
+    // What the brain is doing
+    if (rep.working.length) {
+      body.appendChild(el('h3', null, 'What the game is working on'));
+      body.appendChild(el('p', 'muted', 'Before each game, the opponent picks a few patterns you are nearly ready for and, among the human moves it would play anyway, prefers ones that give you a chance to use them. Last game:'));
+      var wl = el('ul');
+      rep.working.forEach(function (w) { wl.appendChild(el('li', null, w.sentence)); });
+      body.appendChild(wl);
+    }
+    // Skills
+    var shown = rep.skills.filter(function (s) { return s.seen > 0; });
+    if (shown.length) {
+      body.appendChild(el('h3', null, 'Patterns and principles'));
+      var sl = el('ul');
+      shown.forEach(function (s) {
+        var li = el('li'), t = el('div', 't');
+        t.appendChild(el('b', null, s.name.charAt(0).toUpperCase() + s.name.slice(1)));
+        t.appendChild(el('span', 'chip ' + s.status, s.status === 'strong' ? 'strong' : s.status === 'learning' ? 'learning' : 'next up'));
+        li.appendChild(t);
+        var line = (s.family === 'tactic' || s.family === 'mate' ? 'Found ' : 'Right ') + s.found + ' of ' + s.seen;
+        if (s.recentSeen && s.recentSeen < s.seen) line += '; lately ' + s.recentFound + ' of ' + s.recentSeen;
+        li.appendChild(el('span', 'muted', line + '.'));
+        sl.appendChild(li);
+      });
+      body.appendChild(sl);
+    }
+    // Evidence
+    body.appendChild(el('h3', null, 'Your games'));
+    var gl = el('ul');
+    rep.evidence.slice(0, 15).forEach(function (ev) {
+      var li = el('li'), t = el('div', 't');
+      var d = new Date(ev.when);
+      t.appendChild(el('b', null, (RESULT[ev.score] || 'Unfinished') + ' in ' + ev.moves + ' moves'));
+      t.appendChild(el('span', 'muted', d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + (ev.device ? ' · ' + ev.device : '')));
+      if (ev.record.moves && ev.record.moves.length) {
+        var b = el('button', 'btn', 'Replay');
+        b.onclick = function () { replayRecord(ev.record, ev.key); };
+        t.appendChild(b);
+      }
+      li.appendChild(t);
+      if (ev.moments.length) {
+        li.appendChild(el('span', 'muted', ev.moments.slice(0, 4).map(function (m) { return 'move ' + m.move + ': ' + m.text; }).join('; ') + (ev.moments.length > 4 ? '; …' : '') + '.'));
+      }
+      gl.appendChild(li);
+    });
+    body.appendChild(gl);
+    body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
+  }
+
+  // Step through a past game from its records, starting at a moment.
+  function replayRecord(rec, at) {
+    var P = Rep.positions(rec), frames = [], notes = {};
+    (rec.plies || []).forEach(function (x) {
+      var n = [];
+      if (x.opp) n.push((x.opp.found ? 'you found ' : 'you missed ') + (K.byId[x.opp.concept] ? K.byId[x.opp.concept].name : x.opp.concept));
+      (x.prin || []).forEach(function (o) { if (!o.found) n.push(o.detail); });
+      if (n.length) notes[x.i] = n.join('; ');
+    });
+    for (var i = 0; i < P.length; i++) {
+      var before = P[i], m = E.fromUCI(before, rec.moves[i]);
+      if (!m) break;
+      var after = E.play(before, rec.moves[i]);
+      var who = (before.turn === rec.player) ? 'You' : 'Guava';
+      var no = before.fullmove + (before.turn === E.BLACK ? '…' : '.');
+      frames.push({ pos: after, last: m, msg: 'Move ' + no + ' ' + who + ' played ' + E.toSAN(before, m) + (notes[i] ? '. ' + capital(notes[i]) + '.' : '.') });
+    }
+    if (!frames.length) return;
+    var idx = Math.max(0, Math.min(frames.length - 1, at || 0));
+    startReplay({ frames: frames }, { at: idx, player: rec.player, done: function () { openProgress(); } });
+  }
+
+  function openProgress() { renderProgress(); openCard('progressCard'); $('progBody').parentNode.scrollTop = 0; }
 
   function showFrame() {
     var f = replay.frames[replay.i];
@@ -801,7 +912,13 @@
   $('codeDone').onclick = closeCards;
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;
-  $('rDone').onclick = newGame;
+  $('rDone').onclick = function () {
+    if (replay && replay.done) { var d = replay.done; replay = null; $('replayBar').classList.remove('open'); flipped = store.game.player === E.BLACK; render(); d(); }
+    else newGame();
+  };
+  $('progressBtn').onclick = openProgress;
+  $('endProgress').onclick = openProgress;
+  $('closeProgress').onclick = closeCards;
   $('rPrev').onclick = function () { if (replay.i > 0) { replay.i--; showFrame(); } };
   $('rNext').onclick = function () { if (replay.i < replay.frames.length - 1) { replay.i++; showFrame(); } };
   $('undoBtn').onclick = takeBack;

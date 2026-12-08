@@ -310,3 +310,19 @@ hand-tuned evaluation split into terms (more work, and still needs
 judging against best play); rules alone (punishes good unprincipled
 moves). _Revisit:_ when play data shows a principle firing on most moves
 or never, or when steering toward principles is built.
+
+**D36. Report card v1: one rating method now, phases relative to the
+player, everything from records.** `web/report.js` builds "Your progress"
+from the player's last 30 finished games: (1) a rating estimate from move
+accuracy with a ±1.5 standard-error range (D30's first method); the Maia-2
+match method needs 11 forward passes per move and comes later as a
+background job; (2) phase scores 0–10 that compare the player's accuracy
+in opening / middlegame / endgame with their own overall accuracy (5 = as
+good as the rest of their game). We do not show a per-phase rating:
+opening positions are easy for the engine to agree with, so an opening
+"rating" read hundreds of points too high in QA; (3) per-pattern and
+per-principle found/missed with a recent trend and a strong / learning /
+next-up label from the concept rating; (4) the last game's shortlist with
+the reason in words; (5) past games with their moments, replayable from
+the key moment. _Revisit:_ add the Maia-2 method, and phase norms from
+real players' data, once there are enough games.

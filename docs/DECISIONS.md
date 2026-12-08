@@ -259,3 +259,19 @@ in concepts.js (a test keeps the two in step). _Alternatives:_ Lichess
 themes alone (tactics only, no strategy or endings); a hand-made list (no
 check on completeness). _Revisit:_ when real players pass ~1800, or when
 play data shows entries nobody ever meets.
+
+**D33. How a device joins an account (M7 web).** Sign-in links one profile
+on the device to the account; other profiles on the device stay local
+(a family iPad keeps the kids' players separate). On *Sign in*, the games
+the current local profile played are re-tagged to the account and uploaded,
+so nobody loses games by signing in late. The game in progress follows the
+player: a device pushes it when it has at least one move and changed, and
+takes the account's copy when that is newer or the local game has no move
+yet (so opening the app on a second device resumes the game rather than
+overwriting it). Sync runs on load, a few seconds after each move, after
+each game, and when the tab is hidden (keepalive) or shown again. Accounts
+are offered only on guavachess.com (passkeys are bound to it); copies of
+the game elsewhere and the iOS app until it has native passkeys say so.
+_Revisit:_ if players want to pick which local profile joins, or real
+conflicts appear (two devices playing different games at once: the newer
+wins and the other becomes an abandoned record only if it ends locally).

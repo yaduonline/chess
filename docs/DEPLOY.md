@@ -10,6 +10,12 @@ Cloudflare Workers static assets, same as strawberryguavalabs.com.
   (strict CSP: `script-src 'self'`, so no inline scripts; the worker is a
   same-origin file, which the CSP allows).
 - `web/.assetsignore` keeps `*.md` out of the upload.
+- Accounts and sync (M7): `api/worker.mjs` runs only for `/api/*`
+  (`run_worker_first`); D1 database `guavachess` (binding `DB`). Schema
+  changes: apply `api/schema.sql` (all `IF NOT EXISTS`) with the Cloudflare
+  D1 query tool or `wrangler d1 execute guavachess --remote --file
+  api/schema.sql` before merging code that needs them.
+  Local two-device check: `node tools/qa-sync.js`.
 - One-time setup (Yadnyesh, in the Cloudflare dashboard): Workers & Pages →
   Create → Import a repository → `yaduonline/chess`, build command empty,
   deploy command `npx wrangler deploy`, production branch `main`. After that

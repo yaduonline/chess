@@ -56,8 +56,11 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
   5 MB) to IndexedDB or the server copy when M7 lands.
 
 ## M7 — Accounts and sync (D27, D29)
-- Worker + D1 on `guavachess.com/api/*`; passkey sign-in; sync of game
-  records and the game in progress; web first, then the iOS bridge.
+- [x] Worker + D1 on `guavachess.com/api/*`; passkey sign-in; sync of game
+  records and the game in progress on the web (PR: M7 web, D33).
+- [ ] iOS: native passkey sign-in (AuthenticationServices) and the
+  `webcredentials:guavachess.com` associated domain, once the Apple team
+  exists. Until then the app says to sign in at guavachess.com.
 
 ## M8 — Report card and "why this game" (PLAN §6.3, D30)
 - Rating estimate with range (two methods), phase scores 0–10, pattern

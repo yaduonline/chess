@@ -1,0 +1,40 @@
+-- Guava Chess accounts and sync (DECISIONS D27-D29). D1 (SQLite).
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,            -- random, also the WebAuthn user handle
+  name TEXT NOT NULL,             -- display name, the player's profile name
+  profile TEXT NOT NULL,          -- profile id the records belong to
+  identity TEXT NOT NULL,         -- records.identityOf(profile) JSON
+  game TEXT,                      -- game in progress JSON, last writer wins
+  game_at INTEGER,
+  created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS passkeys (
+  id TEXT PRIMARY KEY,            -- credential id, base64url
+  account TEXT NOT NULL,
+  spki TEXT NOT NULL,             -- public key, SubjectPublicKeyInfo, base64url
+  alg INTEGER NOT NULL,           -- COSE: -7 ES256, -257 RS256
+  sign_count INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS passkeys_account ON passkeys(account);
+CREATE TABLE IF NOT EXISTS challenges (
+  id TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  kind TEXT NOT NULL,             -- 'register' | 'login'
+  account TEXT,                   -- for register: the new account id
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  hash TEXT PRIMARY KEY,          -- sha256 of the bearer token
+  account TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  seen INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS records (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  account TEXT NOT NULL,
+  id TEXT NOT NULL,               -- record id from the device
+  ended INTEGER NOT NULL,
+  body TEXT NOT NULL,             -- record JSON (web/records.js)
+  UNIQUE (account, id)
+);

@@ -14,3 +14,7 @@
 - M2 part 1: concept detectors, per-concept ratings, named turning points.
 - Pieces: Unicode glyphs replaced by the Celtic SVG set (MIT) with a soft
   shadow, for smoother, slightly 3D pieces (D23).
+- M3: the opponent plays Maia-2's human moves from ply 10, on the device in
+  plain JS with 20 MiB int8 weights (PR 7).
+- M2 part 2: each game has a focus pattern the player is nearly ready for,
+  and the opponent quietly prefers human moves that leave one on the board.

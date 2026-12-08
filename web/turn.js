@@ -4,7 +4,8 @@
  *
  * request: { kind: 'reply', pos, playerUci, ctx }
  *   pos: position before the player's move (engine JSON)
- *   ctx: { strength, playerStrength, frustration, cruising, seed, lastMove }
+ *   ctx: { strength, playerStrength, frustration, cruising, seed, lastMove,
+ *          focus (concept name or null: this game's teaching focus) }
  * maia (optional): a loaded Maia-2 model (maia.js). When given, the
  *   opponent's human prior comes from Maia-2 from ply 10 on.
  * result: { quality, evalBefore, after: pos, oppUci, oppLoss, oppScored0,
@@ -47,14 +48,32 @@
     return prior;
   }
 
+  // Teaching bait: after opponent move m, does the player get a chance
+  // whose idea is `focus`? Returns its size in cp (best minus a typical
+  // move), or 0. A small search per candidate; the mentor asks for a few.
+  var BAIT_BUDGET = { nodes: 6000, depth: 2 };
+  function baitFor(pos, focus) {
+    if (!focus || !C.CONCEPTS[focus]) return null;
+    return function (m) {
+      var next = E.play(pos, m);
+      if (E.status(next).over) return 0;
+      var scored = S.scoreMoves(next, BAIT_BUDGET);
+      if (scored.length < 2) return 0;
+      var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
+      if (S.isMateScore(best.score) || best.score - typical.score < CHANCE_MARGIN) return 0;
+      var x = C.explain(next, best.move, best.score);
+      return x && x.concept === focus ? best.score - typical.score : 0;
+    };
+  }
+
   function opponent(pos, ctx, rand, lastMove, maia) {
     var r = M.chooseMove(pos, {
       strength: ctx.strength, frustration: ctx.frustration, cruising: ctx.cruising,
-      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia)
+      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia), bait: baitFor(pos, ctx.focus)
     });
     if (!r) return null;
     var chosen = r.scored.filter(function (x) { return x.uci === r.uci; })[0];
-    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia };
+    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait' };
   }
 
   function handle(q, maia) {
@@ -73,7 +92,7 @@
       pos = E.play(pos, q.playerUci);
     }
     if (!E.status(pos).over) {
-      var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising };
+      var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising, focus: q.ctx.focus };
       var opp = opponent(pos, ctx, rand, lastMove, maia);
       if (opp) out.opp = opp;
     }
@@ -81,7 +100,7 @@
     return out;
   }
 
-  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior };
+  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior, baitFor: baitFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

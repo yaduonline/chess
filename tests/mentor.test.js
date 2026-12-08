@@ -128,6 +128,53 @@
       assert.ok(T.opportunity(pos, scored, 'd5c7').found);
     },
 
+    'learner: focus prefers concepts the player is nearly ready for': function () {
+      var cat = { easy: { rating: 200 }, near: { rating: 800 }, hard: { rating: 2000 } };
+      var p = L.newProfile('x'); // strength 800: "near" is a coin flip
+      var rand = M.rng(9), n = { easy: 0, near: 0, hard: 0 };
+      for (var i = 0; i < 300; i++) n[L.focusConcept(p, cat, rand, null)]++;
+      assert.ok(n.near > n.easy * 2 && n.near > n.hard * 2, JSON.stringify(n));
+      var m = { easy: 0, near: 0, hard: 0 };
+      for (i = 0; i < 300; i++) m[L.focusConcept(p, cat, rand, 'near')]++;
+      assert.ok(m.near < n.near, 'last focus is damped: ' + JSON.stringify(m));
+    },
+
+    'bait: a move that leaves a focus chance is preferred, within the gift bound': function () {
+      var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');
+      var scored = S.scoreMoves(pos, { nodes: 20000, depth: 3 });
+      // Stub: pretend Rd8 leaves the focus chance (300 cp).
+      var bait = function (m) { return E.toUCI(m) === 'a8d8' ? 300 : 0; };
+      var count = function (withBait) {
+        var c = 0;
+        for (var i = 0; i < 200; i++) {
+          var r = M.chooseMove(pos, { strength: 1200, rand: M.rng(i), scored: scored, bait: withBait ? bait : null }, { baitCandidates: 40 });
+          if (r.uci === 'a8d8') c++;
+        }
+        return c;
+      };
+      assert.ok(count(true) > count(false) * 1.5 + 5, 'bait raises the pick rate');
+      // A bait outside baitMin..baitMax counts for nothing.
+      var big = function (m) { return E.toUCI(m) === 'a8d8' ? 900 : 0; };
+      var r = M.chooseMove(pos, { strength: 1200, rand: M.rng(1), scored: scored, bait: big });
+      assert.equal(r.baited, 0);
+      // The gift bound filters before the bait: at 2000 a free rook is never offered.
+      for (var i = 0; i < 40; i++) {
+        var r2 = M.chooseMove(pos, { strength: 2000, rand: M.rng(i), scored: scored, bait: function () { return 300; } });
+        var x = scored.filter(function (s) { return s.uci === r2.uci; })[0];
+        assert.ok(scored[0].score - x.score <= M.interp(M.DEFAULTS.giftTable, 2000), 'gift bound held: ' + r2.uci);
+      }
+    },
+
+    'bait: turn.js finds the focus chance a move allows': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');
+      var a4 = E.fromUCI(pos, 'a8a4'), a7 = E.fromUCI(pos, 'a8a7');
+      assert.ok(T.baitFor(pos, 'hanging')(a4) >= 150, 'Ra4 leaves the rook loose to Nxa4');
+      assert.equal(T.baitFor(pos, 'pin')(a4), 0, 'not a pin');
+      assert.equal(T.baitFor(pos, 'hanging')(a7), 0, 'Ra7 leaves nothing');
+      assert.equal(T.baitFor(pos, null), null);
+    },
+
     'learner: strength mapping round-trips': function () {
       [400, 1000, 1800].forEach(function (s) { assert.ok(Math.abs(L.strengthFor(L.acplFor(s)) - s) < 1e-6); });
     }

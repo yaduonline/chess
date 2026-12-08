@@ -32,9 +32,9 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
       skewer, discovered attack, back-rank mate, mate. (Trapped piece: later.)
 - [x] Per-concept Elo learner, fed by every chance the player had.
 - [x] Turning-point picker names the pattern ("a fork was waiting").
-- [ ] Focus concept choice and the bait term in the mentor, with a
+- [x] Focus concept choice and the bait term in the mentor, with a
       simulation showing synthetic players meet weak concepts more often
-      without the score drifting from target.
+      without the score drifting from target (D26).
 - Optional "tension pulse" when a big chance is on the board (off by default).
 
 ## M3 — Human-like opponent with Maia-2

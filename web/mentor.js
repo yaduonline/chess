@@ -14,7 +14,11 @@
  * 4. Guardrails: never give away more than maxGift(strength) against the best
  *    move; take a mate in one as a person of that strength would.
  * 5. Pick by softmax over U = wHuman·log P_human + wFlow·Flow, seeded.
- * M2 adds the teaching term (concept bait) to U.
+ * 6. Teaching term (M2): U += wBait when, after the move, the player has a
+ *    chance whose idea is this game's focus concept, worth baitMin..baitMax
+ *    cp. Checked only for the top baitCandidates moves (each needs a small
+ *    search, supplied by turn.js as ctx.bait). The gift bound still applies,
+ *    so a bait never gives away more than the opponent's strength allows.
  *
  * Every number lives in DEFAULTS with where it came from. Change one only
  * with a tests/sim.js run that shows the effect (CLAUDE.md).
@@ -76,6 +80,14 @@
     wHuman: 1.0,
     wFlow: 1.0,
     temperature: 1.0,
+    // Teaching bait (PLAN §4.4). A chance must be worth 0.8–3.5 pawns: big
+    // enough to matter, small enough not to end the game if missed (PLAN).
+    // wBait in log-probability units: 1.2 makes a bait move ~3× as likely
+    // as an equally human non-bait move. Tuned in tests/sim.js bait.
+    wBait: 1.2,
+    baitMin: 80,
+    baitMax: 350,
+    baitCandidates: 6,
     // Frustration rises when the player loses a lot in one move, decays
     // otherwise. Gemini used "eval drop > 5.0"; we use a smooth version.
     frustrationBlunder: 250, // cp loss that starts to count
@@ -192,7 +204,8 @@
 
   // The opponent's move.
   // ctx: { strength, frustration (0..1), cruising (bool), rand, lastMove,
-  //        scored?, prior? (UCI → Maia-2 probability) }
+  //        scored?, prior? (UCI → Maia-2 probability),
+  //        bait? (move → cp gain of a focus-concept chance it allows, or 0) }
   // Returns { move, uci, scored, why } — `why` is for tests and debugging.
   function chooseMove(pos, ctx, opts) {
     var cfg = merge(DEFAULTS, opts);
@@ -223,10 +236,18 @@
       var ahead = S.isMateScore(x.score) ? (x.score > 0 ? 3000 : -3000) : x.score;
       x.flow = -Math.max(0, ahead - cap) / cfg.flowScale;
       x.u = cfg.wHuman * x.logp + cfg.wFlow * x.flow;
+      x.bait = 0;
     });
+    var baited = 0;
+    if (ctx.bait && cfg.wBait) {
+      pool.slice().sort(function (a, b) { return b.u - a.u; }).slice(0, cfg.baitCandidates).forEach(function (x) {
+        var g = ctx.bait(x.move);
+        if (g >= cfg.baitMin && g <= cfg.baitMax) { x.bait = 1; x.u += cfg.wBait; baited++; }
+      });
+    }
     var maxU = Math.max.apply(null, pool.map(function (x) { return x.u; }));
     var pick = sample(pool, function (x) { return Math.exp((x.u - maxU) / cfg.temperature); }, rand);
-    return { move: pick.move, uci: pick.uci, scored: scored, why: 'policy', maia: !!ctx.prior, cap: cap, gift: gift, pool: pool.length };
+    return { move: pick.move, uci: pick.uci, scored: scored, why: pick.bait ? 'bait' : 'policy', maia: !!ctx.prior, baited: baited, cap: cap, gift: gift, pool: pool.length };
   }
 
   // Frustration after a player move that lost `loss` centipawns.

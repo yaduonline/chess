@@ -62,7 +62,8 @@
     assert.equal(o.status, 200);
     var r = await call(e, 'POST', '/api/register/verify', { challengeId: o.body.challengeId, name: 'Ana', credential: await dev.create(o.body), identity: { id: 'pA', name: 'Ana', created: 1 } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    return { dev: dev, token: r.body.token, account: r.body.account };
+    assert.ok(/^[A-Z2-9-]{23}$/.test(r.body.code), 'registration returns a recovery code');
+    return { dev: dev, token: r.body.token, account: r.body.account, code: r.body.code };
   }
 
   module.exports = {
@@ -115,6 +116,24 @@
       var o2 = await call(e, 'POST', '/api/passkey/options', {}, other.token);
       var x = await device(mod, 'guavachess.com');
       assert.equal((await call(e, 'POST', '/api/passkey/verify', { challengeId: o2.body.challengeId, credential: await x.create(o2.body) }, s.token)).status, 400);
+    },
+
+    'api: a recovery code signs in once, then is replaced': async function () {
+      var e = env(), mod = await worker();
+      var s = await signUp(e, mod);
+      var code = (await call(e, 'POST', '/api/register/verify', {}, null)).status; // no challenge: refused
+      assert.equal(code, 400);
+      var me = await call(e, 'GET', '/api/me', null, s.token);
+      assert.equal(me.body.account.recovery, true, 'registration made a code');
+      var c1 = (await call(e, 'POST', '/api/recovery', {}, s.token)).body.code;
+      assert.ok(/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(c1), c1);
+      var r = await call(e, 'POST', '/api/recover', { code: ' ' + c1.toLowerCase().replace(/-/g, ' ') + ' ' });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.account.id, s.account.id);
+      assert.ok(r.body.code && r.body.code !== c1, 'a new code replaces the used one');
+      assert.equal((await call(e, 'POST', '/api/recover', { code: c1 })).status, 401, 'used code is dead');
+      assert.equal((await call(e, 'POST', '/api/recover', { code: 'AAAAA' })).status, 400);
+      assert.equal((await call(e, 'POST', '/api/recover', { code: r.body.code })).status, 200);
     },
 
     'api: rejects a bad signature, a wrong origin and a wrong relying party': async function () {

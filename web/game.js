@@ -584,7 +584,7 @@
 
   // ---------- account and sync (D27-D29, sync.js) ----------
 
-  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '', renaming = false;
+  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '', renaming = false, recovering = false;
   var canAccount = Y.available(location, navigator);
 
   function syncSoon(ms) {
@@ -625,6 +625,19 @@
     syncNow();
     renderProfiles();
   }
+  // Show a recovery code once, with a way to copy it.
+  function showCode(code, lead) {
+    if (!code) return;
+    $('codeLead').textContent = lead || 'Your account is ready.';
+    $('codeText').textContent = code;
+    $('copyCode').textContent = 'Copy';
+    $('copyCode').onclick = function () {
+      try { navigator.clipboard.writeText(code).then(function () { $('copyCode').textContent = 'Copied'; }); } catch (e) { /* select it instead */ }
+    };
+    closeCards();
+    openCard('codeCard');
+  }
+
   function failed(e) {
     acctMsg = e && e.name === 'NotAllowedError' ? 'Cancelled.' : 'That didn\'t work' + (e && e.message ? ' (' + e.message + ')' : '') + '. Try again in a moment.';
     renderAccount();
@@ -684,6 +697,9 @@
           else failed(e);
         });
       }));
+      row.appendChild(button(a.recovery ? 'New recovery code' : 'Get a recovery code', function () {
+        client.newRecoveryCode(store).then(function (code) { save(); showCode(code, 'Your new recovery code. The old one no longer works.'); }, failed);
+      }, !a.recovery));
       row.appendChild(button('Sync now', function () { syncNow(); }));
       row.appendChild(button('Sign out', function () { client.logout(store); Y.unlink(store); save(); renderProfiles(); }));
       var del = button('Delete account', function () {
@@ -704,7 +720,7 @@
       if (!n) { acctMsg = 'Type the name you want to play under first.'; renderAccount(); $('acctName').focus(); return; }
       var p = profile();
       p.name = n;
-      client.register(n, R.identityOf(p)).then(function (res) { signedIn(res, null); }, failed);
+      client.register(n, R.identityOf(p)).then(function (res) { signedIn(res, null); showCode(res.code); }, failed);
     }, true));
     var signIn = document.createElement('p');
     signIn.className = 'muted';
@@ -715,6 +731,29 @@
     });
     signIn.appendChild(link);
     row.appendChild(signIn);
+    var lost = document.createElement('p');
+    lost.className = 'muted';
+    if (!recovering) {
+      lost.appendChild(document.createTextNode('Lost your passkey? '));
+      lost.appendChild(button('Use a recovery code', function () { recovering = true; renderAccount(); }));
+    } else {
+      var ci = document.createElement('input');
+      ci.id = 'recoveryInput'; ci.placeholder = 'XXXXX-XXXXX-XXXXX-XXXXX'; ci.setAttribute('aria-label', 'Recovery code');
+      ci.autocapitalize = 'characters'; ci.spellcheck = false;
+      var go = function () {
+        var from = store.current;
+        client.recover(ci.value).then(function (res) {
+          recovering = false;
+          signedIn(res, from);
+          showCode(res.code, 'You are back in. Your old recovery code no longer works; here is your new one. Then add a passkey on this device under Who\'s playing.');
+        }, failed);
+      };
+      ci.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+      lost.appendChild(ci);
+      lost.appendChild(button('Sign in', go));
+      setTimeout(function () { ci.focus(); }, 0);
+    }
+    row.appendChild(lost);
   }
 
   function renderProfiles() {
@@ -757,6 +796,7 @@
   $('closeProfiles').onclick = closeCards;
   $('helpBtn').onclick = function () { openCard('helpCard'); };
   $('closeHelp').onclick = closeCards;
+  $('codeDone').onclick = closeCards;
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;
   $('rDone').onclick = newGame;

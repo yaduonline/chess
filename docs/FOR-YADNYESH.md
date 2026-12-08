@@ -24,3 +24,10 @@ Things only you can do, batched. Each has a recommendation; newest last.
    game you're playing should be there. Passkeys sync through iCloud
    Keychain, so no password or email. The iOS app will get native sign-in
    once the Apple developer account is approved.
+6. **Let guavachess.com send sign-in emails** (for the optional email
+   recovery you chose, D35; about 5 minutes). Cloudflare dashboard →
+   Compute → Email Service → Email Sending → Onboard Domain →
+   guavachess.com. It adds a few DNS records by itself. Sending to any
+   address may need the Workers Paid plan ($5/month); if the page asks,
+   I'd recommend it. Tell me when it's done and I'll switch the email
+   option on.

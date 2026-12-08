@@ -15,6 +15,8 @@ Cloudflare Workers static assets, same as strawberryguavalabs.com.
   changes: apply `api/schema.sql` (all `IF NOT EXISTS`) with the Cloudflare
   D1 query tool or `wrangler d1 execute guavachess --remote --file
   api/schema.sql` before merging code that needs them.
+  Changes to existing tables go in `api/migrations/NNN-*.sql`, applied
+  to production before the code that needs them is merged.
   Local two-device check: `node tools/qa-sync.js`.
 - One-time setup (Yadnyesh, in the Cloudflare dashboard): Workers & Pages →
   Create → Import a repository → `yaduonline/chess`, build command empty,

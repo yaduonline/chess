@@ -18,3 +18,5 @@
   plain JS with 20 MiB int8 weights (PR 7).
 - M2 part 2: each game has a focus pattern the player is nearly ready for,
   and the opponent quietly prefers human moves that leave one on the board.
+- Curriculum v1 settled (D32): 74 skills from the Steps Method, Yusupov and
+  Lichess themes in `web/curriculum.js`, coverage review in docs/CURRICULUM.md.

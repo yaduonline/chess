@@ -1,7 +1,8 @@
 {
   // guavachess.com: static assets only, like strawberryguavalabs.com.
   // No Worker script, no build step. Serves the web/ folder.
-  "name": "guavachess",
+  // The name must match the Worker that Workers Builds was set up with.
+  "name": "chess",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
   "preview_urls": false,

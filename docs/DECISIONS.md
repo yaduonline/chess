@@ -245,3 +245,17 @@ Each record keeps the shortlist, why each pattern was on it, and which
 were met. _Revisit:_ when the catalogue grows past ~20 (then the shortlist
 should also respect teaching order), and with real play data on how many
 chances a game holds.
+
+**D32. Curriculum v1: 74 entries from three standard courses, settled.**
+Yadnyesh, 2026-12-08: patterns and strategies are the core of the brain and
+must be as comprehensive as traditional coaching, with no outside teacher;
+Claude owns it. `web/curriculum.js` lists every skill the brain watches for,
+built from the Steps Method (Steps 1–5), Yusupov's Build Up Your Chess 1
+and the Lichess puzzle themes, with a coverage review mapping every lesson
+to an entry or a reasoned exclusion (docs/CURRICULUM.md). Opening theory,
+complex endgames and Step 6+ strategy are out of v1. An entry goes `live`
+only when a detector can see it in the player's moves; today that is the 8
+in concepts.js (a test keeps the two in step). _Alternatives:_ Lichess
+themes alone (tactics only, no strategy or endings); a hand-made list (no
+check on completeness). _Revisit:_ when real players pass ~1800, or when
+play data shows entries nobody ever meets.

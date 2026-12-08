@@ -109,6 +109,25 @@
       assert.ok(typeof r.seed === 'number');
     },
 
+    'learner: finding a concept raises its rating, missing lowers it': function () {
+      var p = L.newProfile('A');
+      var up = L.recordOpportunity(p, 'fork', 900, true);
+      var down = L.recordOpportunity(p, 'fork', 900, false);
+      assert.ok(up.concepts.fork.r > down.concepts.fork.r);
+      assert.equal(up.concepts.fork.seen, 1); assert.equal(up.concepts.fork.found, 1);
+      assert.ok(L.findChance(up, 'fork', 900) > L.findChance(down, 'fork', 900));
+      assert.ok(!p.concepts.fork, 'original untouched');
+    },
+
+    'turn: names a missed knight fork': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      var pos = E.fromFEN('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1');
+      var scored = S.scoreMoves(pos, { depth: 3 });
+      var o = T.opportunity(pos, scored, 'e1d2');
+      assert.ok(o && o.concept === 'fork' && !o.found, JSON.stringify(o));
+      assert.ok(T.opportunity(pos, scored, 'd5c7').found);
+    },
+
     'learner: strength mapping round-trips': function () {
       [400, 1000, 1800].forEach(function (s) { assert.ok(Math.abs(L.strengthFor(L.acplFor(s)) - s) < 1e-6); });
     }

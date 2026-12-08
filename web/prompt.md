@@ -26,7 +26,9 @@ no ratings to chase.
 ## Features
 - Profiles on this device, by name only. No accounts.
 - One takeback per move pair.
-- At the end: one turning point, replayable on the board in a few seconds.
+- At the end: one turning point, replayable on the board in a few seconds,
+  named when a pattern explains it ("a fork was waiting for you").
+- Quietly tracks, per player, which patterns they find and which they miss.
 - Game saved after every move and restored on launch.
 
 ## Controls
@@ -39,7 +41,7 @@ no ratings to chase.
 
 ## Structure
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
-- `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM.
+- `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `tests/run.js` in Node; `tests/index.html` in a browser.

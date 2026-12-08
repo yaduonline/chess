@@ -81,3 +81,9 @@ on 2026-12-08 and won't review code. The factory's reviewer and QA roles
 not in `wrangler.jsonc`.** The Workers Builds token failed the build when
 routes were in the config. The main site does the same. The Worker is named
 `chess`, which is what the Cloudflare import created.
+
+**D17. A "chance" is when the best move beats the fourth-best by 150 cp or
+more and a detector can explain it. The player "found" it if they lost
+less than 60 cp against it.** These are guessed thresholds, kept in
+`web/turn.js`. Every chance updates that concept's rating, whether or not
+the opponent set it up. _Revisit:_ when there is real play data.

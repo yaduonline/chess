@@ -146,11 +146,13 @@
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .promo .pc { width: 52px; height: 52px; }
     .card h3.sub { margin: 14px 0 4px; font-size: 1rem; }
-    .card .row.left { justify-content: flex-start; flex-wrap: wrap; }
+    .card .row.left { justify-content: flex-start; flex-wrap: wrap; align-items: center; }
+    .card .row.left input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
+    .card .row.left p { flex-basis: 100%; margin: 4px 0 0; }
     .profiles { list-style: none; margin: 8px 0; padding: 0; }
     .profiles li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
     .profiles li .grow { flex: 1; }
-    .profiles input { flex: 1; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
+    .profiles input { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; }
     #replayBar { display: none; width: 100%; max-width: 640px; align-items: center; gap: 8px; }
     #replayBar.open { display: flex; }
     #replayBar .msg { flex: 1; font-size: .92rem; line-height: 1.35; }

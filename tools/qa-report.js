@@ -28,11 +28,13 @@ function seed() {
     s.records.push(rec); p = R.apply(p, rec);
   }
   s.profiles[p.id] = p;
+  s.account = { id: 'qa', name: 'Yad', username: 'Yad', profile: p.id, token: 'qa-token-qa-token-qa-token-qa', cursor: 0, sent: {}, at: 0, recovery: true };
   return s;
 }
 
 (async function () {
   var server = http.createServer(function (req, res) {
+    if (req.url.indexOf('/api/') === 0) { req.resume(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"cursor":0,"records":[]}'); return; }
     var f = path.join(WEB, decodeURIComponent(req.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
     if (!f.startsWith(WEB) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml' }[path.extname(f)] || 'application/octet-stream' });

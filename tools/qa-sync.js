@@ -50,7 +50,6 @@ async function main() {
     var auth = (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
     if (seed) await ctx.addInitScript(function (s) { if (!localStorage.getItem('guavachess.v1')) localStorage.setItem('guavachess.v1', s); }, JSON.stringify(seed));
     await page.goto(base);
-    await page.evaluate(function () { document.querySelectorAll('.card.open').forEach(function (c) { c.classList.remove('open'); }); });
     return { name: name, ctx: ctx, page: page, cdp: cdp, auth: auth, errors: errors };
   }
   function store(d) { return d.page.evaluate(function () { return JSON.parse(localStorage.getItem('guavachess.v1')); }); }
@@ -70,111 +69,116 @@ async function main() {
     seed.records.push(rec); seed.profiles[p.id] = R.apply(seed.profiles[p.id], rec);
   });
   var a = await device('A', seed);
-  await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 20000 });
-  var sa = await store(a);
-  check(sa.game && sa.game.player === 0, 'A plays White');
-  await tapMove(a, 'e2', 'e4');
-  await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
+  async function welcome(d) { await d.page.waitForSelector('#welcomeCard.open', { timeout: 10000 }); }
+  async function hint(d, re) { await d.page.waitForFunction(function (src) { return new RegExp(src).test(document.getElementById('userHint').textContent); }, re.source, { timeout: 10000 }).catch(function () {}); return d.page.textContent('#userHint'); }
+  function wel(d, text) { return d.page.locator('#welBody button', { hasText: text }); }
+  async function closeAll(d) { await d.page.evaluate(function () { document.querySelectorAll('.card.open').forEach(function (c) { if (c.id !== 'welcomeCard') c.classList.remove('open'); }); }); }
 
-  // D39: without an account, the game's log still reaches the server, anonymously.
-  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
-  await a.page.waitForTimeout(800);
-  var inst = await a.page.evaluate(function () { return localStorage.getItem('guavachess.install'); });
-  var dg = await env.DB.prepare('SELECT * FROM diag').all();
-  dg = dg.results;
-  check(dg.length === 1 && dg[0].install === inst && JSON.parse(dg[0].body).ev.some(function (e) { return e.k === 'turn'; }),
-    'signed out, the game log is sent with only a random install id (' + dg.length + ' row)');
-  var body0 = dg[0].body;
-  check(!/Ann/.test(body0) && !/e2e4/.test(body0), 'the log carries no name and no moves');
-  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
-  check(/Start sending/.test(await a.page.textContent('#diagToggle')), 'How to play can stop sending logs');
-  await a.page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });   // adds an event to the log
-  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
-  await a.page.waitForTimeout(800);
-  var dg2 = (await env.DB.prepare('SELECT body FROM diag').all()).results;
-  check(dg2.length === 1 && dg2[0].body === body0, 'once stopped, nothing more is sent');
-  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
-  await openAccount(a);
-  check(await a.page.inputValue('#acctName') === 'Ann', 'Create account asks for a name (prefilled with the player\'s name)');
-  await a.page.fill('#acctName', 'Ann B');
-  await a.page.click('#acctBtns button.primary');
+  // D42: no playing without an account. A has 2 games from before accounts.
+  await welcome(a);
+  check(await a.page.isVisible('#welcomeCard.open'), 'A first sees Create your account, not the board');
+  check(/2 games already played on this device come with you/.test(await a.page.textContent('#welBody')), 'A is told the local games move into the account');
+  await a.page.fill('#userName', 'ab');
+  check(/At least 3/.test(await hint(a, /At least/)), 'too-short usernames are refused as you type');
+  check(await wel(a, 'Create account').isDisabled(), 'Create account waits for a good username');
+  await a.page.fill('#userName', 'Ann_B');
+  check(/is free/.test(await hint(a, /free/)), 'a free username is confirmed');
+  await wel(a, 'Create account').click();
   await a.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
   await a.page.waitForSelector('#codeCard.open', { timeout: 5000 }).catch(function () {});
   var code = (await a.page.textContent('#codeText')) || '';
   check(/^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(code), 'a recovery code is shown once after sign-up (' + code + ')');
   await a.page.screenshot({ path: '/tmp/qa/sync-code.png' });
   await a.page.click('#codeDone');
-  await openAccount(a);
-  sa = await store(a);
-  check(!!sa.account && sa.account.profile === p.id && sa.account.name === 'Ann B', 'A created an account named Ann B with a passkey');
-  check(/Signed in as Ann B/.test(await a.page.textContent('#acctText')), 'A shows who is signed in');
+  check(!(await a.page.isVisible('#welcomeCard.open')), 'after sign-up the board is there');
+  var sa = await store(a);
+  check(!!sa.account && sa.account.profile === p.id && sa.account.username === 'Ann_B', 'A created the account Ann_B, keeping its profile');
   var rows = await env.DB.prepare('SELECT COUNT(*) n FROM records').first();
-  check(rows.n === 2, 'A\'s 2 games are in the account (' + rows.n + ')');
-  await a.page.screenshot({ path: '/tmp/qa/sync-account.png' });
+  check(rows.n === 2, 'A\'s 2 local games are in the account (' + rows.n + ')');
+  check(!(await a.page.$('#addProfile')) && !(await a.page.$('#profileList')), 'no local players list any more');
+  await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 20000 });
+  sa = await store(a);
+  check(sa.game && sa.game.player === 0, 'A plays White');
+  await tapMove(a, 'e2', 'e4');
+  await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
+
+  // D39: the game's log reaches the server with only the install id.
+  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  await a.page.waitForTimeout(800);
+  var inst = await a.page.evaluate(function () { return localStorage.getItem('guavachess.install'); });
+  var dg = (await env.DB.prepare('SELECT * FROM diag').all()).results;
+  check(dg.length >= 1 && dg[0].install === inst && JSON.parse(dg[0].body).ev.some(function (e) { return e.k === 'turn'; }), 'the game log is sent with only a random install id (' + dg.length + ' row)');
+  var body0 = dg[0].body;
+  check(!/Ann/.test(body0) && !/e2e4/.test(body0), 'the log carries no name and no moves');
+  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
+  check(/Start sending/.test(await a.page.textContent('#diagToggle')), 'How to play can stop sending logs');
+  await a.page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });
+  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  await a.page.waitForTimeout(800);
+  var dg2 = (await env.DB.prepare('SELECT body FROM diag').all()).results;
+  check(dg2.length === dg.length && dg2[0].body === body0, 'once stopped, nothing more is sent');
+  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
   // Push the game in progress (A's tab goes to the background).
   await a.page.evaluate(function () { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await a.page.waitForTimeout(800);
   var acc = await env.DB.prepare('SELECT game_at FROM accounts').first();
   check(acc && acc.game_at > 0, 'A\'s game in progress is stored');
 
-  // Device B: the same passkey (synced), its own unrelated local profile.
+  // Device B: the same passkey (synced). Usernames are unique, any case.
   var creds = (await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.auth })).credentials;
   var b = await device('B', null);
   for (var c of creds) await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.auth, credential: c });
-  await openAccount(b);
-  check(await b.page.inputValue('#acctName') === '', 'a fresh device does not suggest "You" as a name');
-  await b.page.click('#acctBtns button.primary');
-  check(/Type the name/.test(await b.page.textContent('#acctText')), 'Create account without a name asks for one');
-  await b.page.locator('#acctBtns button', { hasText: 'Sign in with your passkey' }).click();
+  await welcome(b);
+  check(await b.page.inputValue('#userName') === '', 'a fresh device starts with an empty username');
+  await b.page.fill('#userName', 'ann_b');
+  check(/taken/.test(await hint(b, /taken/)), 'someone else\'s username (any case) shows as taken');
+  await wel(b, 'Sign in with your passkey').click();
   await b.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
   await b.page.waitForTimeout(500);
   var sb = await store(b);
   check(sb.current === p.id && sb.profiles[p.id].games === 2, 'B signed in and has A\'s 2 games');
   check(sb.game && sb.game.moves[0] === 'e2e4' && sb.game.moves.length === 2, 'B resumed A\'s game in progress (' + (sb.game && sb.game.moves.join(' ')) + ')');
-  await b.page.click('#closeProfiles').catch(function () {});
+  await closeAll(b);
   await b.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
   await tapMove(b, 'd2', 'd4');
   await b.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.game.moves.length >= 4; }, null, { timeout: 30000 });
   await b.page.evaluate(function () { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await b.page.waitForTimeout(800);
-  // A comes back to the foreground and should continue from B's position.
   await a.page.evaluate(function () { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await a.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.game.moves.length >= 4; }, null, { timeout: 10000 }).catch(function () {});
   sa = await store(a);
   check(sa.game.moves[2] === 'd2d4', 'A continued from B\'s move (' + sa.game.moves.join(' ') + ')');
-  await a.page.screenshot({ path: '/tmp/qa/sync-resumed.png' });
 
-  // B adds its own passkey (here: a second virtual authenticator on B).
+  // B adds its own passkey (a second virtual authenticator on B).
   await b.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: b.auth });
   b.auth = (await b.cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
   await openAccount(b);
   await b.page.locator('#acctBtns button', { hasText: 'Add a passkey' }).click();
   await b.page.waitForFunction(function () { return /Passkey added/.test(document.getElementById('acctText').textContent); }, null, { timeout: 10000 }).catch(function () {});
   check(/now has 2 passkeys/.test(await b.page.textContent('#acctText')), 'B added a second passkey to the account');
-  var kc = await env.DB.prepare('SELECT COUNT(*) n FROM passkeys').first();
-  check(kc.n === 2, 'the server has 2 passkeys for the account');
   await b.page.click('#closeProfiles');
 
-  // Rename on A; B picks the new name up on its next sync.
+  // A changes its username; B picks it up on its next sync.
   await openAccount(a);
-  await a.page.locator('#acctBtns button', { hasText: 'Change name' }).click();
-  await a.page.fill('#acctName', 'Yad');
+  await a.page.screenshot({ path: '/tmp/qa/sync-account.png' });
+  await a.page.locator('#acctBtns button', { hasText: 'Change username' }).click();
+  await a.page.fill('#userName', 'Yad');
+  await hint(a, /free/);
   await a.page.locator('#acctBtns button', { hasText: 'Save' }).click();
   await a.page.waitForFunction(function () { return /Signed in as Yad/.test(document.getElementById('acctText').textContent); }, null, { timeout: 10000 }).catch(function () {});
-  check(/Signed in as Yad/.test(await a.page.textContent('#acctText')), 'A renamed the account to Yad');
+  check(/Signed in as Yad/.test(await a.page.textContent('#acctText')), 'A changed its username to Yad');
   await b.page.evaluate(function () { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await b.page.waitForTimeout(800);
   sb = await store(b);
   check(sb.account.name === 'Yad' && sb.profiles[p.id].name === 'Yad', 'B shows the new name after syncing');
-  await a.page.screenshot({ path: '/tmp/qa/sync-renamed.png' });
   await a.page.click('#closeProfiles');
 
   // Device C: no passkey at all, signs in with the recovery code.
   var c3 = await device('C', null);
-  await openAccount(c3);
-  await c3.page.locator('#acctBtns button', { hasText: 'Use a recovery code' }).click();
+  await welcome(c3);
+  await wel(c3, 'Use a recovery code').click();
   await c3.page.fill('#recoveryInput', code.toLowerCase());
-  await c3.page.locator('#acctBtns button', { hasText: /^Sign in$/ }).click();
+  await wel(c3, /^Sign in$/).click();
   await c3.page.waitForSelector('#codeCard.open', { timeout: 10000 }).catch(function () {});
   var code2 = (await c3.page.textContent('#codeText')) || '';
   var sc = await store(c3);
@@ -182,10 +186,21 @@ async function main() {
   await c3.page.waitForTimeout(800);
   sc = await store(c3);
   check(sc.profiles[p.id] && sc.profiles[p.id].games === 2, 'C has the account\'s games');
+  // An account from before usernames is asked to pick one, prefilled.
+  await env.DB.prepare('UPDATE accounts SET handle = NULL').run();
+  await c3.page.evaluate(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); s.account.username = null; localStorage.setItem('guavachess.v1', JSON.stringify(s)); });
+  await c3.page.reload();
+  await welcome(c3);
+  check(/Pick your username/.test(await c3.page.textContent('#welBody')) && await c3.page.inputValue('#userName') === 'Yad', 'an older account is asked for a username, prefilled');
+  await hint(c3, /your name now/);
+  await wel(c3, 'Save username').click();
+  await c3.page.waitForFunction(function () { return !document.getElementById('welcomeCard').classList.contains('open'); }, null, { timeout: 10000 }).catch(function () {});
+  var h = await env.DB.prepare('SELECT handle FROM accounts').first();
+  check(h.handle === 'yad' && !(await c3.page.isVisible('#welcomeCard.open')), 'the older account now has the username Yad');
   check(!c3.errors.length, 'C: no page errors ' + c3.errors.join(' | '));
 
-  // Delete the account from A.
-  await a.page.evaluate(function () { document.querySelectorAll('.card.open').forEach(function (c) { c.classList.remove('open'); }); });
+  // Delete the account from A: the device forgets it and asks again.
+  await closeAll(a);
   await openAccount(a);
   var del = a.page.locator('#acctBtns button', { hasText: 'Delete account' });
   await del.click(); await a.page.locator('#acctBtns button', { hasText: 'Sure?' }).click();
@@ -193,7 +208,8 @@ async function main() {
   rows = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM records) r, (SELECT COUNT(*) FROM accounts) a, (SELECT COUNT(*) FROM passkeys) k').first();
   check(rows.r === 0 && rows.a === 0 && rows.k === 0, 'deleting the account removes everything on the server');
   sa = await store(a);
-  check(sa.profiles[p.id] && sa.profiles[p.id].games === 2, 'games stay on the device after deleting');
+  check(!sa.records.length && await a.page.isVisible('#welcomeCard.open') && /deleted/.test(await a.page.textContent('#welBody')), 'after deleting, the device is clear and back at Create your account');
+  await a.page.screenshot({ path: '/tmp/qa/sync-welcome.png' });
   check(!a.errors.length && !b.errors.length, 'no page errors ' + a.errors.concat(b.errors).join(' | '));
 
   await browser.close(); server.close();

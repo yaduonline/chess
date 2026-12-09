@@ -161,12 +161,41 @@ async function sessionAccount(env, request) {
   return { account: a, hash };
 }
 
-function publicAccount(a) { return { id: a.id, name: a.name, profile: a.profile, identity: JSON.parse(a.identity), recovery: !!a.recovery }; }
+function publicAccount(a) { return { id: a.id, name: a.name, username: a.handle ? a.name : null, profile: a.profile, identity: JSON.parse(a.identity), recovery: !!a.recovery }; }
 
 // ---------- routes ----------
 
+// ---------- usernames (D42) ----------
+// 3-20 letters, digits or underscores, starting with a letter; unique
+// across all players whatever the case.
+const RESERVED = new Set(['admin', 'administrator', 'guava', 'guavachess', 'strawberryguava', 'support', 'help', 'root', 'system', 'moderator', 'mod', 'staff', 'official', 'null', 'undefined', 'anonymous', 'guest', 'player', 'you', 'me', 'api', 'www']);
+function usernameProblem(u) {
+  if (!/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(u)) return u.length < 3 ? 'too short' : u.length > 20 ? 'too long' : 'letters, digits and _ only, starting with a letter';
+  if (RESERVED.has(u.toLowerCase())) return 'taken';
+  return null;
+}
+async function usernameFree(env, u, except) {
+  const row = await env.DB.prepare('SELECT id FROM accounts WHERE handle = ?').bind(u.toLowerCase()).first();
+  return !row || row.id === except;
+}
+async function checkUsername(env, u, except) {
+  u = String(u || '').trim();
+  const p = usernameProblem(u);
+  if (p === 'taken') fail(409, 'taken');
+  if (p) fail(400, p);
+  if (!(await usernameFree(env, u, except))) fail(409, 'taken');
+  return u;
+}
+async function usernameStatus(env, u) {
+  u = String(u || '').trim();
+  const p = usernameProblem(u);
+  if (p) return { username: u, available: false, reason: p };
+  return { username: u, available: await usernameFree(env, u), reason: null };
+}
+function uniqueViolation(e) { return /UNIQUE|constraint/i.test(String(e && e.message || e)); }
+
 async function registerOptions(env, req) {
-  const name = String(req.name || 'Player').trim().slice(0, LIMITS.name) || 'Player';
+  const name = await checkUsername(env, req.name);
   const accountId = b64url(random(16));
   const c = await newChallenge(env, 'register', accountId);
   return {
@@ -214,13 +243,15 @@ function insertPasskey(env, account, pk) {
 async function registerVerify(env, req) {
   const ch = await takeChallenge(env, req.challengeId, 'register');
   const pk = await newPasskey(env, req.credential || {}, ch.challenge);
-  const name = String(req.name || (req.identity && req.identity.name) || 'Player').trim().slice(0, LIMITS.name) || 'Player';
+  const name = await checkUsername(env, req.name);
   const identity = cleanIdentity(req.identity, name);
   const now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO accounts (id, name, profile, identity, created) VALUES (?, ?, ?, ?, ?)').bind(ch.account, name, identity.id, JSON.stringify(identity), now),
-    insertPasskey(env, ch.account, pk)
-  ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO accounts (id, name, profile, identity, created, handle) VALUES (?, ?, ?, ?, ?, ?)').bind(ch.account, name, identity.id, JSON.stringify(identity), now, name.toLowerCase()),
+      insertPasskey(env, ch.account, pk)
+    ]);
+  } catch (e) { if (uniqueViolation(e)) fail(409, 'taken'); throw e; }
   const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(ch.account).first();
   const code = await setRecovery(env, a.id);
   return { token: await newSession(env, a.id), account: publicAccount(a), code };
@@ -353,11 +384,12 @@ async function recover(env, req) {
 }
 
 async function rename(env, a, req) {
-  const name = String(req.name || '').trim().slice(0, LIMITS.name);
-  if (!name) fail(400, 'name needed');
+  const name = await checkUsername(env, req.name, a.id);
   const ident = JSON.parse(a.identity);
   ident.name = name;
-  await env.DB.prepare('UPDATE accounts SET name = ?, identity = ? WHERE id = ?').bind(name, JSON.stringify(ident), a.id).run();
+  try {
+    await env.DB.prepare('UPDATE accounts SET name = ?, identity = ?, handle = ? WHERE id = ?').bind(name, JSON.stringify(ident), name.toLowerCase(), a.id).run();
+  } catch (e) { if (uniqueViolation(e)) fail(409, 'taken'); throw e; }
   return { account: publicAccount(await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first()) };
 }
 
@@ -418,6 +450,7 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/recover') out = await recover(env, await body(request));
     else if (request.method === 'POST' && path === '/api/name') out = await rename(env, (await sessionAccount(env, request)).account, await body(request));
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
+    else if (request.method === 'GET' && path === '/api/username') out = await usernameStatus(env, url.searchParams.get('u'));
     else if (request.method === 'POST' && path === '/api/diag') out = await diagUpload(env, request, await body(request));
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);
     else fail(404, 'not found');

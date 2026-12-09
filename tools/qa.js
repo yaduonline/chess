@@ -18,6 +18,7 @@ function serve() {
   var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
   return new Promise(function (resolve) {
     var s = http.createServer(function (req, res) {
+      if (req.url === '/api/sync' && req.method === 'POST') { req.resume(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"cursor":0,"records":[]}'); return; }
       if (req.url === '/api/diag' && req.method === 'POST') {   // D39 anonymous logs: keep them to check
         var b = ''; req.on('data', function (c) { b += c; }); req.on('end', function () { try { diagPosts.push(JSON.parse(b)); } catch (e) { /* bad */ } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}'); });
         return;
@@ -32,6 +33,15 @@ function serve() {
 }
 
 var diagPosts = [];
+
+// Every player has an account (D42): QA plays as a signed-in player.
+var SIGNED_IN = JSON.stringify({ v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false, records: [],
+  account: { id: 'qa', name: 'QA', username: 'QA', profile: 'pqa', token: 'qa-token-qa-token-qa-token-qa', cursor: 0, sent: {}, at: 0, recovery: true } });
+async function signedInContext(browser, opts) {
+  var ctx = await browser.newContext(opts);
+  await ctx.addInitScript(function (x) { if (!localStorage.getItem('guavachess.v1')) localStorage.setItem('guavachess.v1', x); }, SIGNED_IN);
+  return ctx;
+}
 
 async function playOne(page, label, maxMoves) {
   // Our side plays random legal moves, read from the saved game.
@@ -59,7 +69,7 @@ async function playOne(page, label, maxMoves) {
 // Maia-2 in a real browser: the worker loads it, and one forward pass on the
 // main thread is timed (the worker runs the same code).
 async function maiaCheck(browser, base) {
-  var ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  var ctx = await signedInContext(browser, { viewport: { width: 390, height: 844 } });
   var page = await ctx.newPage(), errors = [];
   page.on('pageerror', function (e) { errors.push(e.message); });
   await page.goto(base);
@@ -83,7 +93,7 @@ async function maiaCheck(browser, base) {
 }
 
 async function run(browser, url, size, scheme, tag, init) {
-  var ctx = await browser.newContext({ viewport: size, colorScheme: scheme });
+  var ctx = await signedInContext(browser, { viewport: size, colorScheme: scheme });
   var page = await ctx.newPage();
   if (init) await page.addInitScript(init);
   var errors = [];
@@ -130,7 +140,7 @@ async function run(browser, url, size, scheme, tag, init) {
 // background, 2026-12-09) must not hang the game: the turn is finished on
 // the main thread after the stall timeout, and the game's log says so.
 async function frozenWorker(browser, base) {
-  var ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  var ctx = await signedInContext(browser, { viewport: { width: 390, height: 844 } });
   var page = await ctx.newPage(), errors = [];
   page.on('pageerror', function (e) { errors.push(e.message); });
   await page.addInitScript('var W = window.Worker; window.Worker = function (u) { var w = new W(u); w.postMessage = function () {}; return w; };');

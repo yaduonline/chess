@@ -25,8 +25,9 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   progress follows them across devices (DECISIONS D27). Every install
   sends each game's small technical log with only a random install id, so
   problems are found without anyone reporting them (D37, D39; the player
-  can stop it). Nothing else leaves the device, and playing without an
-  account stays possible.
+  can stop it). Nothing else leaves the device. On guavachess.com every player has an
+  account with a unique username (D42); copies opened from disk or on
+  another site still play without one.
 - **Site look and feel.** Three-state theme tokens (`:root`, the dark media
   query, `[data-theme="dark"]`), canvas or SVG colours read from CSS custom
   properties and re-read on theme change, a Light / Dark / Auto choice

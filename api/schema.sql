@@ -7,8 +7,10 @@ CREATE TABLE IF NOT EXISTS accounts (
   game TEXT,                      -- game in progress JSON, last writer wins
   game_at INTEGER,
   created INTEGER NOT NULL,
-  recovery TEXT                   -- sha256 hex of the recovery code (D35)
+  recovery TEXT,                  -- sha256 hex of the recovery code (D35)
+  handle TEXT                     -- lower-case username, unique (D42); name keeps its case
 );
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_handle ON accounts(handle);
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_recovery ON accounts(recovery);
 CREATE TABLE IF NOT EXISTS passkeys (
   id TEXT PRIMARY KEY,            -- credential id, base64url

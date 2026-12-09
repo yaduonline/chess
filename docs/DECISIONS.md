@@ -437,3 +437,31 @@ piece set, CSS animation run once, none under reduced motion. Buttons: Play
 again full width, Review game and Your progress side by side. In review the
 step buttons are a big two-button bar at thumb height; tabs, flip and Done
 sit above it and the game toolbar hides.
+
+**D44. Plain static pages around the game, written to be found and quoted.**
+Yadnyesh, 2026-12-09: make guavachess.com something search engines and AI
+assistants send people to. The game is one page that needs JavaScript and,
+on guavachess.com, an account (D42), so crawlers saw almost nothing. Now:
+six static pages (`humanlike-chess-bot`, `free-chess-game-review`,
+`learn-chess-by-playing`, `chess-for-beginners`, `chess-rating-estimate`,
+`about`), each aimed at one thing people search for, with real screenshots,
+a short FAQ and FAQ/WebPage/Breadcrumb JSON-LD; the homepage gains a
+canonical, Open Graph and Twitter cards, a WebApplication+VideoGame JSON-LD
+graph (free offer, no invented ratings), icons and a manifest; plus
+`sitemap.xml`, `robots.txt` (everything allowed but /api, Content-Signal
+search, ai-input and ai-train all yes) and `llms.txt` / `llms-full.txt`
+(llmstxt.org shape) so an assistant can answer "what is Guava Chess" from
+one file. The words live in `tools/site/pages.js` and
+`node tools/site/build.js` writes the HTML; the output is committed (no
+build at deploy) and `tests/site.test.js` fails when it is stale, when a
+title or description is too long, or a link is broken. Pictures come from
+`node tools/site/images.js` (Playwright; real game UI, a real engine-rated
+blunder in the review shot). Links are extensionless (`about`), matching
+Cloudflare's html_handling so there are no redirects; opened from disk
+those links don't resolve, and the apps hide them (`.in-app .sitelinks`).
+Every claim on the pages must stay true: change `pages.js` with features.
+_Alternatives:_ server-rendering the game (no: static files only), a blog
+(later, if the pages rank), comparison pages naming other sites (risk of
+stale or unfair claims). _Revisit_ when Search Console shows which queries
+bring people, or if the free-first-game decision changes what the pages
+say about accounts.

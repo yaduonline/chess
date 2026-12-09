@@ -86,3 +86,6 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.
+- [x] Findable (D44): static pages for search and AI assistants, Open Graph
+  cards, JSON-LD, sitemap.xml, robots.txt, llms.txt, icons.
+- Share a game: link to a replay and a picture of the result.

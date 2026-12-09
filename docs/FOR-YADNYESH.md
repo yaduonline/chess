@@ -31,3 +31,16 @@ Things only you can do, batched. Each has a recommendation; newest last.
    address may need the Workers Paid plan ($5/month); if the page asks,
    I'd recommend it. Tell me when it's done and I'll switch the email
    option on.
+7. **Tell Google and Bing about guavachess.com** (about 10 minutes, once;
+   D44). Both need you to prove you own the domain, which I can't do.
+   Google: https://search.google.com/search-console → Add property →
+   Domain → guavachess.com; it shows a TXT record: add it in Cloudflare
+   DNS, Verify, then Sitemaps → `sitemap.xml` → Submit. Bing:
+   https://www.bing.com/webmasters → Import from Google Search Console
+   (one click once Google is done). Bing matters beyond Bing: ChatGPT
+   search and Copilot draw on its index.
+8. **Let AI assistants in** (2 minutes). Cloudflare dashboard →
+   guavachess.com → Security → Settings (AI Crawl Control) → make sure
+   "Block AI bots" is off and search and agent crawlers are allowed;
+   training too if you want models to learn about the game (I'd allow it:
+   the pages are made to be quoted). Our `robots.txt` already says yes.

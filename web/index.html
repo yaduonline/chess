@@ -4,8 +4,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>Guava Chess - Strawberry Guava Labs</title>
-  <meta name="description" content="Guava Chess: play chess against an opponent that adapts to you, so you get better just by playing. Free, no ads, plays in your browser.">
+  <title>Guava Chess: play a humanlike chess bot that adapts to you</title>
+  <meta name="description" content="Free chess against a humanlike opponent that adapts to your level, so you get better just by playing. Free game review with every move explained. No ads.">
+  <link rel="canonical" href="https://guavachess.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Guava Chess">
+  <meta property="og:title" content="Guava Chess: chess against an opponent that adapts to you">
+  <meta property="og:description" content="A humanlike chess bot at your level, free game review with every move explained, and your progress. Free, no ads.">
+  <meta property="og:url" content="https://guavachess.com/">
+  <meta property="og:image" content="https://guavachess.com/og/home.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Guava Chess: chess against an opponent that adapts to you.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#3f5b56">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <!-- What the game is, for search engines and AI assistants (D44). A data
+       block, not a script: the CSP's script-src does not apply to it. -->
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://guavachess.com/#website","url":"https://guavachess.com/","name":"Guava Chess","inLanguage":"en","publisher":{"@id":"https://guavachess.com/#org"}},{"@type":"Organization","@id":"https://guavachess.com/#org","name":"Strawberry Guava Labs","url":"https://strawberryguavalabs.com/","logo":"https://guavachess.com/icon-512.png"},{"@type":["WebApplication","VideoGame"],"@id":"https://guavachess.com/#app","name":"Guava Chess","url":"https://guavachess.com/","description":"A free chess game where a humanlike opponent (Maia-2) adapts to your level, so you get better just by playing. Free game review with every move rated and explained, and a progress report with an estimated rating.","applicationCategory":"GameApplication","applicationSubCategory":"Chess","genre":["Chess","Board game","Educational game"],"gamePlatform":"Web browser","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript and a modern browser","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://guavachess.com/og/home.png","screenshot":["https://guavachess.com/img/play-light.jpg","https://guavachess.com/img/review-light.jpg","https://guavachess.com/img/progress-light.jpg"],"featureList":["Humanlike computer opponent based on Maia-2","Difficulty that adapts to how well you play","Free game review: every move rated from brilliant to blunder","Best-move arrows, eval bar and key moments explained in plain words","Progress report with an estimated rating and a range","Opening, middlegame and endgame scores","Tracks the patterns you find and miss","Take back moves","Light and dark themes","Games sync across devices with a passkey account","No ads, no tracking"],"author":{"@id":"https://guavachess.com/#org"},"publisher":{"@id":"https://guavachess.com/#org"},"inLanguage":"en"}]}</script>
   <script src="theme.js"></script>
   <style>
     :root {
@@ -224,6 +243,10 @@
     .welcome h1 .logo { color: var(--accent); margin-right: 8px; }
     .welcome .lead { font-size: 1.05rem; color: var(--muted); margin: 0 0 24px; line-height: 1.45; }
     .welcome h2 { font-size: 1.15rem; margin: 0 0 10px; }
+    .welcome .sitelinks { margin-top: 28px; font-size: .95rem; color: var(--muted); }
+    .welcome .sitelinks a { color: inherit; }
+    /* The plain pages are web pages: not inside the apps (D44). */
+    .in-app .sitelinks { display: none; }
     .welcome label { display: block; font-weight: 600; margin: 0 0 6px; }
     .welcome input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--edge); background: var(--panel); color: var(--ink); font: inherit; font-size: 1.05rem; }
     .welcome input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -372,6 +395,7 @@
         <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
         <p class="muted">You play with your own account, so your games and progress follow you to every device. The account keeps your username, your passkey's public key, your finished games and the game you are playing: no email, no tracking, no ads. All the chess runs on your device. You can delete the account and everything in it under Your account.</p>
         <p class="muted">Each game also keeps a short technical log (how long the opponent took to move, errors, the app restarting its engine, the kind of device and browser). Whether or not you sign in, that log is sent to us so we can find and fix problems before anyone has to report them. It carries a random number made on this device, not your name, your moves or your account, and is deleted after 30 days. <button class="link" id="diagToggle" type="button">Stop sending logs</button></p>
+        <p class="muted sitelinks">More: <a href="about">About Guava Chess</a> · <a href="learn-chess-by-playing">Learn by playing</a> · <a href="free-chess-game-review">Game review</a> · <a href="chess-rating-estimate">Your rating</a></p>
         <p class="muted">Keys: arrows move, Enter picks up and drops, Esc cancels, U takes back, F flips, N new game.</p>
         <div class="row"><button class="btn" id="copyDiag" title="Copies a short technical log of your recent games, to paste in a bug report">Copy diagnostics</button><button class="btn primary" id="closeHelp">Play</button></div>
       </div></div>
@@ -409,6 +433,7 @@
         <h1 id="welTitle"><span class="logo" aria-hidden="true">♞</span>Guava Chess</h1>
         <p class="lead">Chess against an opponent that adapts to you, so you get better just by playing.</p>
         <div id="welBody"></div>
+        <p class="sitelinks"><a href="about">What is Guava Chess?</a> · <a href="humanlike-chess-bot">The humanlike bot</a> · <a href="free-chess-game-review">Game review</a></p>
       </div>
     </div></div>
   </div>

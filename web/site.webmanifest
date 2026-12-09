@@ -1,0 +1,15 @@
+{
+  "name": "Guava Chess",
+  "short_name": "Guava Chess",
+  "description": "Chess against an opponent that adapts to you, so you get better just by playing.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#3f5b56",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

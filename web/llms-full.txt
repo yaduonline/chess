@@ -1,0 +1,291 @@
+# Guava Chess: full text
+
+> A free chess game where a humanlike opponent adapts to you, so you get better just by playing.
+
+## Play chess against a humanlike bot that adapts to you
+
+URL: https://guavachess.com/humanlike-chess-bot
+
+Most chess bots play like computers turned down: perfect moves, then a random blunder to even things out. Guava plays like a person at your level. It makes the moves people make, misses what people miss, and gets stronger as you do.
+
+Play a gameFree, no ads, in your browser.
+
+How it plays like a person
+
+Guava's moves come from Maia-2, a neural network from the University of Toronto's Computational Social Science Lab, trained on millions of online games to predict the move a player of a given rating would actually play. It is not a strong engine pretending to be weak: it was built to match human choices, mistakes included.
+
+- It plays openings the way people do, natural developing moves and recaptures, not engine novelties.
+- Its mistakes are human mistakes: a missed fork, a loose piece, a slow plan. Not a queen dropped for no reason.
+- Above the beginner level it never hangs a piece for free. When it eases off, it does so by choosing messier, fightable positions.
+
+How it adapts to you
+
+Guava sets its strength from how well you play, not just from wins and losses. It checks the quality of every move you make, estimates your level, and aims for games you win a little more than half the time. After a rough patch it plays a little more openly; when you are cruising it pushes harder.
+
+It also notices which patterns you find and which you miss, and steers toward positions with something you are nearly ready to see. That is how you improve without lessons: the chances keep showing up in your own games.
+
+Honest by design
+
+The opponent never breaks the rules and never sees anything you can't. The game's How to play page says plainly that it adapts. Everything runs on your device: the Maia-2 model downloads once (about 20 MB) and then runs on your device.
+
+
+### Is Guava Chess a real person?
+
+No. It is a computer opponent, but its moves come from Maia-2, a model trained to play like people at a given rating, so it feels like playing a person near your level.
+
+### How strong is the bot?
+
+As strong as you need. It starts near a beginner level and follows your play, from complete beginner up to around club level (Maia-2's range tops out near 2000 on a Lichess-like scale).
+
+### Does it cost anything?
+
+Playing on the web is free with no ads. You make a free account with a username and a passkey so your games follow you between devices.
+
+### Is this the Maia bot from Lichess?
+
+No. The Maia bots on Lichess are run by the researchers who made Maia. Guava Chess runs Maia-2 on your own device and adds an opponent that adapts to you, game review and a progress report.
+
+## Free chess game review, with every move explained
+
+URL: https://guavachess.com/free-chess-game-review
+
+After every game on Guava Chess you can step through it move by move. Each move gets a rating, the board shows the better move when there was one, and the moments that decided the game are explained in plain words. Free, unlimited, and computed on your device.
+
+Play a gameReview every game you play, free.
+
+What the review shows
+
+- Every move rated: brilliant, excellent, best, good, inaccuracy, mistake, missed chance or blunder, measured as how much each move changed your winning chances (the method Lichess uses).
+
+- The better move drawn as an arrow whenever yours gave something away.
+
+- An eval bar showing who is better at every point of the game.
+
+- Key moments: the few moves that turned the game, with a sentence on what happened, saying which pattern was there, what it would have won, and the move that did it.
+
+- A summary of your moves by rating, so you can see at a glance how the game went.
+
+Explanations, not just numbers
+
+An engine score tells you that something went wrong. Guava tells you what: a piece left loose, a pin you walked into, a back rank with no escape square, a fork you missed. It names the pattern and the material at stake, in chess terms (a knight is 3 points, a rook 5), so you know what to look for next time.
+
+Past games too
+
+Every finished game is kept in your account. Open any of them from Your progress and review it again, on any of your devices.
+
+
+### Is the game review really free?
+
+Yes. Every game you play on Guava Chess can be reviewed as often as you like, with no limit and no ads.
+
+### Which engine rates the moves?
+
+Guava Chess's own engine, written for the game and running on your device. It searches a few moves deep, which is enough to see the tactics that decide most games below master level. It is not Stockfish.
+
+### Can I review a game I played somewhere else?
+
+Not yet. The review covers games played against Guava, where it can also tell you which patterns you met and why the game offered them.
+
+### How are brilliant moves chosen?
+
+A brilliant move is a sound sacrifice: you give up material, you were not already winning easily, and your position is still fine after it.
+
+## Learn chess by playing real games, not by drilling puzzles
+
+URL: https://guavachess.com/learn-chess-by-playing
+
+Puzzles and lessons work, but they are not why most of us play chess. Guava Chess is built on a simple idea: if the right chances keep turning up in your own games, against an opponent at your level, you learn them by playing.
+
+Play a gameNo lessons. Just play.
+How it works
+
+- It watches how you play. Every move you make is checked on your device. Guava keeps a rating for you and for each pattern and principle: forks, pins, loose pieces, back-rank mates, developing your pieces, castling, dealing with threats, and more.
+
+- It picks what you are nearly ready for. From a curriculum of 74 skills drawn from standard chess courses, it keeps a short list of the ones you are on the edge of seeing, and says why it chose them. More of the 74 come live as the game learns to spot them in play.
+
+- It shapes the game, honestly. Among the human moves it might play, the opponent prefers ones that leave one of those chances on the board for you, two or three times a game. It never gives away a piece for free above the beginner level; the chance is real and you have to see it.
+
+- You get one thing to take away. At the end, one moment worth a second look, then Play again. If you want more, the full review and your progress are there.
+
+Why games, not drills
+
+A puzzle tells you there is a tactic. A game does not, and that is the skill you need. Research on difficulty that adapts to the player suggests games stay engaging when they are close and winnable, which is why Guava aims for you to win a little more than half your games. Close games are the ones you learn from.
+
+See your progress
+
+Your progress shows an estimate of your rating with a range, scores for the opening, middlegame and endgame, the patterns you find and the ones you miss, and what the game is working on with you and why. All of it is recomputed from your games, so it is the same on every device.
+
+
+### Can you really learn chess just by playing?
+
+Most strong players learned largely by playing, with feedback. Guava adds the feedback and makes sure the patterns you need keep appearing in your games, so each game teaches something.
+
+### Are there any lessons or puzzles?
+
+No. There are no lessons, puzzle sets or streaks. You play, and after each game you can look at one moment or review the whole game.
+
+### What does it teach?
+
+Tactics (forks, pins, skewers, discovered attacks, back-rank mates, loose pieces), opening principles (centre, development, castling, not bringing the queen out early), defence (spotting threats), and more as the game learns to spot them. The full curriculum has 74 skills.
+
+### Who is it for?
+
+Anyone from complete beginner to club player who would rather play than study.
+
+## Chess for beginners: an opponent at your level
+
+URL: https://guavachess.com/chess-for-beginners
+
+If you know how the pieces move, you are ready. Guava starts at a beginner level, plays like a person rather than a machine, and adjusts so your games stay close. You will win some and lose some, and every game shows you something.
+
+Play a gameFree, no ads, in your browser.
+Made for your first hundred games
+
+- An opponent that is actually your level. Most bots set to "easy" play perfectly and then drop pieces at random. Guava makes beginner mistakes because it learned from beginners' games.
+
+- Take back a move when you slip.
+
+- Legal moves shown when you pick up a piece, and the game handles castling, en passant, promotion and every draw rule for you.
+
+- One thing to look at after each game: the moment that turned it, shown on the board in a few seconds.
+
+- No timer, no pressure. Take as long as you like over a move. Your game is saved after every move.
+
+What you will start to see
+
+The first patterns most players learn are loose pieces, forks, simple checkmates and getting their pieces out in the opening. Guava keeps track of which ones you find and gently steers toward positions where you can practise the next one.
+
+How to move the pieces
+
+Tap a piece and then a square, or drag it. On a computer you can also play with the keyboard: arrow keys move, Enter picks up and drops, U takes back.
+
+
+### Is Guava Chess good for complete beginners?
+
+Yes. It starts at beginner level, shows legal moves, lets you take moves back and explains what happened after each game. You need to know how the pieces move.
+
+### Will the bot just let me win?
+
+No. It adapts so you win a little more than half your games, but at beginner level it plays beginner moves, and above that it never gives pieces away for free.
+
+### Is there a time limit?
+
+No. There is no clock. Your game is saved after every move, so you can leave and come back.
+
+### Do I need to download anything?
+
+No. It plays in your browser on a phone, tablet or computer.
+
+## What is my chess rating? Find out by playing
+
+URL: https://guavachess.com/chess-rating-estimate
+
+Play a few games against Guava and Your progress gives an estimate of your rating with a likely range, worked out from the quality of your moves rather than from who you happened to play.
+
+Play a gameFree. A few games give a first estimate.
+
+How the estimate works
+
+Every move you play is checked by the game's engine on your device, which measures how much the move gave away compared with the best one. Players at each level give away a typical amount per move, so your average says a lot about your level. This is the idea behind Regan and Haworth's "intrinsic ratings" (2011), which rate play from the moves themselves.
+
+Results alone can't do this here, because the opponent adapts to you: a win against an opponent that adapts says little on its own. Moves do.
+
+What you get
+
+- An estimate on a Lichess-like scale, with the range it is likely in, and how many moves and games it is based on.
+- Scores out of 10 for the opening, middlegame and endgame.
+- The patterns and principles you find and miss, each with its own rating.
+
+It is an estimate, not an official rating. Different sites' ratings differ by a few hundred points, and the range narrows as you play more games.
+
+
+### How many games until I get a rating?
+
+A first estimate appears after a few games and gets tighter with every move you play. The range shows how sure it is.
+
+### Is it the same as my Chess.com or Lichess rating?
+
+No. It is an estimate on a Lichess-like scale. Ratings on different sites differ by a few hundred points, so treat it as a guide.
+
+### Does losing to the bot lower my rating?
+
+Not directly. The estimate comes from how well you played each move, not from results.
+
+## About Guava Chess
+
+URL: https://guavachess.com/about
+
+Guava Chess is a chess game where the opponent adapts to you, so you get better just by playing. It is made by Strawberry Guava Labs.
+
+Play a game
+At a glance
+
+- What: Chess against a humanlike computer opponent that adapts to your level, with free game review and a progress report.
+
+- Price: Free on the web. No ads, no subscription.
+
+- Account: A free account with a unique username and a passkey. No email or password needed.
+
+- Plays on: Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.
+
+- Opponent: Maia-2 (MIT licence, University of Toronto) for humanlike moves, plus Guava's own engine; both run on your device.
+
+- Levels: Beginner to around 2000, chosen automatically from how you play.
+
+- Privacy: No ads, no tracking, no analytics. All chess runs on your device.
+
+- Maker: Strawberry Guava Labs
+
+What it does
+
+- An opponent that plays like a person at your level, from Maia-2, a model trained on millions of online games.
+
+- Difficulty that adapts to the quality of your moves, aiming for close games you win a little more than half the time.
+
+- Learning by playing: it is built on a curriculum of 74 skills (tactics, opening principles, defence, endings, strategy) and steers toward positions with the ones you are nearly ready for.
+
+- Free game review with every move rated, an eval bar, best-move arrows and plain-language key moments.
+
+- Your progress: an estimated rating with a range, opening, middlegame and endgame scores, and the patterns you find and miss.
+
+- Sync: your games and progress follow your account to every device.
+
+- Take back moves, light and dark themes, keyboard play, works on a 360-pixel-wide phone.
+
+What it doesn't do
+
+- No online play against other people (yet), no timed games, no puzzles or lessons.
+- The opponent never breaks the rules, never sees anything you can't, and above beginner level never gives away a piece for free.
+
+What it keeps
+
+All the chess runs on your device. No ads, no tracking, no analytics. Your account stores your username, your passkey's public key and your games so they sync. Each game also keeps a short technical log (how long the opponent took, errors, device and browser type) with a random install number, not your name or moves, so problems can be fixed; it is deleted after 30 days and you can turn it off under How to play. You can delete your account and everything in it at any time.
+
+Credits
+
+Humanlike moves: Maia-2 by Zhenwei Tang, Difan Jiao, Reid McIlroy-Young, Jon Kleinberg, Siddhartha Sen and Ashton Anderson (MIT licence). Pieces: the Celtic set by Maurizio Monge (MIT licence). Move ratings follow the winning-chances method Lichess publishes.
+
+
+### Who makes Guava Chess?
+
+Strawberry Guava Labs, a small studio that makes calm, ad-free games.
+
+### Is Guava Chess free?
+
+Yes. Playing on the web is free, with no ads and no subscription.
+
+### Why do I need an account?
+
+So your games, your progress and the game you are playing follow you to every device. It takes a username and a passkey; no email or password.
+
+### Does it use Stockfish?
+
+No. Guava uses Maia-2 for humanlike moves and its own engine for checking moves and game review.
+
+### Can I play offline?
+
+All the chess runs on your device, so once the page and the opponent model (about 20 MB, downloaded once) have loaded, games do not need the network. Syncing your games does.
+
+### How do I contact you?
+
+Through Strawberry Guava Labs at strawberryguavalabs.com.

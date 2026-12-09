@@ -23,6 +23,7 @@
   var C = req ? require('./concepts.js') : root.ChessConcepts;
   var MA = req ? require('./maia.js') : root.ChessMaia;
   var P = req ? require('./principles.js') : root.ChessPrinciples;
+  var A = req ? require('./analysis.js') : root.ChessAnalysis;
 
   // A chance worth naming: the best move clearly beats the usual
   // alternatives and a detector can say why. Guess thresholds (cp).
@@ -81,6 +82,8 @@
   }
 
   function handle(q, maia) {
+    // Game review (D41): the engine's view of one position, off the main thread.
+    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, budget());
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };

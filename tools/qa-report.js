@@ -67,11 +67,29 @@ function seed() {
     check(bent.every(function (n) { return n === 3; }), v.n + ': knight arrows bend at a right angle (' + bent.length + ' on screen)');
     var said = await page.textContent('#replayMsg');
     check(!/pawns/.test(said), v.n + ': material in points, not pawns');
-    check(/\d+\/\d+/.test(await page.textContent('#mCount')), v.n + ': moment counter');
+    check(/\(\d+\)/.test(await page.textContent('#mCount')) && (await page.getAttribute('#tabKey', 'aria-selected')) === 'true', v.n + ': opens on the Key moments tab, with a count');
+    await page.click('#tabAll');
     await page.click('#rNext');
-    check((await page.locator('#board .arrows .arrow').count()) === 0 || /Move/.test(await page.textContent('#replayMsg')), v.n + ': stepping on');
-    await page.click('#mPrev');
-    check(/Move 13\./.test(await page.textContent('#replayMsg')), v.n + ': previous moment');
+    check(/Move 13\. You played/.test(await page.textContent('#replayMsg')), v.n + ': All moves steps one move (' + await page.textContent('#replayMsg') + ')');
+    // D41: every move gets rated and the eval bar follows.
+    await page.waitForFunction(function () { var n = document.querySelectorAll('#rStrip button').length; return n > 0 && document.querySelectorAll('#rStrip .cls').length === n; }, null, { timeout: 60000 }).catch(function () {});
+    var rated = await page.locator('#rStrip .cls').count(), chips = await page.locator('#rStrip button').count();
+    check(rated === chips && chips > 30, v.n + ': every move rated (' + rated + ' of ' + chips + ')');
+    check(await page.isVisible('#evalBar') && /\d|#/.test(await page.textContent('#evalNum')), v.n + ': eval bar shows a number (' + await page.textContent('#evalNum') + ')');
+    var barH = await page.evaluate(function () { return [document.getElementById('evalBar').offsetHeight, document.getElementById('board').offsetHeight]; });
+    check(Math.abs(barH[0] - barH[1]) <= 3, v.n + ': eval bar as tall as the board (' + barH.join(' vs ') + ')');
+    check(await page.locator('#board .arrows .badge').count() === 1, v.n + ': rating badge on the moved piece');
+    var o = await page.evaluate(function () { return document.documentElement.scrollWidth > innerWidth + 1; });
+    check(!o, v.n + ': review fits the width');
+    await page.screenshot({ path: '/tmp/qa/review-all-' + v.n + '.png' });
+    await page.click('#tabKey');
+    await page.locator('#rStrip button', { hasText: '13.' }).first().click();
+    check(/Move 13\./.test(await page.textContent('#replayMsg')), v.n + ': a key moment from the strip');
+    // The board must not move when the text changes length (2026-12-09).
+    var y0 = await page.evaluate(function () { return document.getElementById('board').getBoundingClientRect().top; });
+    await page.click('#tabAll'); await page.click('#rPrev'); await page.click('#rPrev');
+    var y1 = await page.evaluate(function () { return document.getElementById('board').getBoundingClientRect().top; });
+    check(Math.abs(y0 - y1) < 1, v.n + ': board stays put as the text changes (' + y0 + ' vs ' + y1 + ')');
     await page.screenshot({ path: '/tmp/qa/progress-review-' + v.n + '.png' });
     await page.click('#rDone');
     check(await page.isVisible('#progressCard.open'), v.n + ': Back returns to progress');

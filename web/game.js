@@ -460,17 +460,23 @@
     var frames = window.ChessReview.frames(rec, list);
     var marks = [];
     frames.forEach(function (f, k) { if (f.moment) marks.push(k); });
-    var at = opts.at;
+    var at = opts.at, tab = 'all';
     if (at === 'key') {
       var key = list.filter(function (m) { return m.kind === 'chance' || m.kind === 'slip'; })[0] || list[0];
       at = key ? key.i : 0;
-    }
+      tab = key ? 'key' : 'all';
+    } else if (at != null && marks.indexOf(at) >= 0) tab = 'key';
     closeCards();
-    replay = { frames: frames, i: Math.max(0, Math.min(frames.length - 1, at || 0)), marks: marks, done: opts.done || null, rec: rec };
+    var P = window.ChessReview.positions(rec);
+    var sans = rec.moves.map(function (u, k) { var m = P[k] && E.fromUCI(P[k], u); return m ? E.toSAN(P[k], m) : u; });
+    replay = { frames: frames, i: Math.max(0, Math.min(frames.length - 1, at || 0)), marks: marks, done: opts.done || null, rec: rec,
+      tab: tab, P: P, sans: sans, an: analysisFor(rec, P) };
     flipped = rec.player === E.BLACK;
     $('replayBar').classList.add('open');
     document.body.classList.add('reviewing');
+    renderStrip();
     showFrame();
+    pumpAnalysis(replay.an);
   }
 
   function closeReview() {
@@ -491,8 +497,48 @@
     else next = list.filter(function (k) { return k < cur; }).pop();
     if (next != null) stepTo(next);
   }
+  function step(dir) { if (!replay) return; if (replay.tab === 'key' && replay.marks.length) stepMoment(dir); else stepTo(replay.i + dir); }
+  function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
 
-  // ---------- your progress (report card, M8) ----------
+  // ---------- move ratings and the eval bar (D41) ----------
+  // Every position of a reviewed game is scored once, in the worker, one
+  // position at a time so a game in progress never waits long behind it.
+  var A = window.ChessAnalysis, analyses = {}, analysisId = 0;
+  function analysisFor(rec, P) {
+    var key = rec.id || String(rec.ended);
+    return analyses[key] || (analyses[key] = { rec: rec, P: P, list: [], next: 0, running: false });
+  }
+  function runAnalysis(req, cb) {
+    req.id = 'a' + (++analysisId);
+    if (worker) {
+      var job = { req: req, cb: cb, at: Date.now() };
+      job.timer = setTimeout(function () { if (pending[req.id]) restartWorker('stall'); }, STALL_MS * 2);
+      pending[req.id] = job;
+      worker.postMessage(req);
+    } else setTimeout(function () { cb(window.GuavaTurn.handle(req)); }, 0);
+  }
+  function pumpAnalysis(a) {
+    if (!a || a.running || a.next >= a.P.length || !replay || replay.an !== a) return;
+    var k = a.next;
+    a.running = true;
+    runAnalysis({ kind: 'analyse', pos: a.P[k], uci: a.rec.moves[k] || null, ctx: {} }, function (r) {
+      a.running = false;
+      if (!r) return;
+      a.list[k] = r; a.next = k + 1;
+      if (replay && replay.an === a) {
+        updateChip(k); if (k + 1 < a.P.length) updateChip(k + 1);
+        showFrame(true);
+        pumpAnalysis(a);
+      }
+    });
+  }
+  function classOf(k) {
+    var a = replay && replay.an;
+    if (!a || !a.list[k]) return null;
+    return A.classify(a.list, k);
+  }
+
+    // ---------- your progress (report card, M8) ----------
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var RESULT = { 1: 'Won', 0: 'Lost', 0.5: 'Draw' };
@@ -590,21 +636,126 @@
     if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
   });
 
-  function showFrame() {
-    var f = replay.frames[replay.i], marks = replay.marks;
-    $('replayMsg').textContent = f.msg;
-    $('replayMsg').className = 'msg' + (f.moment ? ' moment ' + (f.moment.good ? 'good' : 'bad') : '');
-    $('rStart').disabled = $('rPrev').disabled = replay.i === 0;
-    $('rEnd').disabled = $('rNext').disabled = replay.i === replay.frames.length - 1;
-    var before = marks.filter(function (k) { return k < replay.i; }).length, here = marks.indexOf(replay.i) >= 0;
-    var nth = here ? before + 1 : before;
-    $('mCount').textContent = marks.length ? nth + '/' + marks.length : '–';
-    $('mCount').title = marks.length ? 'Moment ' + nth + ' of ' + marks.length + ' (up and down arrow keys)' : 'No big moments in this game';
-    $('mCount').setAttribute('aria-label', $('mCount').title);
-    $('mPrev').disabled = !marks.some(function (k) { return k < replay.i; });
-    $('mNext').disabled = !marks.some(function (k) { return k > replay.i; });
-    render();
+  function moveLabel(p) { return p.fullmove + (p.turn === E.BLACK ? '…' : '.'); }
+
+  // What the review shows for the current frame: the text, the arrows, and
+  // the rating badge on the square the last move went to.
+  function frameView() {
+    var f = replay.frames[replay.i], k = replay.i, rec = replay.rec, a = replay.an;
+    var v = { msg: '', arrows: null, badge: null, cls: 'msg' };
+    if (replay.tab === 'key' && f.moment) {
+      v.msg = f.msg; v.arrows = f.arrows; v.cls = 'msg moment ' + (f.moment.good ? 'good' : 'bad');
+      return v;
+    }
+    if (k === 0) {
+      v.msg = 'The start.';
+      if (a.next >= a.P.length) {
+        var sum = A.summary(a.list, a.P, rec.player);
+        var parts = A.ORDER.filter(function (c) { return sum.counts[c]; }).map(function (c) { return sum.counts[c] + ' ' + A.CLASSES[c].name.toLowerCase(); });
+        if (parts.length) v.msg += ' Your moves: ' + parts.join(', ') + '.';
+      } else v.msg += ' Rating every move… (' + a.next + ' of ' + a.P.length + ')';
+      return v;
+    }
+    var prev = replay.P[k - 1], uci = rec.moves[k - 1], c = classOf(k - 1), e = a.list[k - 1];
+    var who = prev.turn === rec.player ? 'You' : 'Guava';
+    v.msg = 'Move ' + moveLabel(prev) + ' ' + who + ' played ' + replay.sans[k - 1] + '.';
+    if (c) {
+      var info = A.CLASSES[c], m = E.fromUCI(prev, uci);
+      v.msg += ' ' + info.name + '.';
+      if (m) v.badge = { sq: m.to, cls: c, sym: info.sym };
+      v.cls = 'msg moment ' + (info.good ? 'good' : 'bad');
+      if (!info.good && e.bu && e.bu !== uci) {
+        var bm = E.fromUCI(prev, e.bu);
+        if (bm) { v.msg += ' ' + E.toSAN(prev, bm) + ' was best.'; v.arrows = [{ from: bm.from, to: bm.to, kind: 'best' }]; }
+      }
+    } else if (a.next < a.P.length) v.msg += ' Rating…';
+    return v;
   }
+
+  function renderStrip() {
+    var strip = $('rStrip');
+    strip.innerHTML = '';
+    $('tabAll').setAttribute('aria-selected', String(replay.tab === 'all'));
+    $('tabKey').setAttribute('aria-selected', String(replay.tab === 'key'));
+    $('mCount').textContent = replay.marks.length ? '(' + replay.marks.length + ')' : '';
+    if (replay.tab === 'all') {
+      replay.sans.forEach(function (san, k) {
+        var b = document.createElement('button');
+        b.dataset.k = k + 1;
+        var p = replay.P[k];
+        if (p.turn === E.WHITE || k === 0) b.appendChild(el('span', 'no', p.fullmove + (p.turn === E.WHITE ? '.' : '…')));
+        b.appendChild(document.createTextNode(san));
+        b.onclick = function () { stepTo(k + 1); };
+        strip.appendChild(b);
+        updateChip(k);
+      });
+    } else {
+      if (!replay.marks.length) strip.appendChild(el('span', 'no', 'No big moments in this game.'));
+      replay.marks.forEach(function (k) {
+        var mo = replay.frames[k].moment, b = document.createElement('button');
+        b.dataset.k = k;
+        b.appendChild(el('span', 'cls ' + (mo.good ? 'best' : 'mistake'), mo.good ? '✓' : '!'));
+        b.appendChild(document.createTextNode(mo.move + ' ' + mo.title));
+        b.onclick = function () { stepTo(k); };
+        strip.appendChild(b);
+      });
+    }
+  }
+  // Put move k's rating badge on its chip in the All moves strip.
+  function updateChip(k) {
+    if (!replay || replay.tab !== 'all') return;
+    var b = $('rStrip').querySelector('button[data-k="' + (k + 1) + '"]'), c = classOf(k);
+    if (!b || !c || b.querySelector('.cls')) return;
+    var badge = el('span', 'cls ' + c, A.CLASSES[c].sym);
+    badge.title = A.CLASSES[c].name;
+    b.appendChild(badge);
+    b.setAttribute('aria-label', b.textContent.replace(A.CLASSES[c].sym, '') + ', ' + A.CLASSES[c].name.toLowerCase());
+  }
+
+  function renderEvalBar() {
+    var a = replay.an, e = a.list[replay.i], bar = $('evalBar');
+    var b = $('board');
+    if (b.offsetHeight) bar.style.height = b.offsetHeight + 'px';
+    bar.classList.toggle('flip', flipped);
+    var cp = e ? A.evalWhite(e, replay.P[replay.i]) : null;
+    if (cp == null) { $('evalNum').textContent = ''; return; }
+    var w = A.winPct(cp);
+    $('evalFill').style.height = w.toFixed(1) + '%';
+    var mate = Math.abs(cp) > window.ChessSearch.MATE - 1000;
+    var txt = mate ? '#' : (Math.abs(cp) / 100).toFixed(Math.abs(cp) >= 1000 ? 0 : 1);
+    var num = $('evalNum');
+    num.textContent = txt;
+    // The number sits at the end of the side that is better, like most boards.
+    var whiteBottom = !flipped, atBottom = (cp >= 0) === whiteBottom;
+    num.style.top = atBottom ? '' : '3px'; num.style.bottom = atBottom ? '3px' : '';
+    num.style.color = cp >= 0 ? 'var(--eval-black)' : 'var(--eval-white)';
+    bar.setAttribute('title', (cp >= 0 ? 'White ' : 'Black ') + (mate ? 'mates' : 'is ahead by ' + txt));
+  }
+
+  function showFrame(soft) {
+    var v = frameView();
+    replay.view = v;
+    $('replayMsg').textContent = v.msg;
+    $('replayMsg').className = v.cls;
+    var onKey = replay.tab === 'key' && replay.marks.length;
+    $('rPrev').disabled = onKey ? !replay.marks.some(function (k) { return k < replay.i; }) : replay.i === 0;
+    $('rNext').disabled = onKey ? !replay.marks.some(function (k) { return k > replay.i; }) : replay.i === replay.frames.length - 1;
+    $('rPrev').setAttribute('aria-label', onKey ? 'Previous moment' : 'Previous move');
+    $('rNext').setAttribute('aria-label', onKey ? 'Next moment' : 'Next move');
+    var strip = $('rStrip'), on = strip.querySelector('button.on');
+    if (on) on.classList.remove('on');
+    var cur = strip.querySelector('button[data-k="' + replay.i + '"]');
+    if (cur) {
+      cur.classList.add('on');
+      if (!soft) {
+        var l = cur.offsetLeft - strip.offsetLeft, r = l + cur.offsetWidth;
+        if (l < strip.scrollLeft + 8 || r > strip.scrollLeft + strip.clientWidth - 8) strip.scrollLeft = Math.max(0, l - strip.clientWidth / 2 + cur.offsetWidth / 2);
+      }
+    }
+    render();
+    renderEvalBar();
+  }
+  window.addEventListener('resize', function () { if (replay) renderEvalBar(); });
 
 
   // ---------- rendering ----------
@@ -693,16 +844,17 @@
     $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
     $('resignBtn').disabled = !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
     slide(view, last);
-    drawArrows(replay ? replay.frames[replay.i].arrows : null);
+    drawArrows(replay && replay.view ? replay.view.arrows : null, replay && replay.view ? replay.view.badge : null);
   }
 
   // Analysis arrows over the board, as in chess videos: green for the
   // move that was there, orange for the move played, red for a threat.
   // Colours come from CSS custom properties (classes), so themes apply.
   var SVGNS = 'http://www.w3.org/2000/svg', arrowsEl = null;
-  function drawArrows(list) {
+  function drawArrows(list, badge) {
     if (!arrowsEl) return;
     while (arrowsEl.firstChild) arrowsEl.removeChild(arrowsEl.firstChild);
+    if (badge) drawBadge(badge);
     (list || []).forEach(function (a) {
       if (a.from == null || a.to == null || a.from === a.to) return;
       var i = indexOf(a.from), j = indexOf(a.to);
@@ -733,6 +885,21 @@
       g.appendChild(line); g.appendChild(tri);
       arrowsEl.appendChild(g);
     });
+  }
+
+  // A move's rating, as a small round badge at the top right of its square.
+  function drawBadge(b) {
+    var i = indexOf(b.sq), x = (i & 7) + 0.84, y = (i >> 3) + 0.16;
+    var g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'badge');
+    var c = document.createElementNS(SVGNS, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 0.2);
+    c.setAttribute('style', 'fill: var(--c-' + b.cls + ')');
+    var t = document.createElementNS(SVGNS, 'text');
+    t.setAttribute('x', x); t.setAttribute('y', y + 0.09); t.setAttribute('text-anchor', 'middle');
+    t.textContent = b.sym;
+    g.appendChild(c); g.appendChild(t);
+    arrowsEl.appendChild(g);
   }
 
   // Slide the piece that just moved from its old square (a few frames,
@@ -1168,15 +1335,13 @@
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;
   $('rDone').onclick = closeReview;
-  $('rStart').onclick = function () { stepTo(0); };
-  $('rEnd').onclick = function () { stepTo(replay.frames.length - 1); };
-  $('mPrev').onclick = function () { stepMoment(-1); };
-  $('mNext').onclick = function () { stepMoment(1); };
+  $('tabAll').onclick = function () { setTab('all'); };
+  $('tabKey').onclick = function () { setTab('key'); };
   $('progressBtn').onclick = openProgress;
   $('endProgress').onclick = openProgress;
   $('closeProgress').onclick = closeCards;
-  $('rPrev').onclick = function () { stepTo(replay.i - 1); };
-  $('rNext').onclick = function () { stepTo(replay.i + 1); };
+  $('rPrev').onclick = function () { step(-1); };
+  $('rNext').onclick = function () { step(1); };
   $('undoBtn').onclick = takeBack;
   $('flipBtn').onclick = function () { flipped = !flipped; render(); };
   $('resignBtn').onclick = function () {

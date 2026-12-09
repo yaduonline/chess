@@ -388,3 +388,24 @@ Text follows the device: `font-size: 100%` and, on Apple devices,
 get light, dark, or a switch at sunset; Light and Dark stay put. Nothing
 else changes the theme. _Revisit_ if the site ever bundles the games
 again under one shell.
+
+**D41. Game review rates every move and shows an eval bar; our own
+names, symbols and colours.** Yadnyesh, 2026-12-09, asked for chess.com-like
+move classes without infringing. Every position of a reviewed game is
+scored on the device (`web/analysis.js`, in the worker, one position at a
+time, cached per game for the session), and each move gets one of eight
+tiers by the drop in the mover's winning chances on Lichess's published
+curve: Brilliant `!!` (a sound sacrifice that is also best), Excellent `!`
+(the only good move), Best `✓`, Good `·`, Inaccuracy `?!` (5+ points),
+Mistake `?` (10+), Missed chance `○` (didn't take what the last move
+handed over), Blunder `??` (15+). The `!!/!/?!/?/??` glyphs are the
+traditional annotation symbols, free for anyone; "Excellent" and "Missed
+chance" are our names where chess.com uses "Great" and "Miss"; colours are
+from our palette; no icons or artwork are copied. An eval bar beside the
+board follows each position. The review bar was decluttered: two tabs
+(All moves, Key moments) choose what ‹ › step through and what the strip
+of moves below the text shows; first/last buttons went (Home/End keys and
+the strip remain). The text box has a fixed height so the board never
+jumps. Thresholds are in `analysis.js` `CFG`. _Revisit_ if the shallow
+search mislabels too often (raise the review budget) or players want an
+accuracy %.

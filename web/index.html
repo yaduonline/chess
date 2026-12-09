@@ -135,10 +135,10 @@
     .sq.hint.cap::after { width: 86%; height: 86%; background: transparent; border: 5px solid var(--hint); }
     #board { position: relative; }
     #board .arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
-    .arrow line { stroke-linecap: round; }
-    .arrow.best line { stroke: var(--arrow-best); } .arrow.best polygon { fill: var(--arrow-best); }
-    .arrow.played line { stroke: var(--arrow-played); } .arrow.played polygon { fill: var(--arrow-played); }
-    .arrow.threat line { stroke: var(--arrow-threat); } .arrow.threat polygon { fill: var(--arrow-threat); }
+    .arrow polyline { stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .arrow.best polyline { stroke: var(--arrow-best); } .arrow.best polygon { fill: var(--arrow-best); }
+    .arrow.played polyline { stroke: var(--arrow-played); } .arrow.played polygon { fill: var(--arrow-played); }
+    .arrow.threat polyline { stroke: var(--arrow-threat); } .arrow.threat polygon { fill: var(--arrow-threat); }
     .sq .coord { position: absolute; font-size: clamp(8px, 1.6vmin, 11px); font-weight: 700; opacity: .55; pointer-events: none; color: var(--ink); }
     .sq .coord.f { right: 3px; bottom: 1px; } .sq .coord.r { left: 3px; top: 1px; }
     .pc {

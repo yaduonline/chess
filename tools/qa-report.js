@@ -63,6 +63,10 @@ function seed() {
     check(/Move 13\./.test(msg) && /fork|pin/.test(msg), v.n + ': review opens at the key moment (' + msg + ')');
     var arrows = await page.locator('#board .arrows .arrow').count();
     check(arrows >= 1, v.n + ': analysis arrows drawn (' + arrows + ')');
+    var bent = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#board .arrows .arrow.knight polyline'), function (l) { return l.getAttribute('points').split(' ').length; }); });
+    check(bent.every(function (n) { return n === 3; }), v.n + ': knight arrows bend at a right angle (' + bent.length + ' on screen)');
+    var said = await page.textContent('#replayMsg');
+    check(!/pawns/.test(said), v.n + ': material in points, not pawns');
     check(/\d+\/\d+/.test(await page.textContent('#mCount')), v.n + ': moment counter');
     await page.click('#rNext');
     check((await page.locator('#board .arrows .arrow').count()) === 0 || /Move/.test(await page.textContent('#replayMsg')), v.n + ': stepping on');

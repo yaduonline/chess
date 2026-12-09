@@ -707,14 +707,26 @@
       if (a.from == null || a.to == null || a.from === a.to) return;
       var i = indexOf(a.from), j = indexOf(a.to);
       var x1 = (i & 7) + 0.5, y1 = (i >> 3) + 0.5, x2 = (j & 7) + 0.5, y2 = (j >> 3) + 0.5;
-      var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy), ux = dx / len, uy = dy / len;
+      // A knight's move bends at a right angle, as in analysis boards:
+      // along the long side first, then the short one.
+      var adx = Math.abs(x2 - x1), ady = Math.abs(y2 - y1);
+      var knight = (adx === 1 && ady === 2) || (adx === 2 && ady === 1);
+      var pts = [[x1, y1]];
+      if (knight) pts.push(adx === 2 ? [x2, y1] : [x1, y2]);
+      pts.push([x2, y2]);
+      var p0 = pts[pts.length - 2];
+      var dx = x2 - p0[0], dy = y2 - p0[1], len = Math.sqrt(dx * dx + dy * dy), ux = dx / len, uy = dy / len;
       var head = 0.42, w = 0.17, tipX = x2 - ux * 0.12, tipY = y2 - uy * 0.12;
       var bx = tipX - ux * head, by = tipY - uy * head;
+      // Start a little off the piece's centre, along the first leg.
+      var sx = pts[1][0] - x1, sy = pts[1][1] - y1, sl = Math.sqrt(sx * sx + sy * sy);
+      pts[0] = [x1 + sx / sl * 0.18, y1 + sy / sl * 0.18];
+      pts[pts.length - 1] = [bx, by];
       var g = document.createElementNS(SVGNS, 'g');
-      g.setAttribute('class', 'arrow ' + (a.kind || 'best'));
-      var line = document.createElementNS(SVGNS, 'line');
-      line.setAttribute('x1', x1 + ux * 0.18); line.setAttribute('y1', y1 + uy * 0.18);
-      line.setAttribute('x2', bx); line.setAttribute('y2', by);
+      g.setAttribute('class', 'arrow ' + (a.kind || 'best') + (knight ? ' knight' : ''));
+      var line = document.createElementNS(SVGNS, 'polyline');
+      line.setAttribute('points', pts.map(function (p) { return p[0].toFixed(3) + ',' + p[1].toFixed(3); }).join(' '));
+      line.setAttribute('fill', 'none');
       line.setAttribute('stroke-width', w);
       var tri = document.createElementNS(SVGNS, 'polygon');
       tri.setAttribute('points', [tipX, tipY, bx - uy * 0.24, by + ux * 0.24, bx + uy * 0.24, by - ux * 0.24].map(function (v) { return v.toFixed(3); }).join(' '));

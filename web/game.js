@@ -506,17 +506,20 @@
       body.appendChild(el('p', 'muted', 'Finish a game and this page starts filling in: how you play in each phase, the patterns you find and miss, and why the game gives you the chances it does.'));
       return;
     }
+    // Two columns on a wide screen (.cols): level and phases, then patterns and games.
+    var cols = el('div', 'cols'), colA = el('div'), colB = el('div');
+    cols.appendChild(colA); cols.appendChild(colB); body.appendChild(cols);
     // Rating
-    body.appendChild(el('h3', null, 'Your level'));
+    colA.appendChild(el('h3', null, 'Your level'));
     if (rep.rating) {
-      body.appendChild(el('p', 'big', 'About ' + rep.rating.value));
-      body.appendChild(el('p', 'muted', 'Likely between ' + rep.rating.low + ' and ' + rep.rating.high + ', from the accuracy of your last ' + rep.rating.moves + ' moves (' + rep.rating.games + ' games). ' +
+      colA.appendChild(el('p', 'big', 'About ' + rep.rating.value));
+      colA.appendChild(el('p', 'muted', 'Likely between ' + rep.rating.low + ' and ' + rep.rating.high + ', from the accuracy of your last ' + rep.rating.moves + ' moves (' + rep.rating.games + ' games). ' +
         'This is our estimate on a Lichess-like scale, not an official rating; sites differ by a few hundred points.'));
     } else {
-      body.appendChild(el('p', 'muted', 'A few more games and we can estimate your level (' + rep.moves + ' of ' + Rep.CFG.minRatingMoves + ' moves so far).'));
+      colA.appendChild(el('p', 'muted', 'A few more games and we can estimate your level (' + rep.moves + ' of ' + Rep.CFG.minRatingMoves + ' moves so far).'));
     }
     // Phases
-    body.appendChild(el('h3', null, 'By phase'));
+    colA.appendChild(el('h3', null, 'By phase'));
     rep.phases.forEach(function (ph) {
       var row = el('div', 'phase');
       row.appendChild(el('span', null, ph.name));
@@ -526,21 +529,21 @@
       row.appendChild(el('span', 'n', ph.score == null ? '–' : ph.score + '/10'));
       row.appendChild(el('span', 'sub', ph.score == null ? 'Not enough moves yet (' + ph.moves + ').' : 'From ' + ph.moves + ' of your moves.'));
       row.setAttribute('aria-label', ph.name + ': ' + (ph.score == null ? 'not enough moves yet' : ph.score + ' out of 10'));
-      body.appendChild(row);
+      colA.appendChild(row);
     });
-    body.appendChild(el('p', 'muted', '5 means as accurate as the rest of your game; higher is a strength, lower is where your points go.'));
+    colA.appendChild(el('p', 'muted', '5 means as accurate as the rest of your game; higher is a strength, lower is where your points go.'));
     // What the brain is doing
     if (rep.working.length) {
-      body.appendChild(el('h3', null, 'What the game is working on'));
-      body.appendChild(el('p', 'muted', 'Before each game, the opponent picks a few patterns you are nearly ready for and, among the human moves it would play anyway, prefers ones that give you a chance to use them. Last game:'));
+      colA.appendChild(el('h3', null, 'What the game is working on'));
+      colA.appendChild(el('p', 'muted', 'Before each game, the opponent picks a few patterns you are nearly ready for and, among the human moves it would play anyway, prefers ones that give you a chance to use them. Last game:'));
       var wl = el('ul');
       rep.working.forEach(function (w) { wl.appendChild(el('li', null, w.sentence)); });
-      body.appendChild(wl);
+      colA.appendChild(wl);
     }
     // Skills
     var shown = rep.skills.filter(function (s) { return s.seen > 0; });
     if (shown.length) {
-      body.appendChild(el('h3', null, 'Patterns and principles'));
+      colB.appendChild(el('h3', null, 'Patterns and principles'));
       var sl = el('ul');
       shown.forEach(function (s) {
         var li = el('li'), t = el('div', 't');
@@ -552,10 +555,10 @@
         li.appendChild(el('span', 'muted', line + '.'));
         sl.appendChild(li);
       });
-      body.appendChild(sl);
+      colB.appendChild(sl);
     }
     // Evidence
-    body.appendChild(el('h3', null, 'Your games'));
+    colB.appendChild(el('h3', null, 'Your games'));
     var gl = el('ul');
     rep.evidence.slice(0, 15).forEach(function (ev) {
       var li = el('li'), t = el('div', 't');
@@ -573,11 +576,19 @@
       }
       gl.appendChild(li);
     });
-    body.appendChild(gl);
+    colB.appendChild(gl);
     body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
   }
 
-  function openProgress() { renderProgress(); openCard('progressCard'); $('progBody').parentNode.scrollTop = 0; }
+  function openProgress() {
+    if ($('progressCard').classList.contains('open')) { renderProgress(); return; }
+    renderProgress(); openCard('progressCard'); $('progressCard').querySelector('.box').scrollTop = 0;
+    // A page of its own: the phone's back gesture returns to the game.
+    if (!(history.state && history.state.progress)) { try { history.pushState({ progress: 1 }, '', '#progress'); } catch (e) { /* file:// in some browsers */ } }
+  }
+  window.addEventListener('popstate', function () {
+    if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
+  });
 
   function showFrame() {
     var f = replay.frames[replay.i], marks = replay.marks;
@@ -865,11 +876,15 @@
     card.classList.add('open');
     // Focus the main button for keyboards, without scrolling the card to it
     // (Progress opened scrolled to the bottom).
-    var b = card.querySelector('.btn.primary');
+    var b = card.querySelector('.btn.primary') || card.querySelector('.btn');
     if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
     if (box) box.scrollTop = 0;
   }
-  function closeCards() { Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { c.classList.remove('open'); }); }
+  function closeCards() {
+    var wasPage = $('progressCard').classList.contains('open');
+    Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { c.classList.remove('open'); });
+    if (wasPage && history.state && history.state.progress) history.back();
+  }
 
   var newArmed = 0;
   function confirmNew() {
@@ -1102,7 +1117,29 @@
   $('newName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('addProfile').onclick(); });
   $('profileBtn').onclick = function () { renderProfiles(); openCard('profileCard'); };
   $('closeProfiles').onclick = closeCards;
-  $('helpBtn').onclick = function () { openCard('helpCard'); };
+  // Menu (top left, where most games keep it): progress, players, how to
+  // play, theme.
+  $('menuBtn').onclick = function () { renderTheme(); openCard('menuCard'); };
+  $('closeMenu').onclick = closeCards;
+  $('mProgress').onclick = openProgress;
+  $('mPlayers').onclick = function () { renderProfiles(); openCard('profileCard'); };
+  $('mHelp').onclick = function () { openCard('helpCard'); };
+  // Theme (D40): Auto follows the device (light, dark, or switching at
+  // sunset, as the player set it there); Light or Dark stays put. theme.js
+  // applies the saved choice before first paint.
+  function themeChoice() { try { var t = localStorage.getItem('theme'); return t === 'light' || t === 'dark' ? t : 'system'; } catch (e) { return 'system'; } }
+  function renderTheme() {
+    var t = themeChoice();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-choice]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-choice') === t)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-choice]'), function (b) {
+    b.onclick = function () {
+      var t = b.getAttribute('data-theme-choice');
+      try { if (t === 'system') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* storage off */ }
+      if (t === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+      renderTheme(); render();
+    };
+  });
   $('closeHelp').onclick = closeCards;
   $('codeDone').onclick = closeCards;
   function renderDiagToggle() { $('diagToggle').textContent = diagOn() ? 'Stop sending logs' : 'Start sending logs again'; }
@@ -1185,4 +1222,5 @@
     else { syncing = false; syncNow(true); }
   });
   if (location.hash === '#rules') openCard('helpCard');
+  else if (location.hash === '#progress') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openProgress(); }
 })();

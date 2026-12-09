@@ -114,10 +114,11 @@ async function run(browser, url, size, scheme, tag, init) {
   if (!recs.n || recs.n !== recs.games) errors.push('records ' + recs.n + ' vs games ' + recs.games);
   if (!recs.same) errors.push('profile rebuilt from records differs');
 
-  // Layout: nothing wider than the viewport, back link visible.
+  // Layout: nothing wider than the viewport, menu visible, no back link (D40).
   var over = await page.evaluate(function () { return document.documentElement.scrollWidth > innerWidth + 1; });
   if (over) errors.push('horizontal overflow');
-  if (!(await page.isVisible('.game-back'))) errors.push('back link hidden');
+  if (!(await page.isVisible('#menuBtn'))) errors.push('menu button hidden');
+  if (await page.$('.game-back')) errors.push('back link still there');
   var wrapped = await page.evaluate(function () { var t = document.querySelector('.bar .title'); return t.scrollHeight > t.clientHeight + 2 || t.getBoundingClientRect().height > 30; });
   if (wrapped) errors.push('title wraps');
   await ctx.close();

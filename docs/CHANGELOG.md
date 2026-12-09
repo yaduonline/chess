@@ -27,3 +27,4 @@
 - M8 v1 (D36): Your progress report card.
 - 2026-12-09 iPhone feedback: worker stall watchdog, no full-board redraw, per-game diagnostics (D37), game review with arrows for any game (D38), Progress opens at top, cleaner buttons and cards.
 - 2026-12-09: game logs reach us from every player, signed in or not, with a random install id only (D39); How to play can stop it.
+- 2026-12-09: menu replaces the back link and `?` button; Progress is a full page; text at device size; Theme Auto/Light/Dark (D40).

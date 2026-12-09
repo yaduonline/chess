@@ -29,8 +29,9 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   account stays possible.
 - **Site look and feel.** Three-state theme tokens (`:root`, the dark media
   query, `[data-theme="dark"]`), canvas or SVG colours read from CSS custom
-  properties and re-read on theme change, the shared `.game-back` link, full
-  screen, soothing desaturated colours, keyboard + mouse + touch, works on a
+  properties and re-read on theme change, a Light / Dark / Auto choice
+  with Auto following the device (D40), text at the device's size, no
+  `.game-back` link (guavachess.com stands alone, D40), full screen, soothing desaturated colours, keyboard + mouse + touch, works on a
   phone at 360px wide, respects `prefers-reduced-motion`.
 - **Apps are thin shells.** iOS and Android wrap `web/` in a web view, like
   Guava Merge. The apps are paid once: no subscriptions, no ads; network

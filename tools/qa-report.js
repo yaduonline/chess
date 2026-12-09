@@ -71,6 +71,27 @@ function seed() {
     await page.screenshot({ path: '/tmp/qa/progress-review-' + v.n + '.png' });
     await page.click('#rDone');
     check(await page.isVisible('#progressCard.open'), v.n + ': Back returns to progress');
+    // D40: Progress is a full page, the back gesture leaves it.
+    var full = await page.evaluate(function () { var r = document.querySelector('#progressCard .box').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1; });
+    check(full, v.n + ': progress fills the screen');
+    await page.goBack(); await page.waitForTimeout(200);
+    check(!(await page.isVisible('#progressCard.open')) && await page.isVisible('#board'), v.n + ': back gesture returns to the game');
+    // D40: menu with theme choice; Light stays light whatever the device says.
+    await page.click('#menuBtn');
+    check(await page.isVisible('#menuCard.open') && (await page.getAttribute('#thSystem', 'aria-pressed')) === 'true', v.n + ': menu opens, theme on Auto');
+    await page.click('#thLight');
+    var bg = await page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; });
+    check(bg === 'rgb(244, 245, 247)', v.n + ': Light theme applied (' + bg + ')');
+    await page.reload(); await page.waitForTimeout(300);
+    var kept = await page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); });
+    check(kept === 'light', v.n + ': Light kept after reload');
+    await page.click('#menuBtn'); await page.click('#thSystem');
+    check(await page.evaluate(function () { return !document.documentElement.hasAttribute('data-theme') && !localStorage.getItem('theme'); }), v.n + ': Auto follows the device again');
+    await page.click('#mHelp');
+    check(await page.isVisible('#helpCard.open'), v.n + ': How to play from the menu');
+    var fsz = await page.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('#helpCard p')).fontSize); });
+    check(fsz >= 16, v.n + ': text at the device size (' + fsz + 'px)');
+    await page.screenshot({ path: '/tmp/qa/help-' + v.n + '.png' });
     check(!errors.length, v.n + ': no page errors ' + errors.join(' | '));
     await ctx.close();
   }

@@ -373,3 +373,18 @@ the point is to find problems nobody reports); a third-party crash service
 (sends more than we need to someone else). _Revisit_ if the App Store
 privacy label or a privacy law needs consent first: the switch can become
 an opt-in prompt without server changes.
+
+**D40. A game of its own: no back link, a menu, full-page Progress, device
+text size, a theme choice.** Yadnyesh, 2026-12-09. The shared
+`.game-back` link to strawberryguavalabs.com/games is gone; guavachess.com
+is its own product (the site still links here). A menu button at the top
+left, where most games and apps keep it, holds Your progress, Players and
+account, How to play and Theme, replacing the lone `?` button (the `?` key
+still opens How to play). Progress is a full page, not a pop-up, with two
+columns on wide screens; the phone's back gesture returns to the game.
+Text follows the device: `font-size: 100%` and, on Apple devices,
+`-apple-system-body` (Dynamic Type), with body text at 1rem instead of
+.8-.9rem. Theme: Auto (default) follows the device, which is how players
+get light, dark, or a switch at sunset; Light and Dark stay put. Nothing
+else changes the theme. _Revisit_ if the site ever bundles the games
+again under one shell.

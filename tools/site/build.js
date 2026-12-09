@@ -122,6 +122,7 @@ function llms() {
     '- Price: ' + F.price,
     '- Platforms: ' + F.platforms,
     '- Opponent: ' + F.engine,
+    '- How it works: ' + F.tech,
     '- Game review: every move rated (brilliant, excellent, best, good, inaccuracy, mistake, missed chance, blunder), eval bar, best-move arrows, key moments explained in plain words. Free and unlimited.',
     '- Progress: estimated rating with a range (from move quality, after Regan and Haworth\'s intrinsic ratings), opening/middlegame/endgame scores out of 10, patterns found and missed, and what the game is working on and why.',
     '- Learning: a curriculum of 74 chess skills from standard courses; the opponent steers toward positions with the skills the player is nearly ready for, without giving pieces away above beginner level.',
@@ -146,7 +147,7 @@ function llms() {
 function llmsFull() {
   var F = C.FACTS;
   var out = ['# ' + F.name + ': full text', '', '> ' + F.oneLine, '', 'Made by ' + F.maker + ' (' + F.makerUrl + '). Play at ' + C.SITE + '/.', '',
-    '- Price: ' + F.price, '- Platforms: ' + F.platforms, '- Opponent: ' + F.engine, '- Privacy: ' + F.privacy, ''];
+    '- Price: ' + F.price, '- Platforms: ' + F.platforms, '- Opponent: ' + F.engine, '- How it works: ' + F.tech, '- Privacy: ' + F.privacy, ''];
   C.PAGES.forEach(function (p) {
     out.push('## ' + p.h1, '', 'URL: ' + C.SITE + '/' + p.slug, '', text(p.body.join('\n')).replace(/\n(Questions|The basics)$/, ''), '');
     (p.faq || []).forEach(function (q) { out.push('### ' + q[0], '', q[1], ''); });

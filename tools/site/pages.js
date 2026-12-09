@@ -20,6 +20,7 @@ var FACTS = {
   price: 'Free on the web, with no ads and no subscription. Your first game needs no account; after it, a free account (a username and a passkey, no email or password) keeps your games and progress on every device.',
   platforms: 'Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.',
   engine: 'Opponent moves come from Maia-2 (MIT licence, CSSLab, University of Toronto), a neural network trained on millions of online games to play the move a person of a given rating would play. It runs on your device.',
+  tech: 'Everything runs in your browser; there is no chess on a server. The AI is Maia-2, a neural network from University of Toronto research (MIT licence) trained on millions of human online games; it chooses the opponent\'s moves the way a person of a given rating would (for the first five moves of each side, which Maia-2 was not trained on, Guava uses its own simpler model of human choices). Guava\'s own small search engine (an alpha-beta search written for this game) scores moves: it keeps the opponent from giving pieces away for free above beginner level and rates your moves in game review, and pattern detectors name what happened (a fork, a pin, a loose piece) in plain sentences. There is no large language model and no Stockfish.',
   privacy: 'All the chess runs on your device. No ads, no tracking, no analytics. Your account stores your username, your passkey\'s public key and your games so they sync.'
 };
 
@@ -131,6 +132,8 @@ var PAGES = [
       '<h2>After each game</h2>',
       '<p>You get one moment worth a second look, shown on the board in a few seconds. If you want more, the full review rates every move and explains the turning points, and Your progress shows what changed. <a href="free-chess-game-review">More on the review</a></p>',
       shot('review', 'Game review on Guava Chess: a move rated as a blunder, with an arrow for the better move and an explanation'),
+      '<h2>What the AI is</h2>',
+      '<p>The AI is the opponent: <a href="https://github.com/CSSLab/maia2">Maia-2</a>, a neural network from University of Toronto research, trained on millions of human games to play the move a person of a given rating would play. Around it, Guava\'s own code does the coaching: a small search engine written for this game checks every move, pattern detectors spot forks, pins and loose pieces, and a learner model keeps your ratings and picks what to practise. All of it runs in your browser. There is no large language model and no Stockfish.</p>',
       '<h2>What it is not</h2>',
       '<ul>',
       '<li>Not a chatbot. You can\'t ask it questions in words; it explains through the review and your progress.</li>',
@@ -145,8 +148,9 @@ var PAGES = [
       ['Is there a free AI chess coach?', 'Yes. Guava Chess is free on the web, with no ads and no subscription. Your first game needs no account; after that a free account keeps your games and progress.'],
       ['Does the AI chess coach learn from my games?', 'Yes, that is the point of it. Every move you play updates your rating estimate and your record on each skill, and the next game is shaped around the skills you are nearly ready for.'],
       ['Can it analyse my Chess.com or Lichess games?', 'Not yet. Guava coaches the games you play against it, where it can also choose the positions you practise.'],
-      ['Is Guava Chess a chatbot like ChatGPT?', 'No. It does not use a large language model and you do not chat with it. Its explanations come from its own chess engine and pattern detectors, written in plain words.'],
-      ['Where does the AI run?', 'On your device. The humanlike opponent (Maia-2, about 20 MB, downloaded once) and Guava\'s own engine run in your browser, so your games are not analysed on a server.']
+      ['Is Guava Chess a chatbot like ChatGPT?', 'No. It does not use a large language model, and you do not chat with it. The AI in Guava Chess is Maia-2, a neural network trained on human games, which chooses the opponent\'s moves. The explanations in game review come from Guava\'s own move-checking program and pattern detectors, turned into plain sentences.'],
+      ['What makes it AI?', 'The opponent. Its moves come from Maia-2, a neural network published by University of Toronto researchers (MIT licence) and trained on millions of human games to play like people at each rating. Around it, Guava\'s own code checks moves with a small search engine, keeps track of what you find and miss, and chooses what to practise. It is not Stockfish and not a chatbot.'],
+      ['Where does the AI run?', 'On your device. The humanlike opponent (Maia-2, about 20 MB, downloaded once) and Guava\'s own move-checking program run in your browser, so your games are not analysed on a server.']
     ]
   },
   {
@@ -181,7 +185,7 @@ var PAGES = [
       '<p>If you want someone to talk to about your chess, or you are preparing for tournaments, a human coach is worth it. If you want to get better by playing, any time, for free, Guava was made for that, and it works well alongside a coach or puzzles.</p>',
       shot('play', 'A game in progress on Guava Chess on a phone'),
       '<h2>How it knows your weak spots</h2>',
-      '<p>On your device, every move you play is checked by Guava\'s engine and by detectors for each pattern and principle. When a fork was there and you played something else, that counts as a fork missed; when you found it, a fork found. Each skill\'s rating moves a little with each chance, more when you find a hard one or miss an easy one, so one lucky game does not fool it. Your progress shows the result, and the reasons for what it is working on with you.</p>',
+      '<p>On your device, every move you play is checked by Guava\'s own small search engine and by detectors for each pattern and principle. When a fork was there and you played something else, that counts as a fork missed; when you found it, a fork found. Each skill\'s rating moves a little with each chance, more when you find a hard one or miss an easy one, so one lucky game does not fool it. Your progress shows the result, and the reasons for what it is working on with you.</p>',
       '<h2>Questions</h2>'
     ],
     faq: [
@@ -247,7 +251,7 @@ var PAGES = [
     ],
     faq: [
       ['Is the game review really free?', 'Yes. Every game you play on Guava Chess can be reviewed as often as you like, with no limit and no ads.'],
-      ['Which engine rates the moves?', 'Guava Chess\'s own engine, written for the game and running on your device. It searches a few moves deep, which is enough to see the tactics that decide most games below master level. It is not Stockfish.'],
+      ['Which engine rates the moves?', 'Guava Chess\'s own small search engine, an alpha-beta search written for this game, running on your device. Pattern detectors then name what happened, such as a fork or a loose piece. It is not Stockfish and not a large language model.'],
       ['Can I review a game I played somewhere else?', 'Not yet. The review covers games played against Guava, where it can also tell you which patterns you met and why the game offered them.'],
       ['How are brilliant moves chosen?', 'A brilliant move is a sound sacrifice: you give up material, you were not already winning easily, and your position is still fine after it.']
     ]
@@ -327,7 +331,7 @@ var PAGES = [
       cta('Free. A few games give a first estimate.'),
       shot('progress', 'Your progress on Guava Chess, with an estimated rating and a range'),
       '<h2>How the estimate works</h2>',
-      '<p>Every move you play is checked by the game\'s engine on your device, which measures how much the move gave away compared with the best one. Players at each level give away a typical amount per move, so your average says a lot about your level. This is the idea behind Regan and Haworth\'s "intrinsic ratings" (2011), which rate play from the moves themselves.</p>',
+      '<p>Every move you play is checked by the game\'s own small search engine on your device, which measures how much the move gave away compared with the best one. Players at each level give away a typical amount per move, so your average says a lot about your level. This is the idea behind Regan and Haworth\'s "intrinsic ratings" (2011), which rate play from the moves themselves.</p>',
       '<p>Results alone can\'t do this here, because the opponent adapts to you: a win against an opponent that adapts says little on its own. Moves do.</p>',
       '<h2>What you get</h2>',
       '<ul><li>An estimate on a Lichess-like scale, with the range it is likely in, and how many moves and games it is based on.</li><li>Scores out of 10 for the opening, middlegame and endgame.</li><li>The patterns and principles you find and miss, each with its own rating.</li></ul>',
@@ -356,7 +360,7 @@ var PAGES = [
       '<dt>Price</dt><dd>Free on the web. No ads, no subscription.</dd>',
       '<dt>Account</dt><dd>Your first game needs none. After that, a free account with a unique username and a passkey. No email or password needed.</dd>',
       '<dt>Plays on</dt><dd>Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.</dd>',
-      '<dt>Opponent</dt><dd>Maia-2 (MIT licence, University of Toronto) for humanlike moves, plus Guava\'s own engine; both run on your device.</dd>',
+      '<dt>Opponent</dt><dd>Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava\'s own small search engine, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.</dd>',
       '<dt>Levels</dt><dd>Beginner to around 2000, chosen automatically from how you play.</dd>',
       '<dt>Privacy</dt><dd>No ads, no tracking, no analytics. All chess runs on your device.</dd>',
       '<dt>Maker</dt><dd><a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a></dd>',
@@ -385,7 +389,7 @@ var PAGES = [
       ['Who makes Guava Chess?', 'Strawberry Guava Labs, a small studio that makes calm, ad-free games.'],
       ['Is Guava Chess free?', 'Yes. Playing on the web is free, with no ads and no subscription.'],
       ['Why do I need an account?', 'Your first game needs no account. After that an account keeps your games, your progress and the game you are playing on every device, because the opponent has been learning how you play. It takes a username and a passkey; no email or password.'],
-      ['Does it use Stockfish?', 'No. Guava uses Maia-2 for humanlike moves and its own engine for checking moves and game review.'],
+      ['Does it use Stockfish?', 'No. Guava uses Maia-2, a neural network, for humanlike moves and its own small search engine for checking moves and game review. It does not use a large language model either.'],
       ['Can I play offline?', 'All the chess runs on your device, so once the page and the opponent model (about 20 MB, downloaded once) have loaded, games do not need the network. Syncing your games does.'],
       ['How do I contact you?', 'Email support@guavachess.com with questions, problems or ideas. A person reads every message.']
     ]

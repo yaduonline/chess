@@ -75,6 +75,25 @@ async function main() {
   check(sa.game && sa.game.player === 0, 'A plays White');
   await tapMove(a, 'e2', 'e4');
   await a.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
+
+  // D39: without an account, the game's log still reaches the server, anonymously.
+  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  await a.page.waitForTimeout(800);
+  var inst = await a.page.evaluate(function () { return localStorage.getItem('guavachess.install'); });
+  var dg = await env.DB.prepare('SELECT * FROM diag').all();
+  dg = dg.results;
+  check(dg.length === 1 && dg[0].install === inst && JSON.parse(dg[0].body).ev.some(function (e) { return e.k === 'turn'; }),
+    'signed out, the game log is sent with only a random install id (' + dg.length + ' row)');
+  var body0 = dg[0].body;
+  check(!/Ann/.test(body0) && !/e2e4/.test(body0), 'the log carries no name and no moves');
+  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
+  check(/Start sending/.test(await a.page.textContent('#diagToggle')), 'How to play can stop sending logs');
+  await a.page.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });   // adds an event to the log
+  await a.page.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  await a.page.waitForTimeout(800);
+  var dg2 = (await env.DB.prepare('SELECT body FROM diag').all()).results;
+  check(dg2.length === 1 && dg2[0].body === body0, 'once stopped, nothing more is sent');
+  await a.page.evaluate(function () { document.getElementById('diagToggle').click(); });
   await openAccount(a);
   check(await a.page.inputValue('#acctName') === 'Ann', 'Create account asks for a name (prefilled with the player\'s name)');
   await a.page.fill('#acctName', 'Ann B');

@@ -20,6 +20,9 @@ Cloudflare Workers static assets, same as strawberryguavalabs.com.
   Diagnostics (D37): find games with problems in the last day with the
   D1 query tool:
   `SELECT account, id, json_extract(body,'$.diag.ua') ua, json_extract(body,'$.diag.flags') flags FROM records WHERE json_extract(body,'$.diag.flags') IS NOT NULL AND ended > (strftime('%s','now')-86400)*1000;`
+  Anonymous logs from every install (D39), problems in the last day:
+  `SELECT install, game, flags, json_extract(body,'$.ua') ua FROM diag WHERE flags != '' AND at > (strftime('%s','now')-86400)*1000;`
+  Table added by `api/migrations/002-diag.sql`.
   Local two-device check: `node tools/qa-sync.js`.
 - One-time setup (Yadnyesh, in the Cloudflare dashboard): Workers & Pages →
   Create → Import a repository → `yaduonline/chess`, build command empty,

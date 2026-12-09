@@ -22,8 +22,11 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   behaviour change. Perft numbers are the contract for move generation.
 - **Plays offline, no ads, no tracking, no analytics.** All chess runs on
   the device. A signed-in player's games sync to their own account so
-  progress follows them across devices (DECISIONS D27), with each game's
-  small technical log for diagnosing problems (D37); nothing else leaves the device, and playing without an account stays possible.
+  progress follows them across devices (DECISIONS D27). Every install
+  sends each game's small technical log with only a random install id, so
+  problems are found without anyone reporting them (D37, D39; the player
+  can stop it). Nothing else leaves the device, and playing without an
+  account stays possible.
 - **Site look and feel.** Three-state theme tokens (`:root`, the dark media
   query, `[data-theme="dark"]`), canvas or SVG colours read from CSS custom
   properties and re-read on theme change, the shared `.game-back` link, full

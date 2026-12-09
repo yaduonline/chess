@@ -95,6 +95,15 @@
     'accounts only offered where guavachess.com passkeys work': function () {
       assert.ok(!S.available({ hostname: 'strawberryguavalabs.com' }, { credentials: {} }));
       assert.ok(!S.available({ hostname: '' }, { credentials: {} }));
+    },
+
+    'anonymous logs go to our own server only (D39)': function () {
+      assert.equal(S.diagBase({ hostname: 'guavachess.com' }, false), '/api');
+      assert.equal(S.diagBase({ hostname: '' }, true), 'https://guavachess.com/api');
+      assert.equal(S.diagBase({ hostname: 'strawberryguavalabs.com' }, false), null);
+      assert.equal(S.diagBase({ hostname: '' }, false), null);
+      var a = S.newInstallId(), b = S.newInstallId();
+      assert.ok(/^[A-Za-z0-9_-]{22}$/.test(a) && a !== b);
     }
   };
 

@@ -73,6 +73,7 @@
   }
 
   function newGame() {
+    if (store.game) sendDiag(store.game);   // an abandoned game's log too
     ensureProfile();
     var p = profile();
     // This game's shortlist (D31): patterns the player is nearly ready to
@@ -182,8 +183,38 @@
     if (data) Object.keys(data).forEach(function (x) { e[x] = data[x]; });
     d.ev.push(e);
     if (d.ev.length > DIAG_MAX) d.ev.splice(20, d.ev.length - DIAG_MAX);   // keep the start and the latest
-    if (k !== 'turn' && k !== 'vis' && k !== 'maia' && k !== 'boot') { d.flags = d.flags || []; if (d.flags.indexOf(k) < 0) d.flags.push(k); }
+    if (k !== 'turn' && k !== 'vis' && k !== 'maia' && k !== 'boot') {
+      d.flags = d.flags || []; if (d.flags.indexOf(k) < 0) d.flags.push(k);
+      clearTimeout(diagTimer); diagTimer = setTimeout(function () { sendDiag(store.game); }, 5000);   // a problem: report it soon
+    }
   }
+
+  // Every install sends its game logs, signed in or not (D39): a random
+  // install id made here, the game's id and its log. Nothing else. Turned
+  // off under How to play. Sent when a game ends, is abandoned, hits a
+  // problem, or the page goes to the background.
+  var INSTALL_KEY = 'guavachess.install', DIAG_OFF_KEY = 'guavachess.diagoff', diagSent = {}, diagTimer = 0;
+  function installId() {
+    try {
+      var id = localStorage.getItem(INSTALL_KEY);
+      if (!id) { id = Y.newInstallId(); localStorage.setItem(INSTALL_KEY, id); }
+      return id;
+    } catch (e) { return null; }
+  }
+  function diagOn() { try { return localStorage.getItem(DIAG_OFF_KEY) !== '1'; } catch (e) { return false; } }
+  function sendDiag(g, keepalive) {
+    if (!g || !g.diag || !g.diag.ev.length || !diagOn()) return;
+    var base = Y.diagBase(location, inAppShell()), id = base && installId();
+    if (!id) return;
+    var last = g.diag.ev[g.diag.ev.length - 1];
+    var sig = g.diag.ev.length + ':' + last.t + ':' + (g.over ? 1 : 0);
+    if (diagSent[g.id] === sig) return;
+    diagSent[g.id] = sig;
+    new Y.Client(base).diag({ install: id, game: g.id, diag: g.diag, n: g.moves.length, over: g.over ? g.over.reason : null }, keepalive)
+      .catch(function () { if (diagSent[g.id] === sig) delete diagSent[g.id]; });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sendDiag(store.game, true); });
+  window.addEventListener('pagehide', function () { sendDiag(store.game, true); });
   function uaShort() {
     var ua = navigator.userAgent || '', m;
     var os = /iPhone|iPad/.test(ua) ? 'iOS' + ((m = /OS (\d+)_/.exec(ua)) ? m[1] : '') : /Android (\d+)/.test(ua) ? 'Android' + /Android (\d+)/.exec(ua)[1] : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : 'other';
@@ -311,6 +342,7 @@
     g.over = { result: result, reason: reason, score: score };
     endRecord(g, p);
     save(); render();
+    sendDiag(g);
     haptic(score === 1 ? 'win' : 'end');
     var tp = turningPoint();
     var title = score === 1 ? 'You won!' : score === 0 ? (reason === 'resign' ? 'You resigned' : 'Guava won') : 'Draw';
@@ -1073,6 +1105,12 @@
   $('helpBtn').onclick = function () { openCard('helpCard'); };
   $('closeHelp').onclick = closeCards;
   $('codeDone').onclick = closeCards;
+  function renderDiagToggle() { $('diagToggle').textContent = diagOn() ? 'Stop sending logs' : 'Start sending logs again'; }
+  $('diagToggle').onclick = function () {
+    try { if (diagOn()) localStorage.setItem(DIAG_OFF_KEY, '1'); else localStorage.removeItem(DIAG_OFF_KEY); } catch (e) { /* storage off */ }
+    renderDiagToggle();
+  };
+  renderDiagToggle();
   $('copyDiag').onclick = function () {
     var recent = store.records.slice(-5).map(function (r) { return { id: r.id, ended: r.ended, device: r.device, moves: (r.moves || []).length, diag: r.diag || null }; });
     var text = JSON.stringify({ ua: uaShort(), maia: document.documentElement.getAttribute('data-maia'), game: store.game ? store.game.diag || null : null, recent: recent });

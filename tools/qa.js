@@ -18,6 +18,10 @@ function serve() {
   var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
   return new Promise(function (resolve) {
     var s = http.createServer(function (req, res) {
+      if (req.url === '/api/diag' && req.method === 'POST') {   // D39 anonymous logs: keep them to check
+        var b = ''; req.on('data', function (c) { b += c; }); req.on('end', function () { try { diagPosts.push(JSON.parse(b)); } catch (e) { /* bad */ } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}'); });
+        return;
+      }
       var f = path.join(WEB, decodeURIComponent(req.url.split('?')[0]));
       if (f.endsWith('/')) f += 'index.html';
       if (!f.startsWith(WEB) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
@@ -26,6 +30,8 @@ function serve() {
     }).listen(0, function () { resolve(s); });
   });
 }
+
+var diagPosts = [];
 
 async function playOne(page, label, maxMoves) {
   // Our side plays random legal moves, read from the saved game.
@@ -135,9 +141,15 @@ async function frozenWorker(browser, base) {
   var flags = await page.evaluate(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.game && s.game.diag && s.game.diag.flags || []; });
   if (flags.indexOf('restart') < 0) errors.push('no restart in the game log: ' + JSON.stringify(flags));
   if (ms > 30000) errors.push('two moves took ' + ms + ' ms');
+  // The problem is reported on its own, a few seconds later (D39).
+  var deadline = Date.now() + 9000;
+  while (Date.now() < deadline && !diagPosts.some(function (d) { return (d.diag.flags || []).indexOf('restart') >= 0; })) await page.waitForTimeout(250);
+  var sent = diagPosts.filter(function (d) { return (d.diag.flags || []).indexOf('restart') >= 0; });
+  if (!sent.length) errors.push('the stall was not reported to the server');
+  else if (!/^[A-Za-z0-9_-]{22}$/.test(sent[0].install) || 'moves' in sent[0] || 'name' in sent[0]) errors.push('report carries more than the install id and log: ' + Object.keys(sent[0]));
   await ctx.close();
   if (errors.length) failures.push('frozen-worker: ' + errors.join(' | '));
-  console.log((errors.length ? 'FAIL ' : 'ok   ') + 'frozen-worker (' + Math.round(ms / 1000) + ' s for two moves, log: ' + flags.join(',') + ')');
+  console.log((errors.length ? 'FAIL ' : 'ok   ') + 'frozen-worker (' + Math.round(ms / 1000) + ' s for two moves, log: ' + flags.join(',') + ', reported to server)');
 }
 
 (async function () {

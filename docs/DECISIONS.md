@@ -355,3 +355,21 @@ opponent's slips; older records get the engine's move by a short search
 when reviewed. The engine also restarts a worker that stalls for 5 s, or
 at once when the tab comes back with a turn outstanding, and the board
 redraws only squares that changed (full redraws flashed on Safari).
+
+**D39. Every install sends its game logs, signed in or not.** Yadnyesh,
+2026-12-09: logs should reach us without the player having to sign in or
+sync. Each game's `diag` (D37) is posted to `/api/diag` with a random
+install id made on the device (`localStorage` `guavachess.install`), the
+game's id (its start time), the move count and how it ended: no name, no
+moves, no account, no IP address stored, no cookies. One row per game in
+D1 `diag`, replaced as the game goes on, deleted after 30 days, at most 300
+games per install. Sent when a game ends or is abandoned, 5 s after a
+problem is logged, and when the page is hidden. Only from guavachess.com
+(and the app shell, which posts to it); copies elsewhere send nothing. On
+by default and said plainly in How to play's privacy text, with a *Stop
+sending logs* switch beside it. This replaces D37's "synced only with the
+player's own account". _Alternatives:_ opt-in (few would turn it on, and
+the point is to find problems nobody reports); a third-party crash service
+(sends more than we need to someone else). _Revisit_ if the App Store
+privacy label or a privacy law needs consent first: the switch can become
+an opt-in prompt without server changes.

@@ -196,6 +196,28 @@
       assert.equal((await call(e, 'GET', '/api/me', null, s.token)).status, 401);
       assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM records').get().n, 0);
       assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM passkeys').get().n, 0);
+    },
+
+    'api: anonymous diagnostics are stored per install and game, without an account': async function () {
+      var e = env();
+      var d = { v: 1, ua: 'iOS18 Safari18', ev: [{ t: 0.1, k: 'turn', ms: 40 }, { t: 9, k: 'restart', why: 'stall' }], flags: ['restart', 'BAD flag!'] };
+      var a = await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: Date.now() - 1000, diag: d, n: 12 });
+      assert.equal(a.status, 200);
+      d.ev.push({ t: 12, k: 'err', m: 'x' });
+      var game = Date.now() - 1000;
+      await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d, n: 14, over: 'checkmate' });
+      await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d, n: 15, over: 'checkmate' });
+      var rows = e.DB.raw.prepare('SELECT * FROM diag ORDER BY game').all();
+      assert.equal(rows.length, 2, 'one row per game, replaced');
+      assert.equal(rows[0].flags, 'restart', 'only clean flag names');
+      assert.equal(JSON.parse(rows[1].body).n, 15);
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'short', game: game, diag: d })).status, 400);
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: 5, diag: d })).status, 400);
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: { ev: 3 } })).status, 400);
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d }, null, 'https://evil.example')).status, 403);
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d }, null, 'guava://app')).status, 200);
+      var big = { v: 1, ua: 'x', ev: [] }; for (var i = 0; i < 160; i++) big.ev.push({ t: i, k: 'err', m: new Array(200).join('x') });
+      assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: big })).status, 413);
     }
   };
 })();

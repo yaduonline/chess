@@ -393,8 +393,9 @@ var PAGES = [
 ];
 
 // The questions page: its own general questions (marked up as FAQPage),
-// then every other page's questions as links, so one page answers the lot
-// without repeating another page's FAQ markup.
+// then every other page's questions with their answers, open in place, so
+// one page answers the lot. Only its own questions are marked up, so no
+// FAQ is marked up twice.
 PAGES.push({
   slug: 'faq',
   title: 'Guava Chess FAQ: the chess coach you play against',
@@ -417,14 +418,7 @@ PAGES.push({
     ['Does it sell my data or show ads?', 'No. There are no ads, no tracking and no analytics, and all the chess runs on your device. Your account stores your username, your passkey\'s public key and your games so they sync.']
   ]
 });
-(function () {
-  var faqPage = PAGES[PAGES.length - 1];
-  faqPage.after = ['<h2>More questions, by topic</h2>'];
-  PAGES.forEach(function (p) {
-    if (p === faqPage || !p.faq || !p.faq.length) return;
-    faqPage.after.push('<h3><a href="' + p.slug + '">' + p.h1 + '</a></h3>',
-      '<ul>' + p.faq.map(function (q) { return '<li><a href="' + p.slug + '#faq">' + q[0] + '</a></li>'; }).join('') + '</ul>');
-  });
-})();
+// build.js adds every other page's questions, with their answers, below.
+PAGES[PAGES.length - 1].allQuestions = true;
 
 module.exports = { SITE: SITE, FACTS: FACTS, NAV: NAV, PAGES: PAGES, more: more, graphBase: graphBase, TRACKED: TRACKED };

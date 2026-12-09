@@ -116,14 +116,24 @@ module.exports = {
     });
   },
 
-  'the questions page links every other page\'s questions to an anchor that exists': function () {
+  'every answer has its own anchor, and the questions page answers every question in place': function () {
     var h = read('faq.html');
     C.PAGES.forEach(function (p) {
-      if (p.slug === 'faq') return;
-      assert.ok(h.indexOf('href="' + p.slug + '#faq"') > 0, 'faq links ' + p.slug);
-      assert.ok(read(p.slug + '.html').indexOf('id="faq"') > 0, p.slug + ' has #faq');
+      var own = read(p.slug + '.html'), ids = (own.match(/ id="[^"]+"/g) || []);
+      assert.ok(ids.length === new Set(ids).size, p.slug + ': ids are unique');
+      p.faq.forEach(function (q) {
+        assert.ok(own.indexOf('<details id="' + B.qid(q[0]) + '">') >= 0, p.slug + ': anchor for ' + q[0]);
+        if (p.slug === 'faq') return;
+        var id = p.slug + '-' + B.qid(q[0]), at = h.indexOf('<details id="' + id + '">');
+        assert.ok(at > 0, 'faq has ' + q[0]);
+        var tail = h.slice(at, h.indexOf('</details>', at));
+        assert.ok(tail.indexOf(q[1].replace(/&/g, '&amp;').replace(/'/g, "'").replace(/"/g, '&quot;')) > 0, 'faq answers ' + q[0] + ' in place');
+      });
     });
+    var ids = (h.match(/ id="[^"]+"/g) || []);
+    assert.ok(ids.length === new Set(ids).size, 'faq ids are unique');
   },
+
 
   'the IndexNow key file is served and matches the ping script': function () {
     var key = (fs.readFileSync(path.join(__dirname, '..', 'tools', 'site', 'indexnow.js'), 'utf8').match(/var KEY = '([0-9a-f]{32})'/) || [])[1];

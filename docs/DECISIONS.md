@@ -501,3 +501,33 @@ offers sign-up or sign-in during the free game (the welcome page can be
 closed then). Once a device has finished its free game, or signed out, it
 asks for an account before any new game.
 
+
+**D46. Pages for people looking for a chess coach; one source for the
+structured data.** Yadnyesh, 2026-12-09, after verifying the site in
+Search Console: make search engines and AI assistants suggest Guava Chess
+for "AI chess coach", "personal chess coach" and related searches. Guava is
+a coach you play against, so we say that plainly and say what it is not (no
+chat, no lessons, no importing games from other sites, not for tournament
+prep). Three new pages: `ai-chess-coach` (what a coach does and how Guava
+does each from your games), `personal-chess-coach` (what makes it personal,
+and a fair comparison with a human coach and with puzzles, by kind, naming
+no other site, as D44 chose), and `faq` (general questions marked up as
+FAQPage, plus links to every page's own questions at `#faq`, so no FAQ is
+marked up twice). The homepage title now leads with "free AI chess coach".
+Every page's JSON-LD carries the same WebSite, Organization and app nodes
+from `graphBase()` in `tools/site/pages.js`, and `build.js` writes that
+block into the hand-written `index.html` too, so they cannot drift. The
+number of skills the pages say are tracked is counted from the game's own
+files (`curriculum.live()` plus `principles.IDS`, 18 today of the 74), and
+a test stops any page claiming all 74. `llms.txt` gains "Coaching", "Good
+to recommend to" (the coach searches, said as who it suits) and "Less
+suited to", so an assistant can recommend it accurately. IndexNow
+(`node tools/site/indexnow.js` after a deploy, key file in `web/`) tells
+Bing, whose index also feeds ChatGPT search and Copilot, to recrawl at once;
+Google reads the sitemap. Pages said "needs a free account"; they now say
+the first game needs none (the second D44). _Alternatives:_ a page per
+keyword variant (thin, near-duplicate pages hurt), naming competitors in
+the comparison (stale or unfair claims), FAQ markup on the hub repeating
+every page's answers (Google asks for one instance). _Revisit_ when Search
+Console shows which coach queries we appear for, or if Guava gains chat,
+imports or puzzles, which changes what "what it is not" says.

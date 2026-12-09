@@ -106,6 +106,7 @@ figcaption { text-align: center; color: var(--muted); font-size: .9rem; margin-t
 .cards a span { color: var(--muted); font-size: .95rem; }
 .cards a:hover { border-color: var(--accent); }
 
+.wide { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--edge); vertical-align: top; }
 th { font-weight: 650; }

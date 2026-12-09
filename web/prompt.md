@@ -34,6 +34,8 @@ no ratings to chase.
 - Quietly tracks, per player, which patterns they find and which they miss.
 - Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
 
+- Share (D45): the end card and the review offer Share. It draws a 1080×1350 picture (board from your side, the result, your moves by rating, guavachess.com) and makes a link, guavachess.com/replay#…, that holds the whole game in the part after `#`, so nothing is uploaded; the replay page (`replay.html`, `viewer.js`) steps through it with the ratings. Share uses the device's share sheet where there is one; Copy link and Save picture everywhere.
+
 ## Controls
 - Tap a piece, tap a square; or drag. Keyboard: arrows move a cursor, Enter
   picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
@@ -43,6 +45,7 @@ no ratings to chase.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
+- `share.js`: the link code for a shared game (no DOM). `replay.html` + `viewer.js`: the page a shared link opens.
 - Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).

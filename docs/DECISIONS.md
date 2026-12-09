@@ -531,3 +531,14 @@ the comparison (stale or unfair claims), FAQ markup on the hub repeating
 every page's answers (Google asks for one instance). _Revisit_ when Search
 Console shows which coach queries we appear for, or if Guava gains chat,
 imports or puzzles, which changes what "what it is not" says.
+
+**D47. Say plainly what the AI is.** Yadnyesh, 2026-12-09, worried that
+"its own chess engine" would raise eyebrows and asked whether "AI" fits. We
+keep "AI chess coach": the opponent is Maia-2, a neural network trained on
+human games. The pages, llms.txt and llms-full.txt now say what each part
+is: Maia-2 chooses the opponent's moves (Guava's simpler model of human
+choices for the first five moves of each side), Guava's own small alpha-beta
+search checks moves and rates them in review, pattern detectors name what
+happened, and there is no large language model and no Stockfish. No page
+claims a strength for our engine (a test checks). _Revisit_ if the opponent
+or the review engine changes.

@@ -140,6 +140,16 @@ module.exports = {
     assert.ok(key && exists(key + '.txt') && read(key + '.txt') === key, 'web/<key>.txt holds the key');
   },
 
+  'the pages say what the AI is, and claim no strength for our own engine': function () {
+    var t = read('llms.txt'), full = read('llms-full.txt');
+    assert.ok(/The AI is Maia-2, a neural network/.test(t) && /no large language model and no Stockfish/.test(t), 'llms.txt says what the AI is');
+    assert.ok(full.indexOf('What makes it AI?') >= 0, 'llms-full answers what makes it AI');
+    C.PAGES.forEach(function (p) {
+      var all = p.body.join(' ') + JSON.stringify(p.faq);
+      assert.ok(!/master level|own chess engine and pattern/.test(all), p.slug + ': no strength claim for our engine');
+    });
+  },
+
   'the plain pages need no script but the theme, and are not hidden from crawlers': function () {
     C.PAGES.forEach(function (p) {
       var h = read(p.slug + '.html');

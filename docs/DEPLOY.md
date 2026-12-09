@@ -17,6 +17,9 @@ Cloudflare Workers static assets, same as strawberryguavalabs.com.
   api/schema.sql` before merging code that needs them.
   Changes to existing tables go in `api/migrations/NNN-*.sql`, applied
   to production before the code that needs them is merged.
+  Diagnostics (D37): find games with problems in the last day with the
+  D1 query tool:
+  `SELECT account, id, json_extract(body,'$.diag.ua') ua, json_extract(body,'$.diag.flags') flags FROM records WHERE json_extract(body,'$.diag.flags') IS NOT NULL AND ended > (strftime('%s','now')-86400)*1000;`
   Local two-device check: `node tools/qa-sync.js`.
 - One-time setup (Yadnyesh, in the Cloudflare dashboard): Workers & Pages →
   Create → Import a repository → `yaduonline/chess`, build command empty,

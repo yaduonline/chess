@@ -30,7 +30,7 @@
  * Worker runs only for /api/* (wrangler.jsonc run_worker_first).
  */
 
-const LIMITS = { body: 2 * 1024 * 1024, records: 200, record: 32 * 1024, page: 300, name: 24 };
+const LIMITS = { body: 2 * 1024 * 1024, records: 200, record: 64 * 1024, page: 300, name: 24 };
 const CHALLENGE_MS = 5 * 60 * 1000;
 const enc = new TextEncoder();
 

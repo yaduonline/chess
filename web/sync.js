@@ -43,7 +43,15 @@
   // the game in progress if it has a move and changed since the last push.
   function outgoing(store) {
     var a = store.account;
-    var recs = store.records.filter(function (r) { return r.profile === a.profile && !a.sent[r.id]; }).slice(0, 200);
+    // Up to 200 records and about 1.5 MB a round (the server takes 2 MB).
+    var recs = [], size = 0;
+    store.records.some(function (r) {
+      if (r.profile !== a.profile || a.sent[r.id]) return false;
+      var n = JSON.stringify(r).length;
+      if (recs.length && (recs.length >= 200 || size + n > 1500000)) return true;
+      recs.push(r); size += n;
+      return false;
+    });
     var out = { cursor: a.cursor, records: recs };
     if (store.current === a.profile && hasMoves(store.game) && (store.gameAt || 0) > (a.gameSent || 0)) {
       out.game = { at: store.gameAt, body: { profile: a.profile, game: store.game } };

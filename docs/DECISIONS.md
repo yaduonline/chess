@@ -326,3 +326,32 @@ next-up label from the concept rating; (4) the last game's shortlist with
 the reason in words; (5) past games with their moments, replayable from
 the key moment. _Revisit:_ add the Maia-2 method, and phase norms from
 real players' data, once there are enough games.
+
+**D37. Each game keeps a small technical log, synced only with the
+player's own account.** Yadnyesh, 2026-12-09, after the opponent stalled
+on iPhone Safari: we should detect and diagnose problems ourselves. Each
+game carries `diag` (capped at 120 events): opponent turn times and whether
+the worker answered, worker restarts (stall, error, resume), uncaught
+errors, the tab going to the background and back, sync failures, Maia
+status, and a short "iOS 18 Safari18"-style device string. It is stored in
+the game record, so a signed-in player's logs reach D1 with their games
+and can be queried (docs/DEPLOY.md); players without an account can paste
+theirs with *Copy diagnostics* on How to play. No IP addresses, no
+identifiers beyond the account, no third-party service, and the How to play
+privacy text says so. _Alternatives:_ an analytics service (breaks the no
+tracking rule); nothing (problems stay invisible until reported).
+_Revisit:_ if logs ever need more than timings and errors.
+
+**D38. Game review with analysis arrows replaces the single replay.**
+`web/review.js` turns any finished game record into frames (every position)
+and moments: chances found or missed, the opponent's slips and whether
+they were punished, costly moves, and principles broken, each with arrows
+(green: the engine's move, orange: the move played) drawn on an SVG layer
+whose colours come from CSS custom properties. The player steps move by
+move or jumps between moments; "Show me" at the end of a game opens the
+review at the turning point, and Progress opens any past game. Records now
+keep the engine's move per ply (`bu`), the chance's explanation, and the
+opponent's slips; older records get the engine's move by a short search
+when reviewed. The engine also restarts a worker that stalls for 5 s, or
+at once when the tab comes back with a turn outstanding, and the board
+redraws only squares that changed (full redraws flashed on Safari).

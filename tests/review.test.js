@@ -32,6 +32,21 @@
       assert.equal(c.arrows[0].kind, 'best'); assert.equal(c.arrows[0].from, E.parseSquare('f3')); assert.equal(c.arrows[0].to, E.parseSquare('d4'));
       assert.equal(c.arrows[1].kind, 'played'); assert.equal(c.arrows[1].to, E.parseSquare('e5'));
       assert.equal(list[1].kind, 'mistake');
+      assert.ok(/cost about 3 points of material/.test(list[1].text) && !/pawns/.test(list[1].text), list[1].text);
+    },
+    'material is said in pieces and points, never in pawns': function () {
+      // 1.e4 e5 2.Nf3 Qh4?? 3.Nxh4: Guava's slip hands over the queen.
+      var r = { start: E.START_FEN, player: E.WHITE, moves: ['e2e4', 'e7e5', 'g1f3', 'd8h4', 'f3h4'],
+        plies: [{ i: 0, loss: 0, bu: 'e2e4' }, { i: 2, loss: 0, bu: 'g1f3' }, { i: 4, loss: 0, bu: 'f3h4' }], slips: [{ i: 3, loss: 900 }] };
+      var m = Rv.moments(r)[0];
+      assert.equal(m.kind, 'slip'); assert.ok(m.good);
+      assert.ok(/left its queen \(9 points\) to be won, and Nxh4 won it/.test(m.text), m.text);
+      r.moves[4] = 'b1c3'; r.plies[2].loss = 880;
+      m = Rv.moments(r)[0];
+      assert.ok(/queen \(9 points\) to be won with Nxh4 \(green\)/.test(m.text), m.text);
+      assert.equal(Rv.worth(700), 'about 7 points of material');
+      assert.equal(Rv.worth(60), 'about 1 point of material');
+      assert.equal(Rv.worth(5000), 'a winning position');
     },
     'frames: one per position; a moment shows the position before its move': function () {
       var list = Rv.moments(rec), f = Rv.frames(rec, list);

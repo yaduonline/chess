@@ -22,7 +22,25 @@
   var PUNISHED = 60;   // cp: after a slip, a reply this close to best punished it
 
   function name(id) { var c = K.byId[id]; return c ? c.name : id; }
-  function pawns(cp) { var p = Math.round(cp / 100); return p <= 1 ? 'about a pawn' : 'about ' + p + ' pawns'; }
+  // Say what was at stake in plain chess terms: the piece, with its points
+  // (pawn 1, knight and bishop 3, rook 5, queen 9), when a capture explains
+  // the swing; otherwise points of material, or a winning position.
+  var VALUE = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9 }, PIECE = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen' };
+  var WINNING = 1500;   // cp: beyond this, call it a winning position, not points
+  function points(n) { return n + (n === 1 ? ' point' : ' points'); }
+  function worth(cp) {
+    if (cp >= WINNING) return 'a winning position';
+    var n = Math.max(1, Math.round(cp / 100));
+    return 'about ' + points(n) + ' of material';
+  }
+  // The piece a move captures, if that capture is most of `cp`.
+  function capture(pos, uci, cp) {
+    var m = uci && E.fromUCI(pos, uci);
+    if (!m || !m.captured) return null;
+    var t = E.typeOf(m.captured), v = VALUE[t];
+    if (!v || v * 100 < cp * 0.6 || cp >= WINNING) return null;
+    return { name: PIECE[t], value: v };
+  }
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   function positions(rec) {
@@ -71,13 +89,18 @@
         var gave = slipAt[x.i].loss;
         m.kind = 'slip'; m.good = x.loss < PUNISHED;
         m.title = m.good ? 'You punished a slip' : 'Guava slipped';
-        m.text = m.good ? 'Guava\'s last move gave away ' + pawns(gave) + ', and ' + ps + ' took it.'
-          : 'Guava\'s last move gave away ' + pawns(gave) + '. ' + bs + ' (green) would have taken it; you played ' + ps + ' (orange).';
+        var cap = capture(pos, best, gave);
+        if (cap) m.text = m.good ? 'Guava\'s last move left its ' + cap.name + ' (' + points(cap.value) + ') to be won, and ' + ps + ' won it.'
+          : 'Guava\'s last move left its ' + cap.name + ' (' + points(cap.value) + ') to be won with ' + bs + ' (green); you played ' + ps + ' (orange).';
+        else m.text = m.good ? 'Guava\'s last move gave you ' + worth(gave) + ', and ' + ps + ' made the most of it.'
+          : 'Guava\'s last move gave you ' + worth(gave) + '. ' + bs + ' (green) would have made the most of it; you played ' + ps + ' (orange).';
         if (m.good) m.arrows = arrows.slice(0, 1);
       } else if (x.loss >= MISTAKE) {
         m.kind = 'mistake'; m.good = false;
         m.title = 'Costly move';
-        m.text = ps + ' (orange) gave away ' + pawns(x.loss) + '. ' + bs + ' (green) was better.';
+        var nextPos = P[x.i + 1], reply = rec.moves[x.i + 1], lost = nextPos && capture(nextPos, reply, x.loss);
+        m.text = lost ? ps + ' (orange) let Guava win your ' + lost.name + ' (' + points(lost.value) + ') with ' + san(nextPos, reply) + '. ' + bs + ' (green) was better.'
+          : ps + ' (orange) cost ' + worth(x.loss) + '. ' + bs + ' (green) was better.';
         var miss = (x.prin || []).filter(function (o) { return !o.found; })[0];
         if (miss && miss.detail) m.text += ' ' + capital(miss.detail) + '.';
       } else {
@@ -107,7 +130,7 @@
     return out;
   }
 
-  var api = { moments: moments, frames: frames, positions: positions, MISTAKE: MISTAKE };
+  var api = { moments: moments, frames: frames, positions: positions, worth: worth, MISTAKE: MISTAKE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReview = api;
 })(typeof self !== 'undefined' ? self : this);

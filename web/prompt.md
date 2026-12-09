@@ -39,7 +39,7 @@ no ratings to chase.
   picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
 
 ## Visual design
-- Site theme tokens in the three-state shape, `.game-back` link, full screen.
+- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Players and account, How to play, Theme.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure

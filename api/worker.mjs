@@ -30,7 +30,8 @@
  * Worker runs only for /api/* (wrangler.jsonc run_worker_first).
  */
 
-const LIMITS = { body: 2 * 1024 * 1024, records: 200, record: 64 * 1024, page: 300, name: 24 };
+const LIMITS = { body: 2 * 1024 * 1024, records: 200, record: 64 * 1024, page: 300, name: 24, diag: 24 * 1024, diagPerInstall: 300 };
+const DIAG_KEEP_MS = 30 * 24 * 3600 * 1000;
 const CHALLENGE_MS = 5 * 60 * 1000;
 const enc = new TextEncoder();
 
@@ -370,6 +371,34 @@ async function deleteAccount(env, a) {
   return { deleted: true };
 }
 
+// ---------- anonymous diagnostics (D39) ----------
+// Every install sends each game's technical log, signed in or not. No
+// account, no IP address, no cookies: a random install id the device made,
+// the game's id and its log. One row per game, replaced as the game goes on.
+async function diagUpload(env, request, req) {
+  if (!cors(request, env)['Access-Control-Allow-Origin']) fail(403, 'origin');
+  const install = String(req.install || '');
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(install)) fail(400, 'bad install');
+  const game = Math.floor(+req.game);
+  if (!(game > 1.6e12 && game < Date.now() + 864e5)) fail(400, 'bad game');
+  const d = req.diag;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.ev)) fail(400, 'bad diag');
+  const flags = (Array.isArray(d.flags) ? d.flags : []).map(String).filter((f) => /^[a-z]{1,12}$/.test(f)).slice(0, 12).join(',');
+  const out = { v: +d.v || 1, ua: String(d.ua || '').slice(0, 40), ev: d.ev.slice(-160), n: +req.n || 0, over: req.over ? String(req.over).slice(0, 16) : null, ver: String(req.ver || '').slice(0, 16) };
+  const text = JSON.stringify(out);
+  if (text.length > LIMITS.diag) fail(413, 'too large');
+  const now = Date.now();
+  const have = await env.DB.prepare('SELECT COUNT(*) AS n FROM diag WHERE install = ?').bind(install).first();
+  if (have && have.n >= LIMITS.diagPerInstall) {
+    const row = await env.DB.prepare('SELECT 1 AS x FROM diag WHERE install = ? AND game = ?').bind(install, game).first();
+    if (!row) return { ok: true, kept: false };
+  }
+  await env.DB.prepare('INSERT INTO diag (install, game, at, flags, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT (install, game) DO UPDATE SET at = excluded.at, flags = excluded.flags, body = excluded.body')
+    .bind(install, game, now, flags, text).run();
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM diag WHERE at < ?').bind(now - DIAG_KEEP_MS).run();
+  return { ok: true, kept: true };
+}
+
 export async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
@@ -389,6 +418,7 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/recover') out = await recover(env, await body(request));
     else if (request.method === 'POST' && path === '/api/name') out = await rename(env, (await sessionAccount(env, request)).account, await body(request));
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
+    else if (request.method === 'POST' && path === '/api/diag') out = await diagUpload(env, request, await body(request));
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);
     else fail(404, 'not found');
     return json(out, 200, h);

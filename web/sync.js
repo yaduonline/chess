@@ -115,6 +115,21 @@
     return ok && !!(nav && nav.credentials && typeof root.PublicKeyCredential !== 'undefined');
   }
 
+  // Where anonymous diagnostics go (D39): the site's own /api, or the
+  // site's address from inside the app shell. Copies elsewhere send nothing.
+  function diagBase(loc, inApp) {
+    var host = loc && loc.hostname || '';
+    if (/(^|\.)guavachess\.com$/.test(host) || host === 'localhost') return '/api';
+    if (inApp) return 'https://guavachess.com/api';
+    return null;
+  }
+  // A random install id: 16 bytes, base64url. Not tied to anything else.
+  function newInstallId() {
+    var u = new Uint8Array(16);
+    (root.crypto || {}).getRandomValues ? root.crypto.getRandomValues(u) : u.forEach(function (_, i) { u[i] = Math.floor(Math.random() * 256); });
+    return b64url(u);
+  }
+
   function Client(base, fetchFn) {
     this.base = base || '/api';
     this.fetch = fetchFn || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
@@ -129,6 +144,10 @@
           return j;
         });
       });
+  };
+  // Send one game's technical log (D39). Fire and forget.
+  Client.prototype.diag = function (payload, keepalive) {
+    return this.call('POST', '/diag', payload, null, keepalive);
   };
   // Create an account with a new passkey, carrying the current profile.
   Client.prototype.register = function (name, identity) {
@@ -226,7 +245,7 @@
   Client.prototype.logout = function (store) { return this.call('POST', '/logout', null, store.account.token).catch(function () {}); };
   Client.prototype.remove = function (store) { return this.call('DELETE', '/account', null, store.account.token); };
 
-  var api = { link: link, unlink: unlink, merge: merge, outgoing: outgoing, hasMoves: hasMoves, available: available, Client: Client, b64url: b64url, unb64url: unb64url };
+  var api = { link: link, unlink: unlink, merge: merge, outgoing: outgoing, hasMoves: hasMoves, available: available, diagBase: diagBase, newInstallId: newInstallId, Client: Client, b64url: b64url, unb64url: unb64url };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessSync = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -49,6 +49,7 @@ no ratings to chase.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `principles.js`: judges each player move on opening principles and defence (threats, walking into tactics) against the engine's scores, for the per-concept ratings (D34; no DOM).
 - `report.js`: the Your progress report card computed from game records: rating with a range, phase scores, patterns and principles, the brain's reasons, past games (D36; no DOM).
+- `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows (D38; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM).
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.

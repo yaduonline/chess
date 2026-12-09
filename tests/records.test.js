@@ -92,6 +92,18 @@
       assert.ok(q.concepts.develop.r < p.strength, 'a miss lowers the rating');
     },
 
+    'records keep the engine move, slips and the game log for review and diagnosis': function () {
+      var g = { id: 1, start: 'x', moves: ['e2e4', 'e7e5'], player: 0, strength: 800, over: { result: '1-0', reason: 'resign', score: 1 },
+                diag: { v: 1, ua: 'iOS18 Safari18', ev: [{ t: 1, k: 'restart', why: 'stall' }], flags: ['restart'] },
+                plies: [{ by: 'p', loss: 10, best: 20, of: 5, bestUci: 'd2d4', opp: { concept: 'fork', difficulty: 900, found: false, gain: 300, detail: 'Nd5 hits two' } }, { by: 'o', loss: 250 }] };
+      var rec = R.fromGame(g, 'p', { id: 'x', ended: 2 });
+      assert.equal(rec.plies[0].bu, 'd2d4');
+      assert.equal(rec.plies[0].opp.detail, 'Nd5 hits two');
+      assert.equal(rec.slips[0].i, 1);
+      assert.equal(rec.diag.flags[0], 'restart');
+      assert.ok(JSON.stringify(rec).length < 32 * 1024, 'fits the server limit');
+    },
+
     'union merges two devices without duplicates': function () {
       var a = [{ id: 'x', ended: 2 }, { id: 'y', ended: 1 }], b = [{ id: 'y', ended: 1 }, { id: 'z', ended: 3 }];
       assert.equal(R.union(a, b).map(function (r) { return r.id; }).join(''), 'yxz');

@@ -119,6 +119,27 @@ async function run(browser, url, size, scheme, tag, init) {
   console.log((errors.length ? 'FAIL ' : 'ok   ') + tag);
 }
 
+// A worker that stops answering (iOS Safari after the tab was in the
+// background, 2026-12-09) must not hang the game: the turn is finished on
+// the main thread after the stall timeout, and the game's log says so.
+async function frozenWorker(browser, base) {
+  var ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  var page = await ctx.newPage(), errors = [];
+  page.on('pageerror', function (e) { errors.push(e.message); });
+  await page.addInitScript('var W = window.Worker; window.Worker = function (u) { var w = new W(u); w.postMessage = function () {}; return w; };');
+  await page.goto(base);
+  await page.click('#closeHelp');
+  var t0 = Date.now();
+  var r = await playOne(page, 'frozen-worker', 2).catch(function (e) { errors.push(String(e.message || e)); return 'err'; });
+  var ms = Date.now() - t0;
+  var flags = await page.evaluate(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.game && s.game.diag && s.game.diag.flags || []; });
+  if (flags.indexOf('restart') < 0) errors.push('no restart in the game log: ' + JSON.stringify(flags));
+  if (ms > 30000) errors.push('two moves took ' + ms + ' ms');
+  await ctx.close();
+  if (errors.length) failures.push('frozen-worker: ' + errors.join(' | '));
+  console.log((errors.length ? 'FAIL ' : 'ok   ') + 'frozen-worker (' + Math.round(ms / 1000) + ' s for two moves, log: ' + flags.join(',') + ')');
+}
+
 (async function () {
   fs.mkdirSync(OUT, { recursive: true });
   var server = await serve();
@@ -132,6 +153,7 @@ async function run(browser, url, size, scheme, tag, init) {
     // A worker that fails to load must not hang the game.
     await run(browser, base, { width: 390, height: 844 }, 'light', 'broken-worker',
       'var W = window.Worker; window.Worker = function () { return new W("missing-worker.js"); };');
+    await frozenWorker(browser, base);
     await run(browser, 'file://' + WEB + '/index.html', { width: 390, height: 844 }, 'light', 'file-protocol');
   } catch (e) { failures.push(String(e && e.stack || e)); }
   await browser.close();

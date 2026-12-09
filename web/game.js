@@ -101,6 +101,7 @@
     };
     flipped = store.game.player === E.BLACK;
     selected = -1; replay = null; busy = false; requestId++;
+    document.body.classList.remove('reviewing');
     $('replayBar').classList.remove('open');
     closeCards();
     rebuild(); save(); render();
@@ -110,35 +111,96 @@
   // ---------- opponent (worker or main thread) ----------
 
   var worker = null, pending = {};
-  try {
-    if (location.protocol !== 'file:' && window.Worker) {
-      worker = new Worker('worker.js');
-      worker.onmessage = function (e) {
+  // A turn normally takes well under 2 s. iOS Safari can freeze or kill a
+  // web worker while the tab is in the background without telling us; the
+  // first move after coming back then hung for 7-8 s (Yadnyesh, 2026-12-09).
+  // A turn that takes longer than this restarts the worker and finishes on
+  // the main thread.
+  var STALL_MS = 5000;
+  function startWorker() {
+    try {
+      if (location.protocol === 'file:' || !window.Worker) return null;
+      var w = new Worker('worker.js');
+      w.onmessage = function (e) {
         // { maia: 'ready' | 'unavailable' } says whether Maia-2 loaded; kept
         // on <html data-maia> for QA. The game plays the same either way.
-        if (e.data.maia) { document.documentElement.setAttribute('data-maia', e.data.maia); return; }
-        var job = pending[e.data.id]; delete pending[e.data.id]; if (job) job.cb(e.data.result);
+        if (e.data.maia) { document.documentElement.setAttribute('data-maia', e.data.maia); diag('maia', { s: e.data.maia }); return; }
+        var job = pending[e.data.id]; delete pending[e.data.id];
+        if (job) { clearTimeout(job.timer); job.cb(e.data.result); }
       };
       // If the worker dies (blocked by a web view, out of memory), finish the
       // waiting turns on the main thread so the game never hangs.
-      worker.onerror = function (e) {
+      w.onerror = function (e) {
         if (e && e.preventDefault) e.preventDefault();
-        worker = null;
-        var waiting = pending; pending = {};
-        Object.keys(waiting).forEach(function (id) {
-          var job = waiting[id];
-          setTimeout(function () { job.cb(window.GuavaTurn.handle(job.req)); }, 0);
-        });
+        restartWorker('error', false);
       };
-    }
-  } catch (e) { worker = null; }
+      return w;
+    } catch (e) { return null; }
+  }
+  function restartWorker(reason, again) {
+    diag('restart', { why: reason });
+    try { if (worker) worker.terminate(); } catch (e) { /* gone */ }
+    worker = again === false ? null : startWorker();
+    var waiting = pending; pending = {};
+    Object.keys(waiting).forEach(function (id) {
+      var job = waiting[id];
+      clearTimeout(job.timer);
+      setTimeout(function () { job.cb(window.GuavaTurn.handle(job.req)); }, 0);
+    });
+  }
+  worker = startWorker();
 
   function runTurn(req, cb) {
     req.id = ++requestId;
-    if (worker) { pending[req.id] = { req: req, cb: cb }; worker.postMessage(req); }
-    else setTimeout(function () { cb(window.GuavaTurn.handle(req)); }, 30);
+    var t0 = Date.now(), viaWorker = !!worker;
+    var done = function (r) {
+      var ms = Date.now() - t0;
+      diag('turn', { ms: ms, w: viaWorker ? 1 : 0 });
+      if (ms > 3000) diag('slow', { ms: ms, w: viaWorker ? 1 : 0, hidden: document.hidden ? 1 : 0 });
+      cb(r);
+    };
+    if (worker) {
+      var job = { req: req, cb: done, at: t0 };
+      job.timer = setTimeout(function () { if (pending[req.id]) restartWorker('stall'); }, STALL_MS);
+      pending[req.id] = job;
+      worker.postMessage(req);
+    } else setTimeout(function () { done(window.GuavaTurn.handle(req)); }, 30);
     return req.id;
   }
+
+  // ---------- diagnostics (D37) ----------
+  // A small log kept with each game: how long turns took, worker restarts,
+  // errors, the tab going to the background. It rides in the game record,
+  // so a signed-in player's logs sync with their games and problems can be
+  // found without anyone reporting them. Nothing else about the device.
+  var DIAG_MAX = 120;
+  function diag(k, data) {
+    var g = store && store.game;
+    if (!g) return;
+    var d = g.diag || (g.diag = { v: 1, ua: uaShort(), ev: [] });
+    var e = { t: Math.round((Date.now() - g.id) / 100) / 10, k: k };
+    if (data) Object.keys(data).forEach(function (x) { e[x] = data[x]; });
+    d.ev.push(e);
+    if (d.ev.length > DIAG_MAX) d.ev.splice(20, d.ev.length - DIAG_MAX);   // keep the start and the latest
+    if (k !== 'turn' && k !== 'vis' && k !== 'maia' && k !== 'boot') { d.flags = d.flags || []; if (d.flags.indexOf(k) < 0) d.flags.push(k); }
+  }
+  function uaShort() {
+    var ua = navigator.userAgent || '', m;
+    var os = /iPhone|iPad/.test(ua) ? 'iOS' + ((m = /OS (\d+)_/.exec(ua)) ? m[1] : '') : /Android (\d+)/.test(ua) ? 'Android' + /Android (\d+)/.exec(ua)[1] : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : 'other';
+    var br = /CriOS|Chrome\/(\d+)/.test(ua) ? 'Chrome' : /Firefox\/(\d+)/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' + ((m = /Version\/(\d+)/.exec(ua)) ? m[1] : '') : 'other';
+    return os + ' ' + br + (inAppShell() ? ' app' : '');
+  }
+  function inAppShell() { return !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) || !!window.AndroidBridge; }
+  window.addEventListener('error', function (e) { diag('err', { m: String(e.message || e).slice(0, 120) }); });
+  window.addEventListener('unhandledrejection', function (e) { diag('err', { m: String(e.reason && e.reason.message || e.reason).slice(0, 120) }); });
+  document.addEventListener('visibilitychange', function () {
+    diag('vis', { s: document.visibilityState === 'visible' ? 1 : 0 });
+    // Back from the background with a turn still out: don't wait for it.
+    if (document.visibilityState === 'visible') {
+      var now = Date.now();
+      if (Object.keys(pending).some(function (id) { return now - pending[id].at > 1500; })) restartWorker('resume');
+    }
+  });
 
   // Shortlist patterns still wanted this game (older saved games: focus).
   function wanted(g) {
@@ -256,8 +318,10 @@
                 fifty: 'by the fifty-move rule', repetition: 'by repetition', resign: '' }[reason] || '';
     $('endTitle').textContent = title;
     $('endText').textContent = (why ? capital(why) + '. ' : '') + (tp ? tp.teaser : 'A clean game: no single moment stood out.');
-    $('replayBtn').style.display = tp ? '' : 'none';
-    $('replayBtn').onclick = function () { startReplay(tp); };
+    var rec = store.records[store.records.length - 1];
+    $('replayBtn').style.display = '';
+    $('replayBtn').textContent = tp ? 'Show me' : 'Review game';
+    $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
     setTimeout(function () { openCard('endCard'); }, 500);
   }
 
@@ -348,14 +412,52 @@
     return best;
   }
 
-  function startReplay(tp, opts) {
+  // ---------- game review (D38) ----------
+  // Step through any finished game: every position, with the moments the
+  // engine saw (chances, slips, costly moves, principles) drawn as arrows.
+
+  function analyse(pos) {
+    var r = window.ChessSearch.scoreMoves(pos, { nodes: 60000, depth: 4 });
+    return r.length ? r[0].uci : null;
+  }
+
+  function openReview(rec, opts) {
+    if (!rec || !rec.moves || !rec.moves.length) return;
     opts = opts || {};
+    var list = window.ChessReview.moments(rec, analyse);
+    var frames = window.ChessReview.frames(rec, list);
+    var marks = [];
+    frames.forEach(function (f, k) { if (f.moment) marks.push(k); });
+    var at = opts.at;
+    if (at === 'key') {
+      var key = list.filter(function (m) { return m.kind === 'chance' || m.kind === 'slip'; })[0] || list[0];
+      at = key ? key.i : 0;
+    }
     closeCards();
-    replay = { frames: tp.frames, i: opts.at || 0, done: opts.done || null };
-    flipped = (opts.player != null ? opts.player : store.game.player) === E.BLACK;
-    $('rDone').textContent = opts.done ? 'Back' : 'Play again';
+    replay = { frames: frames, i: Math.max(0, Math.min(frames.length - 1, at || 0)), marks: marks, done: opts.done || null, rec: rec };
+    flipped = rec.player === E.BLACK;
     $('replayBar').classList.add('open');
+    document.body.classList.add('reviewing');
     showFrame();
+  }
+
+  function closeReview() {
+    var d = replay && replay.done;
+    replay = null;
+    $('replayBar').classList.remove('open');
+    document.body.classList.remove('reviewing');
+    flipped = store.game.player === E.BLACK;
+    render();
+    if (d) d();
+  }
+
+  function stepTo(k) { if (!replay) return; replay.i = Math.max(0, Math.min(replay.frames.length - 1, k)); showFrame(); }
+  function stepMoment(dir) {
+    if (!replay || !replay.marks.length) return;
+    var cur = replay.i, list = replay.marks, next = null;
+    if (dir > 0) next = list.filter(function (k) { return k > cur; })[0];
+    else next = list.filter(function (k) { return k < cur; }).pop();
+    if (next != null) stepTo(next);
   }
 
   // ---------- your progress (report card, M8) ----------
@@ -429,8 +531,8 @@
       t.appendChild(el('b', null, (RESULT[ev.score] || 'Unfinished') + ' in ' + ev.moves + ' moves'));
       t.appendChild(el('span', 'muted', d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + (ev.device ? ' · ' + ev.device : '')));
       if (ev.record.moves && ev.record.moves.length) {
-        var b = el('button', 'btn', 'Replay');
-        b.onclick = function () { replayRecord(ev.record, ev.key); };
+        var b = el('button', 'btn', 'Review');
+        b.onclick = function () { openReview(ev.record, { at: 'key', done: openProgress }); };
         t.appendChild(b);
       }
       li.appendChild(t);
@@ -443,44 +545,31 @@
     body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
   }
 
-  // Step through a past game from its records, starting at a moment.
-  function replayRecord(rec, at) {
-    var P = Rep.positions(rec), frames = [], notes = {};
-    (rec.plies || []).forEach(function (x) {
-      var n = [];
-      if (x.opp) n.push((x.opp.found ? 'you found ' : 'you missed ') + (K.byId[x.opp.concept] ? K.byId[x.opp.concept].name : x.opp.concept));
-      (x.prin || []).forEach(function (o) { if (!o.found) n.push(o.detail); });
-      if (n.length) notes[x.i] = n.join('; ');
-    });
-    for (var i = 0; i < P.length; i++) {
-      var before = P[i], m = E.fromUCI(before, rec.moves[i]);
-      if (!m) break;
-      var after = E.play(before, rec.moves[i]);
-      var who = (before.turn === rec.player) ? 'You' : 'Guava';
-      var no = before.fullmove + (before.turn === E.BLACK ? '…' : '.');
-      frames.push({ pos: after, last: m, msg: 'Move ' + no + ' ' + who + ' played ' + E.toSAN(before, m) + (notes[i] ? '. ' + capital(notes[i]) + '.' : '.') });
-    }
-    if (!frames.length) return;
-    var idx = Math.max(0, Math.min(frames.length - 1, at || 0));
-    startReplay({ frames: frames }, { at: idx, player: rec.player, done: function () { openProgress(); } });
-  }
-
   function openProgress() { renderProgress(); openCard('progressCard'); $('progBody').parentNode.scrollTop = 0; }
 
   function showFrame() {
-    var f = replay.frames[replay.i];
+    var f = replay.frames[replay.i], marks = replay.marks;
     $('replayMsg').textContent = f.msg;
-    $('rPrev').disabled = replay.i === 0;
-    $('rNext').disabled = replay.i === replay.frames.length - 1;
+    $('replayMsg').className = 'msg' + (f.moment ? ' moment ' + (f.moment.good ? 'good' : 'bad') : '');
+    $('rStart').disabled = $('rPrev').disabled = replay.i === 0;
+    $('rEnd').disabled = $('rNext').disabled = replay.i === replay.frames.length - 1;
+    var before = marks.filter(function (k) { return k < replay.i; }).length, here = marks.indexOf(replay.i) >= 0;
+    var nth = here ? before + 1 : before;
+    $('mCount').textContent = marks.length ? nth + '/' + marks.length : '–';
+    $('mCount').title = marks.length ? 'Moment ' + nth + ' of ' + marks.length + ' (up and down arrow keys)' : 'No big moments in this game';
+    $('mCount').setAttribute('aria-label', $('mCount').title);
+    $('mPrev').disabled = !marks.some(function (k) { return k < replay.i; });
+    $('mNext').disabled = !marks.some(function (k) { return k > replay.i; });
     render();
   }
 
+
   // ---------- rendering ----------
 
-  var squares = [];
+  var squares = [], squareHTML = [];
   function buildBoard() {
     boardEl.innerHTML = '';
-    squares = [];
+    squares = []; squareHTML = [];
     for (var i = 0; i < 64; i++) {
       var b = document.createElement('button');
       b.className = 'sq';
@@ -490,6 +579,11 @@
       boardEl.appendChild(b);
       squares.push(b);
     }
+    arrowsEl = document.createElementNS(SVGNS, 'svg');
+    arrowsEl.setAttribute('viewBox', '0 0 8 8');
+    arrowsEl.setAttribute('class', 'arrows');
+    arrowsEl.setAttribute('aria-hidden', 'true');
+    boardEl.appendChild(arrowsEl);
   }
 
   // Visual index (0 top-left) → 0x88 square.
@@ -533,7 +627,9 @@
       var row = i >> 3, col = i & 7;
       if (col === 0) html += '<span class="coord r">' + ((sq >> 4) + 1) + '</span>';
       if (row === 7) html += '<span class="coord f">' + 'abcdefgh'.charAt(sq & 7) + '</span>';
-      el.innerHTML = html;
+      // Only touch squares that changed: rebuilding all 64 images on every
+      // move made Safari flash the whole board (Yadnyesh, iPhone, 2026-12-09).
+      if (squareHTML[i] !== html) { el.innerHTML = html; squareHTML[i] = html; }
       el.setAttribute('aria-label', E.squareName(sq) + (p ? ' ' + (p & 8 ? 'black ' : 'white ') + NAMES[p & 7] : ''));
       el.tabIndex = (i === (cursor >= 0 ? indexOf(cursor) : 0)) ? 0 : -1;
     }
@@ -541,9 +637,10 @@
     $('youDot').className = 'dot ' + (you === E.WHITE ? 'w' : 'b');
     $('oppDot').className = 'dot ' + (you === E.WHITE ? 'b' : 'w');
     $('youName').textContent = profile().name;
-    $('profileBtn').textContent = profile().name;
+    $('profileName').textContent = profile().name;
+    $('profileAv').textContent = (profile().name || '?').trim().charAt(0).toUpperCase() || '?';
     var status = '';
-    if (replay) status = 'Replay';
+    if (replay) status = 'Review';
     else if (g.over) status = g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
@@ -552,6 +649,53 @@
     $('oppNote').className = 'note' + (busy && !g.over ? ' thinking' : '');
     $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
     $('resignBtn').disabled = !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
+    slide(view, last);
+    drawArrows(replay ? replay.frames[replay.i].arrows : null);
+  }
+
+  // Analysis arrows over the board, as in chess videos: green for the
+  // move that was there, orange for the move played, red for a threat.
+  // Colours come from CSS custom properties (classes), so themes apply.
+  var SVGNS = 'http://www.w3.org/2000/svg', arrowsEl = null;
+  function drawArrows(list) {
+    if (!arrowsEl) return;
+    while (arrowsEl.firstChild) arrowsEl.removeChild(arrowsEl.firstChild);
+    (list || []).forEach(function (a) {
+      if (a.from == null || a.to == null || a.from === a.to) return;
+      var i = indexOf(a.from), j = indexOf(a.to);
+      var x1 = (i & 7) + 0.5, y1 = (i >> 3) + 0.5, x2 = (j & 7) + 0.5, y2 = (j >> 3) + 0.5;
+      var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy), ux = dx / len, uy = dy / len;
+      var head = 0.42, w = 0.17, tipX = x2 - ux * 0.12, tipY = y2 - uy * 0.12;
+      var bx = tipX - ux * head, by = tipY - uy * head;
+      var g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'arrow ' + (a.kind || 'best'));
+      var line = document.createElementNS(SVGNS, 'line');
+      line.setAttribute('x1', x1 + ux * 0.18); line.setAttribute('y1', y1 + uy * 0.18);
+      line.setAttribute('x2', bx); line.setAttribute('y2', by);
+      line.setAttribute('stroke-width', w);
+      var tri = document.createElementNS(SVGNS, 'polygon');
+      tri.setAttribute('points', [tipX, tipY, bx - uy * 0.24, by + ux * 0.24, bx + uy * 0.24, by - ux * 0.24].map(function (v) { return v.toFixed(3); }).join(' '));
+      g.appendChild(line); g.appendChild(tri);
+      arrowsEl.appendChild(g);
+    });
+  }
+
+  // Slide the piece that just moved from its old square (a few frames,
+  // compositor only). Skipped for drags and when motion is reduced.
+  var slideKey = '', skipSlide = false;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  function slide(view, last) {
+    var key = last ? last.from + '-' + last.to + '-' + E.toFEN(view).split(' ')[0] : '';
+    if (key === slideKey) return;
+    var first = !slideKey;
+    slideKey = key;
+    if (first || !last || skipSlide || (reduceMotion && reduceMotion.matches)) { skipSlide = false; return; }
+    var a = squares[indexOf(last.from)], b = squares[indexOf(last.to)], img = b && b.querySelector('.pc');
+    if (!a || !img || !img.animate) return;
+    var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    img.style.zIndex = 3;
+    var anim = img.animate([{ transform: 'translate(' + (ra.left - rb.left) + 'px,' + (ra.top - rb.top) + 'px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    anim.onfinish = function () { img.style.zIndex = ''; };
   }
 
   // ---------- input ----------
@@ -621,6 +765,7 @@
     var d = drag; drag = null;
     if (d.ghost) {
       d.ghost.remove();
+      skipSlide = true;   // a dragged piece is already where it lands
       var el = document.elementFromPoint(e.clientX, e.clientY);
       el = el && el.closest ? el.closest('.sq') : null;
       if (el && !tryMove(d.from, sqAt(+el.dataset.i))) render();
@@ -649,6 +794,7 @@
     var open = document.querySelector('.card.open');
     if (e.key === 'Escape') {
       if (open && open.id !== 'endCard') { closeCards(); return; }
+      if (replay && !open) { closeReview(); return; }
       selected = -1; render(); return;
     }
     if (open || e.target.tagName === 'INPUT') return;
@@ -658,8 +804,13 @@
     if (k === 'n' || k === 'N') { confirmNew(); return; }
     if (k === '?' || k === 'h' || k === 'H') { openCard('helpCard'); return; }
     if (replay) {
-      if (k === 'ArrowLeft' && replay.i > 0) { replay.i--; showFrame(); }
-      if (k === 'ArrowRight' && replay.i < replay.frames.length - 1) { replay.i++; showFrame(); }
+      if (k === 'ArrowLeft') stepTo(replay.i - 1);
+      if (k === 'ArrowRight') stepTo(replay.i + 1);
+      if (k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); stepMoment(-1); }
+      if (k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); stepMoment(1); }
+      if (k === 'Home') stepTo(0);
+      if (k === 'End') stepTo(replay.frames.length - 1);
+      if (k === 'Escape') closeReview();
       return;
     }
     var dir = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
@@ -676,7 +827,16 @@
 
   // ---------- cards, profiles, buttons ----------
 
-  function openCard(id) { closeCards(); $(id).classList.add('open'); var b = $(id).querySelector('.btn.primary'); if (b) b.focus(); }
+  function openCard(id) {
+    closeCards();
+    var card = $(id), box = card.querySelector('.box');
+    card.classList.add('open');
+    // Focus the main button for keyboards, without scrolling the card to it
+    // (Progress opened scrolled to the bottom).
+    var b = card.querySelector('.btn.primary');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+    if (box) box.scrollTop = 0;
+  }
   function closeCards() { Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { c.classList.remove('open'); }); }
 
   var newArmed = 0;
@@ -685,13 +845,13 @@
     var inProgress = g && !g.over && g.plies.some(function (x) { return x.by === 'p'; });
     if (inProgress && Date.now() - newArmed > 2500) {
       newArmed = Date.now();
-      $('newBtn').textContent = 'Sure?';
-      setTimeout(function () { $('newBtn').textContent = 'New game'; }, 2500);
+      $('newBtn').lastChild.textContent = 'Sure?';
+      setTimeout(function () { $('newBtn').lastChild.textContent = 'New game'; }, 2500);
       return;
     }
     // An abandoned game counts as a loss for flow, gently: half weight.
     if (inProgress) endRecord(g, profile());
-    $('newBtn').textContent = 'New game';
+    $('newBtn').lastChild.textContent = 'New game';
     newGame();
   }
 
@@ -716,14 +876,17 @@
       if ($('profileCard').classList.contains('open')) renderProfiles();
     }, function (e) {
       syncing = false;
+      diag('sync', { s: e && e.status || 0 });
       if (e && e.status === 401) { Y.unlink(store); save(); acctMsg = 'You were signed out. Sign in again to keep syncing.'; renderAccount(); }
       // Offline or the server is away: try again later; play goes on.
     });
   }
   // Another device moved on in this game: show it here.
   function resumeRemote() {
+    diag('remote', { n: store.game.moves.length });
     requestId++; busy = false; selected = -1; replay = null;
     $('replayBar').classList.remove('open');
+    document.body.classList.remove('reviewing');
     closeCards();
     rebuild();
     flipped = store.game.player === E.BLACK;
@@ -910,26 +1073,32 @@
   $('helpBtn').onclick = function () { openCard('helpCard'); };
   $('closeHelp').onclick = closeCards;
   $('codeDone').onclick = closeCards;
+  $('copyDiag').onclick = function () {
+    var recent = store.records.slice(-5).map(function (r) { return { id: r.id, ended: r.ended, device: r.device, moves: (r.moves || []).length, diag: r.diag || null }; });
+    var text = JSON.stringify({ ua: uaShort(), maia: document.documentElement.getAttribute('data-maia'), game: store.game ? store.game.diag || null : null, recent: recent });
+    try { navigator.clipboard.writeText(text).then(function () { $('copyDiag').textContent = 'Copied'; }); } catch (e) { /* no clipboard */ }
+  };
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;
-  $('rDone').onclick = function () {
-    if (replay && replay.done) { var d = replay.done; replay = null; $('replayBar').classList.remove('open'); flipped = store.game.player === E.BLACK; render(); d(); }
-    else newGame();
-  };
+  $('rDone').onclick = closeReview;
+  $('rStart').onclick = function () { stepTo(0); };
+  $('rEnd').onclick = function () { stepTo(replay.frames.length - 1); };
+  $('mPrev').onclick = function () { stepMoment(-1); };
+  $('mNext').onclick = function () { stepMoment(1); };
   $('progressBtn').onclick = openProgress;
   $('endProgress').onclick = openProgress;
   $('closeProgress').onclick = closeCards;
-  $('rPrev').onclick = function () { if (replay.i > 0) { replay.i--; showFrame(); } };
-  $('rNext').onclick = function () { if (replay.i < replay.frames.length - 1) { replay.i++; showFrame(); } };
+  $('rPrev').onclick = function () { stepTo(replay.i - 1); };
+  $('rNext').onclick = function () { stepTo(replay.i + 1); };
   $('undoBtn').onclick = takeBack;
   $('flipBtn').onclick = function () { flipped = !flipped; render(); };
   $('resignBtn').onclick = function () {
-    if ($('resignBtn').textContent !== 'Sure?') {
-      $('resignBtn').textContent = 'Sure?';
-      setTimeout(function () { $('resignBtn').textContent = 'Resign'; }, 2500);
+    if ($('resignBtn').lastChild.textContent !== 'Sure?') {
+      $('resignBtn').lastChild.textContent = 'Sure?';
+      setTimeout(function () { $('resignBtn').lastChild.textContent = 'Resign'; }, 2500);
       return;
     }
-    $('resignBtn').textContent = 'Resign';
+    $('resignBtn').lastChild.textContent = 'Resign';
     resign();
   };
 
@@ -970,6 +1139,7 @@
     }
   }
   if (!store.seenHelp) { store.seenHelp = true; save(); openCard('helpCard'); }
+  if (store.game && !store.game.over) diag('boot', { n: store.game.moves.length, maia: document.documentElement.getAttribute('data-maia') || '' });
   if (store.account) syncNow();
   document.addEventListener('visibilitychange', function () {
     if (!store.account) return;

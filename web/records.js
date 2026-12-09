@@ -52,16 +52,18 @@
   // Build a record from the game object game.js keeps (store.game).
   function fromGame(g, profileId, opts) {
     opts = opts || {};
-    var plies = [], bait = [];
+    var plies = [], bait = [], slips = [];
     (g.plies || []).forEach(function (x, i) {
       if (x.by === 'p' && typeof x.loss === 'number') {
         var r = { i: i, loss: x.loss, best: x.best, of: x.of || 2 };
-        if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain };
+        if (x.bestUci) r.bu = x.bestUci;   // the engine's move, for review arrows
+        if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain, detail: x.opp.detail || null };
         // Principles and defence (D34): what the move showed beyond tactics.
         if (x.prin && x.prin.length) r.prin = x.prin.map(function (o) { return { concept: o.concept, difficulty: o.difficulty, found: !!o.found, detail: o.detail }; });
         plies.push(r);
       }
       if (x.by === 'o' && x.bait) bait.push(i);
+      if (x.by === 'o' && x.loss >= 200) slips.push({ i: i, loss: x.loss });
     });
     var over = g.over || null;
     return {
@@ -73,7 +75,9 @@
       shortlist: (g.shortlist || (g.focus ? [g.focus] : [])).slice(), why: g.why || null, met: (g.met || []).slice(),
       result: over ? over.result : null, reason: over ? over.reason : 'abandoned',
       score: over ? over.score : null, abandoned: !over,
-      plies: plies, bait: bait
+      plies: plies, bait: bait, slips: slips,
+      // Diagnostics (D37): turn timings, restarts, errors; small and capped.
+      diag: g.diag || null
     };
   }
 

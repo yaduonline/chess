@@ -201,10 +201,10 @@
     'api: anonymous diagnostics are stored per install and game, without an account': async function () {
       var e = env();
       var d = { v: 1, ua: 'iOS18 Safari18', ev: [{ t: 0.1, k: 'turn', ms: 40 }, { t: 9, k: 'restart', why: 'stall' }], flags: ['restart', 'BAD flag!'] };
-      var a = await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: Date.now() - 1000, diag: d, n: 12 });
+      var a = await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: Date.now() - 60000, diag: d, n: 12 });
       assert.equal(a.status, 200);
       d.ev.push({ t: 12, k: 'err', m: 'x' });
-      var game = Date.now() - 1000;
+      var game = Date.now() - 1000;   // a second game, a minute later
       await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d, n: 14, over: 'checkmate' });
       await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d, n: 15, over: 'checkmate' });
       var rows = e.DB.raw.prepare('SELECT * FROM diag ORDER BY game').all();

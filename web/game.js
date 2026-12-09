@@ -34,11 +34,14 @@
           s.records = [];
           Object.keys(s.profiles || {}).forEach(function (id) { s.profiles[id] = R.migrate(s.profiles[id], false); });
         }
+        // One player per account (D42): a signed-in device plays as its account.
+        if (s.account && s.profiles && s.profiles[s.account.profile]) s.current = s.account.profile;
         return s;
       }
     } catch (e) { /* fresh start */ }
-    return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false, records: [] };
+    return emptyStore();
   }
+  function emptyStore() { return { v: 1, profiles: {}, order: [], current: null, game: null, seenHelp: false, records: [] }; }
   // gameAt: when the game in progress last changed, so the newest device
   // wins when a player switches mid-game (sync.js).
   var gameSig = sigOf(store.game);
@@ -52,8 +55,10 @@
 
   function ensureProfile() {
     if (store.current && store.profiles[store.current]) return;
-    var p = L.newProfile('You');
-    store.profiles[p.id] = p; store.order.push(p.id); store.current = p.id;
+    var a = store.account;
+    var p = L.newProfile(a ? a.name : 'You');
+    if (a && a.profile) p.id = a.profile;
+    store.profiles[p.id] = p; if (store.order.indexOf(p.id) < 0) store.order.push(p.id); store.current = p.id;
   }
 
   // ---------- game state ----------
@@ -351,10 +356,41 @@
     $('endTitle').textContent = title;
     $('endText').textContent = (why ? capital(why) + '. ' : '') + (tp ? tp.teaser : 'A clean game: no single moment stood out.');
     var rec = store.records[store.records.length - 1];
+    endArt(score, g.player);
     $('replayBtn').style.display = '';
-    $('replayBtn').textContent = tp ? 'Show me' : 'Review game';
     $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
     setTimeout(function () { openCard('endCard'); }, 500);
+  }
+
+  // A small picture of the result that plays once: your king rising in a
+  // burst of colour, toppling over, or two kings side by side for a draw.
+  function endArt(score, player) {
+    var art = $('endArt'), me = player === E.WHITE ? 'w' : 'b', them = me === 'w' ? 'b' : 'w';
+    art.className = 'endart';
+    art.innerHTML = '';
+    void art.offsetWidth;   // restart the animation
+    function king(c, cls) { var i = document.createElement('img'); i.src = pieceSrc(E.KING | (c === 'b' ? 8 : 0)); i.alt = ''; if (cls) i.className = cls; art.appendChild(i); }
+    if (score === 1) {
+      king(me);
+      var colours = ['--c-best', '--c-excellent', '--c-inaccuracy', '--c-brilliant', '--c-mistake', '--accent'];
+      for (var k = 0; k < 14; k++) {
+        var b = document.createElement('i'), ang = (k / 14) * Math.PI * 2 + (k % 2) * 0.2, d = 44 + (k % 3) * 14;
+        b.className = 'bit';
+        b.style.setProperty('--x', Math.round(Math.cos(ang) * d * 1.5) + 'px');
+        b.style.setProperty('--y', Math.round(Math.sin(ang) * d) + 'px');
+        b.style.setProperty('--r', (k * 47 % 360) + 'deg');
+        b.style.background = 'var(' + colours[k % colours.length] + ')';
+        art.appendChild(b);
+      }
+      art.classList.add('win');
+    } else if (score === 0) {
+      king(them); king(me, 'me');
+      art.classList.add('loss');
+    } else {
+      king('w', 'l'); king('b', 'r');
+      var h = document.createElement('span'); h.className = 'half'; h.textContent = '½–½'; art.appendChild(h);
+      art.classList.add('draw');
+    }
   }
 
   // Turn the game into an immutable record and fold it into the profile
@@ -1061,7 +1097,7 @@
   }
   function closeCards() {
     var wasPage = $('progressCard').classList.contains('open');
-    Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { c.classList.remove('open'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { if (c.id !== 'welcomeCard') c.classList.remove('open'); });
     if (wasPage && history.state && history.state.progress) history.back();
   }
 
@@ -1091,7 +1127,7 @@
     syncTimer = setTimeout(syncNow, ms == null ? 4000 : ms);
   }
   function syncNow(keepalive) {
-    if (!store.account || syncing) return;
+    if (!store.account || syncing || !canAccount) return;
     syncing = true;
     client.sync(store, keepalive).then(function (c) {
       syncing = false;
@@ -1103,7 +1139,7 @@
     }, function (e) {
       syncing = false;
       diag('sync', { s: e && e.status || 0 });
-      if (e && e.status === 401) { Y.unlink(store); save(); acctMsg = 'You were signed out. Sign in again to keep syncing.'; renderAccount(); }
+      if (e && e.status === 401) { Y.unlink(store); save(); welcomeMsg = 'You were signed out. Sign in again to keep playing.'; renderAccount(); gate(); }
       // Offline or the server is away: try again later; play goes on.
     });
   }
@@ -1125,7 +1161,9 @@
     acctMsg = '';
     if (!store.game) newGame(); else { save(); render(); }
     syncNow();
-    renderProfiles();
+    renderAccount();
+    gate();
+    afterSignIn();
   }
   // Show a recovery code once, with a way to copy it.
   function showCode(code, lead) {
@@ -1151,12 +1189,155 @@
     return b;
   }
 
-  function nameField(value, label) {
-    var i = document.createElement('input');
-    i.id = 'acctName'; i.maxLength = 24; i.value = value || ''; i.placeholder = 'Your name';
-    i.setAttribute('aria-label', label);
-    i.autocomplete = 'username';
-    return i;
+  // ---------- accounts (D42): every player has one ----------
+  // One online account per player, with a username unique across all
+  // players and a passkey. No local players. Where accounts can't work
+  // (opened from disk, a copy on another site, a browser without passkeys)
+  // the game plays without one, as before.
+  function needsAccount() { return canAccount && (!store.account || !store.account.username); }
+  var welcomeMode = 'create', welcomeMsg = '', checkTimer = 0, checkSeq = 0;
+
+  function gate() {
+    if (!needsAccount()) { $('welcomeCard').classList.remove('open'); return false; }
+    welcomeMode = store.account ? 'username' : (welcomeMode === 'recover' ? 'recover' : 'create');
+    closeCards();
+    renderWelcome();
+    $('welcomeCard').classList.add('open');
+    return true;
+  }
+
+  function p(text, cls) { var e = document.createElement('p'); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+  // The username field with a live check: shape here, availability on the
+  // server a moment after typing stops.
+  function usernameField(body, initial, onReady) {
+    var label = document.createElement('label');
+    label.textContent = 'Choose a username'; label.htmlFor = 'userName';
+    var input = document.createElement('input');
+    input.id = 'userName'; input.maxLength = 20; input.value = initial || '';
+    input.autocomplete = 'username'; input.autocapitalize = 'none'; input.spellcheck = false;
+    input.setAttribute('autocorrect', 'off');
+    var hint = p('', 'hint'); hint.id = 'userHint'; hint.setAttribute('aria-live', 'polite');
+    input.setAttribute('aria-describedby', 'userHint');
+    var state = { ok: false, value: '' };
+    function set(text, cls) { hint.textContent = text; hint.className = 'hint' + (cls ? ' ' + cls : ''); }
+    function check() {
+      var u = input.value.trim(), seq = ++checkSeq;
+      state.ok = false; state.value = u;
+      clearTimeout(checkTimer);
+      if (!u) { set('3 to 20 letters, digits or _. Other players will see it.'); onReady(state); return; }
+      var shape = Y.usernameShape(u);
+      if (shape) { set(shape, 'bad'); onReady(state); return; }
+      if (store.account && store.account.name && u.toLowerCase() === store.account.name.toLowerCase()) { state.ok = true; set('That\'s your name now.', 'ok'); onReady(state); return; }
+      set('Checking…');
+      checkTimer = setTimeout(function () {
+        client.checkUsername(u).then(function (r) {
+          if (seq !== checkSeq) return;
+          state.ok = !!r.available;
+          set(r.available ? u + ' is free.' : r.reason === 'taken' || !r.reason ? u + ' is taken. Try another.' : r.reason, r.available ? 'ok' : 'bad');
+          onReady(state);
+        }, function () { if (seq === checkSeq) { set('Can\'t check right now. Are you online?', 'bad'); onReady(state); } });
+      }, 350);
+      onReady(state);
+    }
+    input.addEventListener('input', check);
+    body.appendChild(label); body.appendChild(input); body.appendChild(hint);
+    setTimeout(check, 0);   // after the caller has made its buttons
+    return { input: input, state: state };
+  }
+
+  function renderWelcome() {
+    var body = $('welBody');
+    body.innerHTML = '';
+    if (welcomeMsg) body.appendChild(p(welcomeMsg, 'hint bad'));
+    var legacy = profile(), games = legacy && !(store.owners || {})[legacy.id] ? legacy.games : 0;
+    if (welcomeMode === 'username') {
+      body.appendChild(el('h2', null, 'Pick your username'));
+      body.appendChild(p('Every player now has a username of their own, unique across Guava Chess. Your games and progress stay as they are.', 'muted'));
+      var nameOf = (store.account.name || '').replace(/[^A-Za-z0-9_]/g, '');
+      var f = usernameField(body, /^[A-Za-z]/.test(nameOf) && nameOf.toLowerCase() !== 'you' ? nameOf : '', function (st) { save1.disabled = !st.ok; });
+      var save1 = button('Save username', function () {
+        save1.disabled = true;
+        client.rename(store, f.input.value.trim(), location.hostname.replace(/^www\./, '')).then(function () {
+          welcomeMsg = ''; save(); render(); gate(); afterSignIn();
+        }, function (e) { welcomeMsg = e && e.status === 409 ? 'That username was just taken. Try another.' : 'That didn\'t work. Try again in a moment.'; renderWelcome(); });
+      }, true);
+      save1.classList.add('big'); save1.disabled = !f.state.ok;
+      f.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !save1.disabled) save1.onclick(); });
+      body.appendChild(save1);
+      body.appendChild(el('div', 'alt')).appendChild(button('Sign out', function () { signOut(); }));
+      setTimeout(function () { f.input.focus(); }, 0);
+      return;
+    }
+    if (welcomeMode === 'recover') {
+      body.appendChild(el('h2', null, 'Sign in with a recovery code'));
+      var ci = document.createElement('input');
+      ci.id = 'recoveryInput'; ci.placeholder = 'XXXXX-XXXXX-XXXXX-XXXXX'; ci.setAttribute('aria-label', 'Recovery code');
+      ci.autocapitalize = 'characters'; ci.spellcheck = false;
+      body.appendChild(ci);
+      body.appendChild(p('', 'hint'));
+      var go = button('Sign in', function () {
+        var from = store.current;
+        client.recover(ci.value).then(function (res) {
+          welcomeMode = 'create'; welcomeMsg = '';
+          signedIn(res, from);
+          showCode(res.code, 'You are back in. Your old recovery code no longer works; here is your new one. Then add a passkey on this device under Your account.');
+        }, function (e) { welcomeMsg = e && e.status === 401 ? 'That code didn\'t work.' : 'That didn\'t work. Try again in a moment.'; renderWelcome(); });
+      }, true);
+      go.classList.add('big');
+      ci.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.onclick(); });
+      body.appendChild(go);
+      body.appendChild(el('div', 'alt')).appendChild(button('Back', function () { welcomeMode = 'create'; welcomeMsg = ''; renderWelcome(); }));
+      setTimeout(function () { ci.focus(); }, 0);
+      return;
+    }
+    body.appendChild(el('h2', null, 'Create your account'));
+    var g = usernameField(body, '', function (st) { create.disabled = !st.ok; });
+    var create = button('Create account', function () {
+      var n = g.input.value.trim();
+      create.disabled = true;
+      var pr = profile(); pr.name = n;
+      client.register(n, R.identityOf(pr)).then(function (res) { welcomeMsg = ''; signedIn(res, null); showCode(res.code); }, function (e) {
+        welcomeMsg = e && e.name === 'NotAllowedError' ? '' : e && e.status === 409 ? 'That username was just taken. Try another.' : 'That didn\'t work' + (e && e.message ? ' (' + e.message + ')' : '') + '. Try again in a moment.';
+        renderWelcome();
+      });
+    }, true);
+    create.classList.add('big'); create.disabled = !g.state.ok;
+    g.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !create.disabled) create.onclick(); });
+    body.appendChild(create);
+    body.appendChild(p('No password: your device saves a passkey you unlock with your face, fingerprint or PIN (iCloud Keychain, Google Password Manager or Windows Hello). Your games then follow you to every device.' +
+      (games ? ' The ' + games + (games === 1 ? ' game' : ' games') + ' already played on this device come with you.' : ''), 'muted'));
+    var alt = el('div', 'alt');
+    alt.appendChild(p('Already have an account?', 'muted'));
+    alt.appendChild(button('Sign in with your passkey', function () {
+      var from = store.current;
+      client.login().then(function (res) { welcomeMsg = ''; signedIn(res, from); }, function (e) {
+        welcomeMsg = e && e.name === 'NotAllowedError' ? '' : 'That didn\'t work. Try again in a moment.'; renderWelcome();
+      });
+    }));
+    alt.appendChild(button('Use a recovery code', function () { welcomeMode = 'recover'; welcomeMsg = ''; renderWelcome(); }));
+    body.appendChild(alt);
+    setTimeout(function () { g.input.focus(); }, 0);
+  }
+
+  // First visit: How to play once the account is ready.
+  function afterSignIn() {
+    if (needsAccount()) return;
+    if (!store.seenHelp && !$('codeCard').classList.contains('open')) { store.seenHelp = true; save(); openCard('helpCard'); }
+  }
+
+  // Sign out: send what's left, then this device forgets the account and
+  // its games (they are in the account).
+  function signOut(msg) {
+    var done = function () {
+      if (store.account) client.logout(store);
+      var keep = { seenHelp: store.seenHelp, owners: store.owners };
+      store = emptyStore(); store.seenHelp = keep.seenHelp; store.owners = keep.owners;
+      ensureProfile(); newGame();
+      welcomeMode = 'create'; welcomeMsg = msg || '';
+      save(); gate();
+    };
+    if (store.account && store.account.username) client.sync(store).then(done, done); else done();
   }
 
   function renderAccount() {
@@ -1167,141 +1348,57 @@
       return;
     }
     var a = store.account;
-    if (a) {
-      var when = a.at ? ' Last synced ' + new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '';
-      t.innerHTML = '';
-      t.appendChild(document.createTextNode('Signed in as '));
-      var b = document.createElement('b'); b.textContent = a.name; t.appendChild(b);
-      t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when +
-        ' Signed in by scanning a QR code with your phone, or switching between Apple, Google and Windows? Add a passkey here so this device can sign in on its own.' + (acctMsg ? ' ' + acctMsg : '')));
-      // Accounts made before names were asked for are called "You": ask.
-      if (a.name === 'You' && !renaming) { renaming = true; acctMsg = 'Choose the name you want to play under.'; }
-      if (renaming) {
-        var input = nameField(a.name === 'You' ? '' : a.name, 'New name');
-        row.appendChild(input);
-        var saveName = function () {
-          var n = input.value.trim();
-          if (!n) { input.focus(); return; }
-          client.rename(store, n, location.hostname.replace(/^www\./, '')).then(function () { renaming = false; acctMsg = ''; save(); renderProfiles(); render(); }, failed);
-        };
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveName(); });
-        row.appendChild(button('Save', saveName, true));
-        row.appendChild(button('Cancel', function () { renaming = false; renderAccount(); }));
-        setTimeout(function () { input.focus(); input.select(); }, 0);
-        return;
-      }
-      row.appendChild(button('Change name', function () { renaming = true; renderAccount(); }));
-      row.appendChild(button('Add a passkey', function () {
-        client.addPasskey(store).then(function (n) {
-          acctMsg = 'Passkey added. This account now has ' + n + ' passkeys.'; save(); renderAccount();
-        }, function (e) {
-          if (e && e.name === 'InvalidStateError') { acctMsg = 'This device already has a passkey for this account.'; renderAccount(); }
-          else failed(e);
-        });
-      }));
-      row.appendChild(button(a.recovery ? 'New recovery code' : 'Get a recovery code', function () {
-        client.newRecoveryCode(store).then(function (code) { save(); showCode(code, 'Your new recovery code. The old one no longer works.'); }, failed);
-      }, !a.recovery));
-      row.appendChild(button('Sync now', function () { syncNow(); }));
-      row.appendChild(button('Sign out', function () { client.logout(store); Y.unlink(store); save(); renderProfiles(); }));
-      var del = button('Delete account', function () {
-        if (del.textContent !== 'Sure? This can\'t be undone') { del.textContent = 'Sure? This can\'t be undone'; return; }
-        client.remove(store).then(function () { Y.unlink(store); acctMsg = 'Account deleted. Your games are still on this device.'; save(); renderProfiles(); }, failed);
-      });
-      row.appendChild(del);
+    if (!a) { t.textContent = ''; return; }
+    var when = a.at ? ' Last synced ' + new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '';
+    t.innerHTML = '';
+    t.appendChild(document.createTextNode('Signed in as '));
+    var b = document.createElement('b'); b.textContent = a.name; t.appendChild(b);
+    t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when +
+      ' Signed in by scanning a QR code with your phone, or switching between Apple, Google and Windows? Add a passkey here so this device can sign in on its own.' + (acctMsg ? ' ' + acctMsg : '')));
+    if (renaming) {
+      var holder = el('div', 'welcome'); holder.style.padding = '0'; holder.style.width = '100%';
+      var f = usernameField(holder, a.name, function (st) { saveName.disabled = !st.ok; });
+      row.appendChild(holder);
+      var saveName = button('Save', function () {
+        client.rename(store, f.input.value.trim(), location.hostname.replace(/^www\./, '')).then(function () { renaming = false; acctMsg = ''; save(); renderAccount(); render(); },
+          function (e) { acctMsg = e && e.status === 409 ? 'That username was just taken.' : 'That didn\'t work. Try again in a moment.'; renaming = false; renderAccount(); });
+      }, true);
+      saveName.disabled = true;
+      row.appendChild(saveName);
+      row.appendChild(button('Cancel', function () { renaming = false; renderAccount(); }));
+      setTimeout(function () { f.input.focus(); f.input.select(); }, 0);
       return;
     }
-    var p = profile();
-    t.textContent = 'Keep your games on all your devices. Pick a name; instead of a password, your device saves a passkey you unlock with your fingerprint, face or PIN ' +
-      '(iCloud Keychain, Google Password Manager or Windows Hello). No email needed.' +
-      (p && p.games ? ' The ' + p.games + (p.games === 1 ? ' game' : ' games') + ' played here as ' + p.name + ' come with you.' : '') + (acctMsg ? ' ' + acctMsg : '');
-    var field = nameField(p && p.name !== 'You' ? p.name : '', 'Your name');
-    row.appendChild(field);
-    row.appendChild(button('Create account', function () {
-      var n = field.value.trim();
-      if (!n) { acctMsg = 'Type the name you want to play under first.'; renderAccount(); $('acctName').focus(); return; }
-      var p = profile();
-      p.name = n;
-      client.register(n, R.identityOf(p)).then(function (res) { signedIn(res, null); showCode(res.code); }, failed);
-    }, true));
-    var signIn = document.createElement('p');
-    signIn.className = 'muted';
-    signIn.appendChild(document.createTextNode('Already have an account? '));
-    var link = button('Sign in with your passkey', function () {
-      var from = store.current;
-      client.login().then(function (res) { signedIn(res, from); }, failed);
+    row.appendChild(button('Change username', function () { renaming = true; renderAccount(); }));
+    row.appendChild(button('Add a passkey', function () {
+      client.addPasskey(store).then(function (n) {
+        acctMsg = 'Passkey added. This account now has ' + n + ' passkeys.'; save(); renderAccount();
+      }, function (e) {
+        if (e && e.name === 'InvalidStateError') { acctMsg = 'This device already has a passkey for this account.'; renderAccount(); }
+        else failed(e);
+      });
+    }));
+    row.appendChild(button(a.recovery ? 'New recovery code' : 'Get a recovery code', function () {
+      client.newRecoveryCode(store).then(function (code) { save(); showCode(code, 'Your new recovery code. The old one no longer works.'); }, failed);
+    }, !a.recovery));
+    row.appendChild(button('Sync now', function () { syncNow(); }));
+    row.appendChild(button('Sign out', function () { signOut(); }));
+    var del = button('Delete account', function () {
+      if (del.textContent !== 'Sure? This can\'t be undone') { del.textContent = 'Sure? This can\'t be undone'; return; }
+      client.remove(store).then(function () { store.account = null; signOut('Your account and its games were deleted.'); }, failed);
     });
-    signIn.appendChild(link);
-    row.appendChild(signIn);
-    var lost = document.createElement('p');
-    lost.className = 'muted';
-    if (!recovering) {
-      lost.appendChild(document.createTextNode('Lost your passkey? '));
-      lost.appendChild(button('Use a recovery code', function () { recovering = true; renderAccount(); }));
-    } else {
-      var ci = document.createElement('input');
-      ci.id = 'recoveryInput'; ci.placeholder = 'XXXXX-XXXXX-XXXXX-XXXXX'; ci.setAttribute('aria-label', 'Recovery code');
-      ci.autocapitalize = 'characters'; ci.spellcheck = false;
-      var go = function () {
-        var from = store.current;
-        client.recover(ci.value).then(function (res) {
-          recovering = false;
-          signedIn(res, from);
-          showCode(res.code, 'You are back in. Your old recovery code no longer works; here is your new one. Then add a passkey on this device under Who\'s playing.');
-        }, failed);
-      };
-      ci.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-      lost.appendChild(ci);
-      lost.appendChild(button('Sign in', go));
-      setTimeout(function () { ci.focus(); }, 0);
-    }
-    row.appendChild(lost);
+    row.appendChild(del);
   }
+  function renderProfiles() { renderAccount(); }
 
-  function renderProfiles() {
-    renderAccount();
-    var list = $('profileList');
-    list.innerHTML = '';
-    store.order.forEach(function (id) {
-      var p = store.profiles[id];
-      var li = document.createElement('li');
-      var name = document.createElement('span');
-      name.className = 'grow';
-      var tags = [];
-      if (id === store.current) tags.push('playing');
-      if (store.account && store.account.profile === id) tags.push('synced');
-      name.textContent = p.name + (tags.length ? ' (' + tags.join(', ') + ')' : '');
-      var games = document.createElement('span');
-      games.className = 'muted';
-      games.textContent = p.games + (p.games === 1 ? ' game' : ' games');
-      li.appendChild(name); li.appendChild(games);
-      if (id !== store.current) {
-        var b = document.createElement('button');
-        b.className = 'btn'; b.textContent = 'Play';
-        b.onclick = function () { store.current = id; save(); newGame(); };
-        li.appendChild(b);
-      }
-      list.appendChild(li);
-    });
-  }
-
-  $('addProfile').onclick = function () {
-    var name = $('newName').value.trim();
-    if (!name) { $('newName').focus(); return; }
-    var p = L.newProfile(name);
-    store.profiles[p.id] = p; store.order.push(p.id); store.current = p.id;
-    $('newName').value = '';
-    save(); newGame();
-  };
-  $('newName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('addProfile').onclick(); });
-  $('profileBtn').onclick = function () { renderProfiles(); openCard('profileCard'); };
+  $('profileBtn').onclick = function () { renderAccount(); openCard('profileCard'); };
   $('closeProfiles').onclick = closeCards;
   // Menu (top left, where most games keep it): progress, players, how to
   // play, theme.
   $('menuBtn').onclick = function () { renderTheme(); openCard('menuCard'); };
   $('closeMenu').onclick = closeCards;
   $('mProgress').onclick = openProgress;
-  $('mPlayers').onclick = function () { renderProfiles(); openCard('profileCard'); };
+  $('mPlayers').onclick = function () { renderAccount(); openCard('profileCard'); };
   $('mHelp').onclick = function () { openCard('helpCard'); };
   // Theme (D40): Auto follows the device (light, dark, or switching at
   // sunset, as the player set it there); Light or Dark stays put. theme.js
@@ -1320,7 +1417,7 @@
     };
   });
   $('closeHelp').onclick = closeCards;
-  $('codeDone').onclick = closeCards;
+  $('codeDone').onclick = function () { closeCards(); afterSignIn(); };
   function renderDiagToggle() { $('diagToggle').textContent = diagOn() ? 'Stop sending logs' : 'Start sending logs again'; }
   $('diagToggle').onclick = function () {
     try { if (diagOn()) localStorage.setItem(DIAG_OFF_KEY, '1'); else localStorage.removeItem(DIAG_OFF_KEY); } catch (e) { /* storage off */ }
@@ -1336,6 +1433,7 @@
   $('againBtn').onclick = newGame;
   $('rDone').onclick = closeReview;
   $('tabAll').onclick = function () { setTab('all'); };
+  $('rFlip').onclick = function () { flipped = !flipped; render(); if (replay) renderEvalBar(); };
   $('tabKey').onclick = function () { setTab('key'); };
   $('progressBtn').onclick = openProgress;
   $('endProgress').onclick = openProgress;
@@ -1383,14 +1481,17 @@
       // Back on a finished game: offer the next one.
       $('endTitle').textContent = store.game.over.score === 1 ? 'You won!' : store.game.over.score === 0 ? 'Guava won' : 'Draw';
       $('endText').textContent = 'Ready for another?';
-      $('replayBtn').style.display = 'none';
+      endArt(store.game.over.score, store.game.player);
+      var lastRec = store.records[store.records.length - 1];
+      if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { openReview(lastRec, { at: 'key', done: function () { openCard('endCard'); } }); };
+      else $('replayBtn').style.display = 'none';
       openCard('endCard');
     } else if (pos.turn !== store.game.player) {
       // The opponent was thinking when the page closed.
       askOpponent('opening', null);
     }
   }
-  if (!store.seenHelp) { store.seenHelp = true; save(); openCard('helpCard'); }
+  if (!gate()) afterSignIn();
   if (store.game && !store.game.over) diag('boot', { n: store.game.moves.length, maia: document.documentElement.getAttribute('data-maia') || '' });
   if (store.account) syncNow();
   document.addEventListener('visibilitychange', function () {

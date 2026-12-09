@@ -409,3 +409,31 @@ the strip remain). The text box has a fixed height so the board never
 jumps. Thresholds are in `analysis.js` `CFG`. _Revisit_ if the shallow
 search mislabels too often (raise the review budget) or players want an
 accuracy %.
+
+**D42. One online account per player, with a unique username; no local
+players.** Yadnyesh, 2026-12-09: local players separate from the server
+account were confusing; every player needs an online account with a
+username unique across all users, email optional later. So: the "Who's
+playing" list and Add player are gone; on guavachess.com the first screen
+is Create your account (username, checked live for shape and availability,
+then a passkey) with Sign in and Use a recovery code beside it, and no game
+starts without an account. Usernames are 3-20 letters, digits or `_`,
+starting with a letter, unique whatever the case (`accounts.handle`,
+lower-case, unique index; migration 003), with a few reserved names.
+Existing players: games played on the device before move into the new
+account (the current local player's, as before); accounts made before D42
+are asked to pick a username, prefilled from their name. Signing out or
+deleting the account clears the device; a profile once tied to one account
+never moves into another. Where accounts can't work (opened from disk, a
+copy elsewhere, no passkey support) the game still plays without one.
+_Alternatives:_ one free game before sign-up, or accounts optional (offered
+to Yadnyesh as a choice; account-first was his ask). _Revisit_ if the App
+Store objects to required sign-up (guideline 5.1.1) or sign-ups drop.
+
+**D43. Game over shows the result as a small picture that plays once.**
+Yadnyesh, 2026-12-09. Your king rises in a burst of colour for a win,
+topples for a loss, and two kings stand side by side for a draw: our own
+piece set, CSS animation run once, none under reduced motion. Buttons: Play
+again full width, Review game and Your progress side by side. In review the
+step buttons are a big two-button bar at thumb height; tabs, flip and Done
+sit above it and the game toolbar hides.

@@ -24,7 +24,11 @@
   // before signing in join the account (their records are re-tagged).
   function link(store, account, token, fromProfile) {
     var ident = account.identity, pid = ident.id;
-    if (fromProfile && fromProfile !== pid && store.profiles[fromProfile] && !isLinked(store, fromProfile)) {
+    // A profile that already belonged to another account (signed out after
+    // a 401, say) never moves into this one (D42).
+    store.owners = store.owners || {};
+    var owner = fromProfile && store.owners[fromProfile];
+    if (fromProfile && fromProfile !== pid && store.profiles[fromProfile] && !isLinked(store, fromProfile) && (!owner || owner === account.id)) {
       store.records.forEach(function (r) { if (r.profile === fromProfile) r.profile = pid; });
       delete store.profiles[fromProfile];
       store.order = store.order.filter(function (id) { return id !== fromProfile; });
@@ -33,7 +37,8 @@
     if (store.order.indexOf(pid) < 0) store.order.push(pid);
     store.profiles[pid] = R.rebuild(ident, store.records);
     store.current = pid;
-    store.account = { id: account.id, name: account.name, profile: pid, token: token, cursor: 0, sent: {}, at: 0, recovery: !!account.recovery };
+    store.account = { id: account.id, name: account.name, username: account.username || null, profile: pid, token: token, cursor: 0, sent: {}, at: 0, recovery: !!account.recovery };
+    store.owners[pid] = account.id;
     return store;
   }
 
@@ -231,6 +236,7 @@
     return this.call('POST', '/name', { name: name }, store.account.token).then(function (res) {
       var a = store.account;
       a.name = res.account.name;
+      a.username = res.account.username || a.name;
       store.profiles[a.profile] = R.rebuild(res.account.identity, store.records);
       // Let the password manager show the new name on the passkey too
       // (WebAuthn Signal API, where the browser has it).
@@ -242,10 +248,20 @@
       return res.account;
     });
   };
+  // Is this username free? { username, available, reason } (D42).
+  Client.prototype.checkUsername = function (u) { return this.call('GET', '/username?u=' + encodeURIComponent(u)); };
+  // Usernames: 3-20 letters, digits or _, starting with a letter (the server decides).
+  function usernameShape(u) {
+    if (u.length < 3) return 'At least 3 characters.';
+    if (u.length > 20) return 'At most 20 characters.';
+    if (!/^[A-Za-z]/.test(u)) return 'Start with a letter.';
+    if (!/^[A-Za-z0-9_]+$/.test(u)) return 'Letters, digits and _ only.';
+    return null;
+  }
   Client.prototype.logout = function (store) { return this.call('POST', '/logout', null, store.account.token).catch(function () {}); };
   Client.prototype.remove = function (store) { return this.call('DELETE', '/account', null, store.account.token); };
 
-  var api = { link: link, unlink: unlink, merge: merge, outgoing: outgoing, hasMoves: hasMoves, available: available, diagBase: diagBase, newInstallId: newInstallId, Client: Client, b64url: b64url, unb64url: unb64url };
+  var api = { usernameShape: usernameShape, link: link, unlink: unlink, merge: merge, outgoing: outgoing, hasMoves: hasMoves, available: available, diagBase: diagBase, newInstallId: newInstallId, Client: Client, b64url: b64url, unb64url: unb64url };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessSync = api;
 })(typeof self !== 'undefined' ? self : this);

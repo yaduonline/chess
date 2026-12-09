@@ -56,11 +56,13 @@
 
   function rec(id, ended, profile) { return { v: 1, id: id, profile: profile || 'pA', ended: ended, moves: ['e2e4'], plies: [], bait: [], score: 1 }; }
 
-  async function signUp(e, mod) {
+  var signUps = 0;
+  async function signUp(e, mod, name) {
+    name = name || (signUps++ ? 'Ana' + signUps : 'Ana');
     var dev = await device(mod, 'guavachess.com');
-    var o = await call(e, 'POST', '/api/register/options', { name: 'Ana' });
-    assert.equal(o.status, 200);
-    var r = await call(e, 'POST', '/api/register/verify', { challengeId: o.body.challengeId, name: 'Ana', credential: await dev.create(o.body), identity: { id: 'pA', name: 'Ana', created: 1 } });
+    var o = await call(e, 'POST', '/api/register/options', { name: name });
+    assert.equal(o.status, 200, JSON.stringify(o.body));
+    var r = await call(e, 'POST', '/api/register/verify', { challengeId: o.body.challengeId, name: name, credential: await dev.create(o.body), identity: { id: 'pA', name: name, created: 1 } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.ok(/^[A-Z2-9-]{23}$/.test(r.body.code), 'registration returns a recovery code');
     return { dev: dev, token: r.body.token, account: r.body.account, code: r.body.code };
@@ -69,10 +71,11 @@
   module.exports = {
     'api: register with a passkey, then sign in on another device': async function () {
       var e = env(), mod = await worker();
-      var s = await signUp(e, mod);
+      var s = await signUp(e, mod, 'Ana');
       assert.equal(s.account.profile, 'pA');
       var me = await call(e, 'GET', '/api/me', null, s.token);
       assert.equal(me.body.account.name, 'Ana');
+      assert.equal(me.body.account.username, 'Ana');
       var o = await call(e, 'POST', '/api/login/options', {});
       var l = await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body) });
       assert.equal(l.status, 200, JSON.stringify(l.body));
@@ -92,6 +95,7 @@
       var sy = await call(e, 'POST', '/api/sync', { cursor: 0, records: [] }, s.token);
       assert.equal(sy.body.identity.name, 'Yad');
       assert.equal((await call(e, 'POST', '/api/name', { name: ' ' }, s.token)).status, 400);
+      assert.equal((await call(e, 'POST', '/api/name', { name: 'yad' }, s.token)).status, 200, 'own name in another case is fine');
       assert.equal((await call(e, 'POST', '/api/name', { name: 'X' })).status, 401);
     },
 
@@ -142,12 +146,12 @@
       var o = await call(e, 'POST', '/api/login/options', {});
       assert.equal((await call(e, 'POST', '/api/login/verify', { challengeId: o.body.challengeId, credential: await s.dev.get(o.body, true) })).status, 401);
       var evil = await device(mod, 'guavachess.com', 'https://evil.example');
-      var o2 = await call(e, 'POST', '/api/register/options', { name: 'X' });
-      var r2 = await call(e, 'POST', '/api/register/verify', { challengeId: o2.body.challengeId, credential: await evil.create(o2.body), identity: { id: 'pX', name: 'X' } });
+      var o2 = await call(e, 'POST', '/api/register/options', { name: 'Xavier' });
+      var r2 = await call(e, 'POST', '/api/register/verify', { challengeId: o2.body.challengeId, credential: await evil.create(o2.body), identity: { id: 'pX', name: 'Xavier' }, name: 'Xavier' });
       assert.equal(r2.status, 400); assert.equal(r2.body.error, 'wrong origin');
       var other = await device(mod, 'evil.example');
-      var o3 = await call(e, 'POST', '/api/register/options', { name: 'Y' });
-      var r3 = await call(e, 'POST', '/api/register/verify', { challengeId: o3.body.challengeId, credential: await other.create(o3.body), identity: { id: 'pY', name: 'Y' } });
+      var o3 = await call(e, 'POST', '/api/register/options', { name: 'Yolanda' });
+      var r3 = await call(e, 'POST', '/api/register/verify', { challengeId: o3.body.challengeId, credential: await other.create(o3.body), identity: { id: 'pY', name: 'Yolanda' }, name: 'Yolanda' });
       assert.equal(r3.body.error, 'wrong rp');
       assert.equal((await call(e, 'POST', '/api/sync', { cursor: 0 }, 'not-a-real-token-at-all-xx')).status, 401);
     },
@@ -218,6 +222,30 @@
       assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: d }, null, 'guava://app')).status, 200);
       var big = { v: 1, ua: 'x', ev: [] }; for (var i = 0; i < 160; i++) big.ev.push({ t: i, k: 'err', m: new Array(200).join('x') });
       assert.equal((await call(e, 'POST', '/api/diag', { install: 'abcdefghijklmnop', game: game, diag: big })).status, 413);
+    },
+
+    'api: usernames are unique whatever the case, and checked before a passkey is made (D42)': async function () {
+      var e = env(), mod = await worker();
+      var a = await signUp(e, mod, 'Magnus');
+      var chk = await call(e, 'GET', '/api/username?u=magnus');
+      assert.equal(chk.body.available, false);
+      assert.equal((await call(e, 'GET', '/api/username?u=Hikaru')).body.available, true);
+      assert.equal((await call(e, 'GET', '/api/username?u=ab')).body.reason, 'too short');
+      assert.equal((await call(e, 'GET', '/api/username?u=9lives')).body.available, false);
+      assert.equal((await call(e, 'GET', '/api/username?u=Admin')).body.available, false, 'reserved');
+      assert.equal((await call(e, 'POST', '/api/register/options', { name: 'MAGNUS' })).status, 409);
+      assert.equal((await call(e, 'POST', '/api/register/options', { name: 'a b' })).status, 400);
+      var b = await signUp(e, mod, 'Hikaru');
+      assert.equal((await call(e, 'POST', '/api/name', { name: 'magnus' }, b.token)).status, 409, 'cannot take another player\'s name');
+      // Two sign-ups racing for one name: the second verify is refused.
+      var d1 = await device(mod, 'guavachess.com'), d2 = await device(mod, 'guavachess.com');
+      var o1 = await call(e, 'POST', '/api/register/options', { name: 'Judit' }), o2 = await call(e, 'POST', '/api/register/options', { name: 'judit' });
+      assert.equal((await call(e, 'POST', '/api/register/verify', { challengeId: o1.body.challengeId, name: 'Judit', credential: await d1.create(o1.body), identity: { id: 'pJ', name: 'Judit' } })).status, 200);
+      assert.equal((await call(e, 'POST', '/api/register/verify', { challengeId: o2.body.challengeId, name: 'judit', credential: await d2.create(o2.body), identity: { id: 'pK', name: 'judit' } })).status, 409);
+      // Accounts from before D42 have no username until they pick one.
+      e.DB.raw.prepare('UPDATE accounts SET handle = NULL WHERE id = ?').run(a.account.id);
+      assert.equal((await call(e, 'GET', '/api/me', null, a.token)).body.account.username, null);
+      assert.equal((await call(e, 'POST', '/api/name', { name: 'Magnus' }, a.token)).body.account.username, 'Magnus');
     }
   };
 })();

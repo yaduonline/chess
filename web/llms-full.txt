@@ -1,6 +1,143 @@
 # Guava Chess: full text
 
-> A free chess game where a humanlike opponent adapts to you, so you get better just by playing.
+> A free chess game that coaches you as you play: a humanlike opponent learns from your games and adapts to you, so you get better just by playing.
+
+Made by Strawberry Guava Labs (https://strawberryguavalabs.com). Play at https://guavachess.com/.
+
+- Price: Free on the web, with no ads and no subscription. Your first game needs no account; after it, a free account (a username and a passkey, no email or password) keeps your games and progress on every device.
+- Platforms: Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.
+- Opponent: Opponent moves come from Maia-2 (MIT licence, CSSLab, University of Toronto), a neural network trained on millions of online games to play the move a person of a given rating would play. It runs on your device.
+- Privacy: All the chess runs on your device. No ads, no tracking, no analytics. Your account stores your username, your passkey's public key and your games so they sync.
+
+## An AI chess coach that learns from your games
+
+URL: https://guavachess.com/ai-chess-coach
+
+Guava Chess is a chess coach you play, not one that lectures. Every game you play teaches it how you play: what you find, what you miss and how strong you are. It uses that to shape your next game, then shows you what happened and why. Free, no ads, and all of it runs on your device.
+
+Play a gameYour first game needs no account.
+What a chess coach does, and how Guava does it
+
+A good coach does five things. Guava does each of them from your own games:
+
+A coach…Guava Chess…
+knows your levelestimates your rating, with a range, from the quality of every move you play, and sets the opponent's strength to match.
+spots your weak pointskeeps a separate rating for each skill it tracks (forks, pins, loose pieces, back-rank mates, developing and castling, spotting threats and more: 18 today, from a curriculum of 74) and notices which ones you find and which you miss.
+chooses what to work onkeeps a short list of the skills you are nearly ready for, and tells you why it picked each one.
+gives you practice at the right levelplays like a person at your level (Maia-2) and, two or three times a game, prefers a move that leaves one of those chances on the board for you to find.
+goes over your gamesrates every move from brilliant to blunder, draws the better move as an arrow, and explains the key moments in plain words.
+
+What it learns from your games
+
+- Your level: an estimate on a Lichess-like scale, worked out from how much each move gave away, after Regan and Haworth's intrinsic ratings.
+
+- Your phases: scores out of 10 for the opening, middlegame and endgame.
+
+- Your patterns: for each skill, how often it came up, how often you found it, and whether you are learning it, ready for it next, or strong at it.
+
+- Its plan for you, in words. For example: "Forks: you had found 2 of 7 chances, and we expected you to find about 45% at your level, so it is worth practising. Last game it came up on move 14; you found 1."
+
+How it coaches while you play
+
+There are no hints during the game and no lessons between games. The coaching is in the positions. The opponent's moves come from Maia-2, a model trained on millions of online games to play the move a person of a given rating would play. Among the moves a person might play, Guava leans toward ones that leave a chance from your short list on the board. The chance is real: above the beginner level it never gives a piece away for free, so you have to see it. More on learning by playing
+
+After each game
+
+You get one moment worth a second look, shown on the board in a few seconds. If you want more, the full review rates every move and explains the turning points, and Your progress shows what changed. More on the review
+
+What it is not
+
+- Not a chatbot. You can't ask it questions in words; it explains through the review and your progress.
+
+- Not a course. There are no videos, lessons or puzzle sets.
+
+- Not a replacement for a strong human coach if you are preparing for tournaments. It is built for beginners and improving players up to club level (about 2000).
+
+- It coaches the games you play against it. It can't import games from other sites yet.
+
+
+### What is an AI chess coach?
+
+A program that does what a chess coach does: works out your level and your weak spots from your games, chooses what you should practise, gives you practice at the right difficulty, and explains your mistakes. Guava Chess does this by playing against you, so the practice happens in real games.
+
+### Is there a free AI chess coach?
+
+Yes. Guava Chess is free on the web, with no ads and no subscription. Your first game needs no account; after that a free account keeps your games and progress.
+
+### Does the AI chess coach learn from my games?
+
+Yes, that is the point of it. Every move you play updates your rating estimate and your record on each skill, and the next game is shaped around the skills you are nearly ready for.
+
+### Can it analyse my Chess.com or Lichess games?
+
+Not yet. Guava coaches the games you play against it, where it can also choose the positions you practise.
+
+### Is Guava Chess a chatbot like ChatGPT?
+
+No. It does not use a large language model and you do not chat with it. Its explanations come from its own chess engine and pattern detectors, written in plain words.
+
+### Where does the AI run?
+
+On your device. The humanlike opponent (Maia-2, about 20 MB, downloaded once) and Guava's own engine run in your browser, so your games are not analysed on a server.
+
+## A personal chess coach that adapts to you, game by game
+
+URL: https://guavachess.com/personal-chess-coach
+
+A personal coach watches you play, knows what you keep missing, and gives you the next thing to practise. Guava Chess does that inside the game itself: your opponent adapts to you, and each game is steered toward something you are nearly ready to learn.
+
+Play a gameFree, no ads. Play any time.
+What makes it personal
+
+- Your own skill map. Guava keeps a rating for you on each skill it tracks, from loose pieces and forks to castling and spotting threats (18 today, from a curriculum of 74), built only from the moves you play.
+
+- Your own short list. It picks the few skills you are on the edge of seeing, and says why it picked them.
+
+- Your own opponent. The opponent's strength follows the quality of your moves, aiming for close games you win a little more than half the time.
+
+- Your own games, reviewed. Every game you play is kept, rated move by move and explained.
+
+- On all your devices. Your account carries your games, your progress and the opponent that has learned how you play.
+
+Guava Chess, a human coach, or puzzles?
+
+Each way of improving is good at different things. A fair comparison:
+
+Guava ChessHuman coachPuzzles and lessons
+PriceFree on the webPaid by the lessonOften free or a subscription
+WhenAny timeAt lesson timesAny time
+Practice in real gamesYes: every game, at your levelBetween lessons, on your ownNo: the position tells you a tactic is there
+Built around your gamesYes, every move you playYesSometimes
+Explains your mistakesYes, move by move, in plain wordsYes, in conversationFor the puzzle
+Talks it through with youNoYesNo
+Tournament preparationNoYesSome
+
+If you want someone to talk to about your chess, or you are preparing for tournaments, a human coach is worth it. If you want to get better by playing, any time, for free, Guava was made for that, and it works well alongside a coach or puzzles.
+
+How it knows your weak spots
+
+On your device, every move you play is checked by Guava's engine and by detectors for each pattern and principle. When a fork was there and you played something else, that counts as a fork missed; when you found it, a fork found. Each skill's rating moves a little with each chance, more when you find a hard one or miss an easy one, so one lucky game does not fool it. Your progress shows the result, and the reasons for what it is working on with you.
+
+
+### Can an app replace a human chess coach?
+
+Not completely. Guava Chess does the parts a coach does with your games: finds your level and weak spots, picks what to practise, gives you practice games at the right level and explains your mistakes. It can't talk things through with you or prepare you for a tournament the way a person can.
+
+### How does a personal chess coach app know my weaknesses?
+
+Guava checks every move you play for each skill it tracks (18 today, from a curriculum of 74), counts the chances you found and missed, and keeps a rating for each, adjusted for how hard each chance was.
+
+### How much does Guava Chess cost?
+
+It is free on the web, with no ads and no subscription. Your first game needs no account; after that the account is free too.
+
+### Who is it for?
+
+Anyone who knows how the pieces move, from complete beginners to club players up to about 2000, who would rather improve by playing than by studying.
+
+### Does it remember me on my phone and my computer?
+
+Yes. Your account keeps your games and progress in sync on every device you sign in on.
 
 ## Play chess against a humanlike bot that adapts to you
 
@@ -39,7 +176,7 @@ As strong as you need. It starts near a beginner level and follows your play, fr
 
 ### Does it cost anything?
 
-Playing on the web is free with no ads. You make a free account with a username and a passkey so your games follow you between devices.
+Playing on the web is free with no ads. Your first game needs no account; then you make a free account with a username and a passkey so your games follow you between devices.
 
 ### Is this the Maia bot from Lichess?
 
@@ -106,6 +243,8 @@ How it works
 - It shapes the game, honestly. Among the human moves it might play, the opponent prefers ones that leave one of those chances on the board for you, two or three times a game. It never gives away a piece for free above the beginner level; the chance is real and you have to see it.
 
 - You get one thing to take away. At the end, one moment worth a second look, then Play again. If you want more, the full review and your progress are there.
+
+In other words, Guava is a chess coach you play against: it learns from your games and builds the next one around what you need.
 
 Why games, not drills
 
@@ -224,7 +363,7 @@ At a glance
 
 - Price: Free on the web. No ads, no subscription.
 
-- Account: A free account with a unique username and a passkey. No email or password needed.
+- Account: Your first game needs none. After that, a free account with a unique username and a passkey. No email or password needed.
 
 - Plays on: Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.
 
@@ -237,6 +376,8 @@ At a glance
 - Maker: Strawberry Guava Labs
 
 What it does
+
+- A chess coach you play against: it learns from your games what you find and miss, picks what to work on and says why, and shapes each game around it.
 
 - An opponent that plays like a person at your level, from Maia-2, a model trained on millions of online games.
 
@@ -276,7 +417,7 @@ Yes. Playing on the web is free, with no ads and no subscription.
 
 ### Why do I need an account?
 
-So your games, your progress and the game you are playing follow you to every device. It takes a username and a passkey; no email or password.
+Your first game needs no account. After that an account keeps your games, your progress and the game you are playing on every device, because the opponent has been learning how you play. It takes a username and a passkey; no email or password.
 
 ### Does it use Stockfish?
 
@@ -289,3 +430,39 @@ All the chess runs on your device, so once the page and the opponent model (abou
 ### How do I contact you?
 
 Through Strawberry Guava Labs at strawberryguavalabs.com.
+
+## Guava Chess: questions and answers
+
+URL: https://guavachess.com/faq
+
+Short answers to what people ask about Guava Chess. Each topic below has its own page with more detail.
+
+Play a gameYour first game needs no account.
+
+### What is Guava Chess?
+
+A free chess game at guavachess.com where you play a humanlike computer opponent that adapts to you. It learns from your games which patterns you find and miss, steers each game toward what you are nearly ready to learn, and reviews every game with each move rated and explained. Made by Strawberry Guava Labs.
+
+### Is Guava Chess an AI chess coach?
+
+Yes, one you play against rather than one you chat with. It estimates your level, tracks your weak spots, chooses what to practise, gives you games at the right level and explains your mistakes, all from the games you play.
+
+### How can I get better at chess without puzzles or lessons?
+
+Play many games against an opponent near your level and look at your mistakes after each one. Guava Chess is built for exactly that: the opponent adapts so games stay close, the patterns you need keep appearing in your games, and the review shows what you missed.
+
+### Does Guava Chess adapt to my level?
+
+Yes. It estimates your level from the quality of every move and aims for games you win a little more than half the time, from complete beginner up to about 2000.
+
+### Can I play against other people?
+
+Not yet. Guava Chess is you against an adaptive computer opponent. There are no timed games either.
+
+### Is there an app?
+
+It plays in any modern browser on a phone, tablet or computer. An iPhone and iPad app is coming.
+
+### Does it sell my data or show ads?
+
+No. There are no ads, no tracking and no analytics, and all the chess runs on your device. Your account stores your username, your passkey's public key and your games so they sync.

@@ -39,6 +39,10 @@ Things only you can do, batched. Each has a recommendation; newest last.
    https://www.bing.com/webmasters → Import from Google Search Console
    (one click once Google is done). Bing matters beyond Bing: ChatGPT
    search and Copilot draw on its index.
+   _2026-12-09: Google verified._ Still to do: in Search Console, Sitemaps
+   → submit `sitemap.xml` again (it now lists the coach pages, D46), and
+   URL inspection → `https://guavachess.com/ai-chess-coach` → Request
+   indexing. Then the Bing import above, if not done yet.
 8. **Let AI assistants in** (2 minutes). Cloudflare dashboard →
    guavachess.com → Security → Settings (AI Crawl Control) → make sure
    "Block AI bots" is off and search and agent crawlers are allowed;

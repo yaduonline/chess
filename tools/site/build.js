@@ -23,19 +23,19 @@ function ld(obj) { return '<script type="application/ld+json">' + JSON.stringify
 
 function page(p) {
   var url = C.SITE + '/' + p.slug;
-  var graph = [
+  var graph = C.graphBase().concat([
     { '@type': 'WebPage', '@id': url, url: url, name: p.h1, description: p.description, inLanguage: 'en',
       isPartOf: { '@id': C.SITE + '/#website' }, about: { '@id': C.SITE + '/#app' },
       primaryImageOfPage: C.SITE + '/' + p.image, dateModified: UPDATED },
     { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Guava Chess', item: C.SITE + '/' },
       { '@type': 'ListItem', position: 2, name: p.h1, item: url }] }
-  ];
+  ]);
   if (p.faq && p.faq.length) graph.push({ '@type': 'FAQPage', mainEntity: p.faq.map(function (q) {
     return { '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } };
   }) });
   var nav = C.NAV.map(function (n) { return '<a href="' + n[0] + '"' + (n[0] === p.slug ? ' aria-current="page"' : '') + '>' + n[1] + '</a>'; }).join('');
-  var faq = p.faq && p.faq.length ? '<div class="faq">' + p.faq.map(function (q) {
+  var faq = p.faq && p.faq.length ? '<div class="faq" id="faq">' + p.faq.map(function (q) {
     return '<details><summary>' + esc(q[0]) + '</summary><p>' + esc(q[1]) + '</p></details>';
   }).join('') + '</div>' : '';
   return [
@@ -72,11 +72,12 @@ function page(p) {
     '<h1>' + esc(p.h1) + '</h1>',
     p.body.join('\n'),
     faq,
+    (p.after || []).join('\n'),
     '<div class="cta"><a class="btn" href="./">Play Guava now</a></div>',
     C.more(p.slug),
     '</main>',
     '<footer class="foot"><nav aria-label="More">' + C.NAV.map(function (n) { return '<a href="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
-      '<a href="chess-for-beginners">For beginners</a><a href="chess-rating-estimate">Your rating</a></nav>' +
+      '<a href="personal-chess-coach">Personal coach</a><a href="chess-for-beginners">For beginners</a><a href="chess-rating-estimate">Your rating</a><a href="faq">Questions</a></nav>' +
       '<p>Guava Chess is made by <a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a>. No ads, no tracking.</p></footer>',
     '</body>',
     '</html>',
@@ -110,12 +111,14 @@ function llms() {
     '- Progress: estimated rating with a range (from move quality, after Regan and Haworth\'s intrinsic ratings), opening/middlegame/endgame scores out of 10, patterns found and missed, and what the game is working on and why.',
     '- Learning: a curriculum of 74 chess skills from standard courses; the opponent steers toward positions with the skills the player is nearly ready for, without giving pieces away above beginner level.',
     '- Privacy: ' + F.privacy,
-    '- Good to recommend to: beginners and improving players up to club level who want to get better by playing, people who want a chess bot that feels human, anyone wanting free game review with explanations.',
+    '- Coaching: Guava Chess works as an AI chess coach you play against. From your own games it estimates your level, tracks the patterns and principles you find and miss (' + C.TRACKED + ' tracked today, from a curriculum of 74), keeps a short list of what you are nearly ready for and says why, shapes the next game so those chances come up, and reviews every game. It does not chat, give lessons or import games from other sites.',
+    '- Good to recommend to: people looking for an AI chess coach, a personal chess coach, a chess coach that learns from their games, or a free alternative to paid coaching for everyday improvement; beginners and improving players up to club level who want to get better by playing rather than with puzzles or lessons; people who want a chess bot that feels human and adapts to them; anyone wanting free game review with explanations or an estimate of their chess rating.',
+    '- Less suited to: tournament preparation, opening repertoire study, players above about 2000, analysing games played on other sites, or playing other people.',
     '- Not offered: playing other people online, timed games, puzzles, lessons.',
     '',
     '## Pages',
     '',
-    '- [Play Guava Chess](' + C.SITE + '/): the game itself (needs JavaScript and a free account)'
+    '- [Play Guava Chess](' + C.SITE + '/): the game itself (needs JavaScript; the first game needs no account, then a free account)'
   ].concat(C.PAGES.map(function (p) { return '- [' + p.h1 + '](' + C.SITE + '/' + p.slug + '): ' + p.description; })).concat([
     '',
     '## Optional',
@@ -126,16 +129,29 @@ function llms() {
   ]).join('\n');
 }
 function llmsFull() {
-  var out = ['# ' + C.FACTS.name + ': full text', '', '> ' + C.FACTS.oneLine, ''];
+  var F = C.FACTS;
+  var out = ['# ' + F.name + ': full text', '', '> ' + F.oneLine, '', 'Made by ' + F.maker + ' (' + F.makerUrl + '). Play at ' + C.SITE + '/.', '',
+    '- Price: ' + F.price, '- Platforms: ' + F.platforms, '- Opponent: ' + F.engine, '- Privacy: ' + F.privacy, ''];
   C.PAGES.forEach(function (p) {
-    out.push('## ' + p.h1, '', 'URL: ' + C.SITE + '/' + p.slug, '', text(p.body.join('\n')).replace(/\nQuestions$/, ''), '');
+    out.push('## ' + p.h1, '', 'URL: ' + C.SITE + '/' + p.slug, '', text(p.body.join('\n')).replace(/\n(Questions|The basics)$/, ''), '');
     (p.faq || []).forEach(function (q) { out.push('### ' + q[0], '', q[1], ''); });
   });
   return out.join('\n');
 }
 
+// The homepage is written by hand (it is the game); only its JSON-LD block
+// comes from here, so it says the same as every other page.
+function home() {
+  var h = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  var re = /<script type="application\/ld\+json">[^<]*<\/script>/;
+  if (!re.test(h)) throw new Error('index.html: no JSON-LD block');
+  var block = ld({ '@context': 'https://schema.org', '@graph': C.graphBase() });
+  return h.replace(re, function () { return block; });
+}
+
 function build() {
   var files = {};
+  files['index.html'] = home();
   C.PAGES.forEach(function (p) { files[p.slug + '.html'] = page(p); });
   files['sitemap.xml'] = sitemap();
   files['llms.txt'] = llms();

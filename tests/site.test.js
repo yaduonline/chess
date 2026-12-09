@@ -90,6 +90,45 @@ module.exports = {
     assert.ok(full.indexOf('<') < 0, 'llms-full is plain text');
   },
 
+  'every page names the game and its maker in structured data, the same as the homepage': function () {
+    var want = JSON.stringify(C.graphBase());
+    ['index.html'].concat(C.PAGES.map(function (p) { return p.slug + '.html'; })).forEach(function (f) {
+      var g = jsonld(read(f))[0]['@graph'];
+      assert.ok(JSON.stringify(g.slice(0, 3)) === want, f + ': WebSite, Organization and app nodes');
+    });
+    var app = C.graphBase()[2];
+    assert.ok(app.softwareHelp.url === 'https://guavachess.com/faq' && exists('faq.html'), 'help page exists');
+  },
+
+  'the coach pages exist, are linked from the homepage, and claim no more than the game does': function () {
+    ['ai-chess-coach', 'personal-chess-coach', 'faq'].forEach(function (s) {
+      assert.ok(C.PAGES.some(function (p) { return p.slug === s; }), s + ' page');
+      assert.ok(read('sitemap.xml').indexOf('/' + s + '</loc>') > 0, s + ' in sitemap');
+    });
+    assert.ok(read('index.html').indexOf('href="ai-chess-coach"') > 0, 'homepage links the coach page');
+    // Only some of the 74 curriculum skills are spotted in play; say so.
+    var live = Object.keys(require('../web/curriculum.js').live()).length + require('../web/principles.js').IDS.length;
+    assert.ok(C.TRACKED === live && live < 74, 'tracked count');
+    C.PAGES.forEach(function (p) {
+      var all = p.body.join(' ') + JSON.stringify(p.faq);
+      assert.ok(!/(each|every) of (the )?74/.test(all) && !/for 74 skills/.test(all), p.slug + ': does not claim all 74 skills are tracked');
+    });
+  },
+
+  'the questions page links every other page\'s questions to an anchor that exists': function () {
+    var h = read('faq.html');
+    C.PAGES.forEach(function (p) {
+      if (p.slug === 'faq') return;
+      assert.ok(h.indexOf('href="' + p.slug + '#faq"') > 0, 'faq links ' + p.slug);
+      assert.ok(read(p.slug + '.html').indexOf('id="faq"') > 0, p.slug + ' has #faq');
+    });
+  },
+
+  'the IndexNow key file is served and matches the ping script': function () {
+    var key = (fs.readFileSync(path.join(__dirname, '..', 'tools', 'site', 'indexnow.js'), 'utf8').match(/var KEY = '([0-9a-f]{32})'/) || [])[1];
+    assert.ok(key && exists(key + '.txt') && read(key + '.txt') === key, 'web/<key>.txt holds the key');
+  },
+
   'the plain pages need no script but the theme, and are not hidden from crawlers': function () {
     C.PAGES.forEach(function (p) {
       var h = read(p.slug + '.html');

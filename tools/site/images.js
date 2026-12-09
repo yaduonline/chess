@@ -5,6 +5,7 @@
 //   web/og/<page>.png          1200x630 link-preview cards, one per page
 //   web/img/<shot>-<theme>.jpg real screenshots of the game on a phone
 // Run: node tools/site/images.js   (then look at the files)
+//      node tools/site/images.js --cards=faq,about   only those link cards
 'use strict';
 var path = require('path'), fs = require('fs'), http = require('http');
 var chromium = require('playwright').chromium;
@@ -51,7 +52,10 @@ var CARDS = {
   'learn-chess-by-playing': ['Learn chess by playing,<br>not by drills', 'The patterns you need turn up in your own games.'],
   'chess-for-beginners': ['Chess for beginners,<br>at your level', 'A patient opponent that adapts as you learn.'],
   'chess-rating-estimate': ['What is my<br>chess rating?', 'An estimate from how you play, with a range.'],
-  about: ['Guava Chess', 'Chess against an opponent that adapts to you.']
+  about: ['Guava Chess', 'Chess against an opponent that adapts to you.'],
+  'ai-chess-coach': ['An AI chess coach that<br>learns from your games', 'A coach you play against. Free, no ads.'],
+  'personal-chess-coach': ['A personal chess coach,<br>built from your games', 'Your weak spots, your level, your next step.'],
+  faq: ['Guava Chess:<br>questions and answers', 'How the chess coach you play against works.']
 };
 function cardHTML(k) {
   var c = CARDS[k];
@@ -123,6 +127,9 @@ function serve() {
   return new Promise(function (r) { server.listen(0, function () { r(server); }); });
 }
 
+// --cards=a,b: make only those link-preview cards (no icons, no screenshots).
+var ONLY = (process.argv.filter(function (a) { return a.indexOf('--cards=') === 0; })[0] || '').slice(8).split(',').filter(Boolean);
+
 (async function () {
   fs.mkdirSync(path.join(WEB, 'og'), { recursive: true });
   fs.mkdirSync(path.join(WEB, 'img'), { recursive: true });
@@ -130,9 +137,9 @@ function serve() {
   var browser = await chromium.launch();
 
   // Icons.
-  fs.writeFileSync(path.join(WEB, 'favicon.svg'), favicon());
+  if (!ONLY.length) fs.writeFileSync(path.join(WEB, 'favicon.svg'), favicon());
   var ctx = await browser.newContext({ deviceScaleFactor: 1 }), page = await ctx.newPage();
-  for (var sz of [[48, 'favicon-48.png'], [180, 'apple-touch-icon.png'], [192, 'icon-192.png'], [512, 'icon-512.png']]) {
+  for (var sz of ONLY.length ? [] : [[48, 'favicon-48.png'], [180, 'apple-touch-icon.png'], [192, 'icon-192.png'], [512, 'icon-512.png']]) {
     await page.setViewportSize({ width: sz[0], height: sz[0] });
     // The touch icon fills its square: iOS rounds the corners itself.
     var svg = favicon(); if (sz[0] >= 180) svg = svg.replace('rx="14"', 'rx="0"');
@@ -143,7 +150,8 @@ function serve() {
 
   // Link-preview cards.
   await page.setViewportSize({ width: 1200, height: 630 });
-  for (var k of Object.keys(CARDS)) {
+  for (var k of ONLY.length ? ONLY : Object.keys(CARDS)) {
+    if (!CARDS[k]) throw new Error('no card ' + k);
     await page.goto(base + 'site.css');   // same origin, so the piece files load
     await page.setContent(cardHTML(k).replace('<base href="http://x/">', '<base href="' + base + '">'));
     await page.waitForFunction(function () { return Array.prototype.every.call(document.images, function (i) { return i.complete && i.naturalWidth; }); });
@@ -152,7 +160,7 @@ function serve() {
   await ctx.close();
 
   // Screenshots of the game on a phone.
-  for (var theme of ['light', 'dark']) {
+  for (var theme of ONLY.length ? [] : ['light', 'dark']) {
     for (var shot of ['play', 'review', 'progress']) {
       var store = shot === 'play' ? playStore() : shot === 'review' ? reviewStore() : progressStore();
       ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: theme });

@@ -88,5 +88,7 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Sounds, animations, accessibility pass, site listing, sitemap.
 - [x] Findable (D44): static pages for search and AI assistants, Open Graph
   cards, JSON-LD, sitemap.xml, robots.txt, llms.txt, icons.
+- [x] Coach searches (D46): ai-chess-coach, personal-chess-coach and faq
+  pages, one JSON-LD source for every page, richer llms.txt, IndexNow.
 - [x] Share a game (D45): a link that replays it on guavachess.com/replay and
   a picture of the board, the result and the move ratings.

@@ -43,6 +43,7 @@ no ratings to chase.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
+- Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.

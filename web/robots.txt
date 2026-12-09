@@ -1,0 +1,9 @@
+# guavachess.com: every page is welcome in search and in AI answers (D44).
+# Content signals (contentsignals.org): search, AI answers and training may
+# all use the public pages, so people asking for a chess game can find it.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+Disallow: /api/
+
+Sitemap: https://guavachess.com/sitemap.xml

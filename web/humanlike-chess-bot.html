@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Play chess against a humanlike bot that adapts to you · Guava Chess</title>
+<meta name="description" content="A free chess bot that plays like a real person at your level, using the Maia-2 model of human play. It adapts game by game so games stay close. No ads.">
+<link rel="canonical" href="https://guavachess.com/humanlike-chess-bot">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Guava Chess">
+<meta property="og:title" content="Play chess against a humanlike bot that adapts to you">
+<meta property="og:description" content="A free chess bot that plays like a real person at your level, using the Maia-2 model of human play. It adapts game by game so games stay close. No ads.">
+<meta property="og:url" content="https://guavachess.com/humanlike-chess-bot">
+<meta property="og:image" content="https://guavachess.com/og/humanlike-chess-bot.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chess board with the words: a chess bot that plays like a person.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="site.css">
+<script src="theme.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://guavachess.com/humanlike-chess-bot","url":"https://guavachess.com/humanlike-chess-bot","name":"Play chess against a humanlike bot that adapts to you","description":"A free chess bot that plays like a real person at your level, using the Maia-2 model of human play. It adapts game by game so games stay close. No ads.","inLanguage":"en","isPartOf":{"@id":"https://guavachess.com/#website"},"about":{"@id":"https://guavachess.com/#app"},"primaryImageOfPage":"https://guavachess.com/og/humanlike-chess-bot.png","dateModified":"2026-12-09"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guava Chess","item":"https://guavachess.com/"},{"@type":"ListItem","position":2,"name":"Play chess against a humanlike bot that adapts to you","item":"https://guavachess.com/humanlike-chess-bot"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is Guava Chess a real person?","acceptedAnswer":{"@type":"Answer","text":"No. It is a computer opponent, but its moves come from Maia-2, a model trained to play like people at a given rating, so it feels like playing a person near your level."}},{"@type":"Question","name":"How strong is the bot?","acceptedAnswer":{"@type":"Answer","text":"As strong as you need. It starts near a beginner level and follows your play, from complete beginner up to around club level (Maia-2's range tops out near 2000 on a Lichess-like scale)."}},{"@type":"Question","name":"Does it cost anything?","acceptedAnswer":{"@type":"Answer","text":"Playing on the web is free with no ads. You make a free account with a username and a passkey so your games follow you between devices."}},{"@type":"Question","name":"Is this the Maia bot from Lichess?","acceptedAnswer":{"@type":"Answer","text":"No. The Maia bots on Lichess are run by the researchers who made Maia. Guava Chess runs Maia-2 on your own device and adds an opponent that adapts to you, game review and a progress report."}}]}]}</script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><span aria-hidden="true">♞</span>Guava Chess</a><nav aria-label="Site"><a href="humanlike-chess-bot" aria-current="page">Humanlike bot</a><a href="free-chess-game-review">Game review</a><a href="learn-chess-by-playing">Learn by playing</a><a href="about">About</a></nav></header>
+<main>
+<h1>Play chess against a humanlike bot that adapts to you</h1>
+<p class="lead">Most chess bots play like computers turned down: perfect moves, then a random blunder to even things out. Guava plays like a person at your level. It makes the moves people make, misses what people miss, and gets stronger as you do.</p>
+<div class="cta"><a class="btn" href="./">Play a game</a><span class="muted">Free, no ads, in your browser.</span></div>
+<figure class="shot"><picture><source srcset="img/play-dark.jpg" media="(prefers-color-scheme: dark)"><img src="img/play-light.jpg" width="390" height="844" alt="A game in progress on Guava Chess on a phone" loading="lazy" decoding="async"></picture></figure>
+<h2>How it plays like a person</h2>
+<p>Guava's moves come from <a href="https://github.com/CSSLab/maia2">Maia-2</a>, a neural network from the University of Toronto's Computational Social Science Lab, trained on millions of online games to predict the move a player of a given rating would actually play. It is not a strong engine pretending to be weak: it was built to match human choices, mistakes included.</p>
+<ul><li>It plays openings the way people do, natural developing moves and recaptures, not engine novelties.</li><li>Its mistakes are human mistakes: a missed fork, a loose piece, a slow plan. Not a queen dropped for no reason.</li><li>Above the beginner level it never hangs a piece for free. When it eases off, it does so by choosing messier, fightable positions.</li></ul>
+<h2>How it adapts to you</h2>
+<p>Guava sets its strength from how well you play, not just from wins and losses. It checks the quality of every move you make, estimates your level, and aims for games you win a little more than half the time. After a rough patch it plays a little more openly; when you are cruising it pushes harder.</p>
+<p>It also notices which patterns you find and which you miss, and steers toward positions with something you are nearly ready to see. That is how you improve without lessons: the chances keep showing up in your own games.</p>
+<h2>Honest by design</h2>
+<p>The opponent never breaks the rules and never sees anything you can't. The game's How to play page says plainly that it adapts. Everything runs on your device: the Maia-2 model downloads once (about 20 MB) and then runs on your device.</p>
+<h2>Questions</h2>
+<div class="faq"><details><summary>Is Guava Chess a real person?</summary><p>No. It is a computer opponent, but its moves come from Maia-2, a model trained to play like people at a given rating, so it feels like playing a person near your level.</p></details><details><summary>How strong is the bot?</summary><p>As strong as you need. It starts near a beginner level and follows your play, from complete beginner up to around club level (Maia-2's range tops out near 2000 on a Lichess-like scale).</p></details><details><summary>Does it cost anything?</summary><p>Playing on the web is free with no ads. You make a free account with a username and a passkey so your games follow you between devices.</p></details><details><summary>Is this the Maia bot from Lichess?</summary><p>No. The Maia bots on Lichess are run by the researchers who made Maia. Guava Chess runs Maia-2 on your own device and adds an opponent that adapts to you, game review and a progress report.</p></details></div>
+<div class="cta"><a class="btn" href="./">Play Guava now</a></div>
+<h2>More about Guava Chess</h2><div class="cards"><a href="free-chess-game-review"><b>Free game review</b><span>Every move rated, with the moments that mattered explained.</span></a><a href="learn-chess-by-playing"><b>Learn by playing</b><span>Improve from real games instead of drills.</span></a><a href="chess-for-beginners"><b>For beginners</b><span>Games you can win, against a patient opponent.</span></a><a href="chess-rating-estimate"><b>Your chess rating</b><span>An estimate of your level from how you play.</span></a><a href="about"><b>About Guava Chess</b><span>What it is, how it works, who makes it.</span></a></div>
+</main>
+<footer class="foot"><nav aria-label="More"><a href="humanlike-chess-bot">Humanlike bot</a><a href="free-chess-game-review">Game review</a><a href="learn-chess-by-playing">Learn by playing</a><a href="about">About</a><a href="chess-for-beginners">For beginners</a><a href="chess-rating-estimate">Your rating</a></nav><p>Guava Chess is made by <a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a>. No ads, no tracking.</p></footer>
+</body>
+</html>

@@ -128,6 +128,9 @@ async function main() {
   var creds = (await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.auth })).credentials;
   var b = await device('B', null);
   for (var c of creds) await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.auth, credential: c });
+  await b.page.waitForTimeout(500); await closeAll(b);
+  await b.page.click('#profileBtn');
+  await b.page.locator('#acctBtns button', { hasText: 'Create account or sign in' }).click();
   await welcome(b);
   check(await b.page.inputValue('#userName') === '', 'a fresh device starts with an empty username');
   await b.page.fill('#userName', 'ann_b');
@@ -175,6 +178,9 @@ async function main() {
 
   // Device C: no passkey at all, signs in with the recovery code.
   var c3 = await device('C', null);
+  await c3.page.waitForTimeout(500); await closeAll(c3);
+  await c3.page.click('#profileBtn');
+  await c3.page.locator('#acctBtns button', { hasText: 'Create account or sign in' }).click();
   await welcome(c3);
   await wel(c3, 'Use a recovery code').click();
   await c3.page.fill('#recoveryInput', code.toLowerCase());
@@ -199,6 +205,29 @@ async function main() {
   check(h.handle === 'yad' && !(await c3.page.isVisible('#welcomeCard.open')), 'the older account now has the username Yad');
   check(!c3.errors.length, 'C: no page errors ' + c3.errors.join(' | '));
 
+  // A brand-new player gets one game without an account, then signs up.
+  var d4 = await device('D', null);
+  await d4.page.waitForTimeout(800);
+  check(!(await d4.page.isVisible('#welcomeCard.open')), 'a new player can start the first game without an account');
+  await closeAll(d4);
+  await d4.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 20000 });
+  await tapMove(d4, 'e2', 'e4');
+  await d4.page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); }, null, { timeout: 30000 });
+  await d4.page.click('#resignBtn'); await d4.page.waitForTimeout(300);
+  if (!(await d4.page.isVisible('#endCard.open'))) await d4.page.click('#resignBtn').catch(function () {});
+  await d4.page.waitForSelector('#endCard.open', { timeout: 5000 });
+  check(!(await d4.page.isVisible('#welcomeCard.open')), 'the finished free game shows its result first');
+  await d4.page.click('#againBtn');
+  await welcome(d4);
+  check(/keep playing/.test(await d4.page.textContent('#welBody')) && /1 game already played/.test(await d4.page.textContent('#welBody')), 'the next game asks for an account, bringing the free game along');
+  await d4.page.fill('#userName', 'Newbie');
+  await hint(d4, /free/);
+  await wel(d4, 'Create account').click();
+  await d4.page.waitForFunction(function () { var s = JSON.parse(localStorage.getItem('guavachess.v1')); return s.account && s.account.cursor > 0; }, null, { timeout: 15000 });
+  var nr = await env.DB.prepare("SELECT COUNT(*) n FROM records r JOIN accounts a ON a.id = r.account WHERE a.handle = 'newbie'").first();
+  check(nr.n === 1, 'the free game is in the new account (' + nr.n + ')');
+  check(!d4.errors.length, 'D: no page errors ' + d4.errors.join(' | '));
+
   // Delete the account from A: the device forgets it and asks again.
   await closeAll(a);
   await openAccount(a);
@@ -206,7 +235,7 @@ async function main() {
   await del.click(); await a.page.locator('#acctBtns button', { hasText: 'Sure?' }).click();
   await a.page.waitForFunction(function () { return !JSON.parse(localStorage.getItem('guavachess.v1')).account; }, null, { timeout: 10000 });
   rows = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM records) r, (SELECT COUNT(*) FROM accounts) a, (SELECT COUNT(*) FROM passkeys) k').first();
-  check(rows.r === 0 && rows.a === 0 && rows.k === 0, 'deleting the account removes everything on the server');
+  check(rows.r === 1 && rows.a === 1 && rows.k === 1, 'deleting the account removes everything of it on the server (only D\'s account is left)');
   sa = await store(a);
   check(!sa.records.length && await a.page.isVisible('#welcomeCard.open') && /deleted/.test(await a.page.textContent('#welBody')), 'after deleting, the device is clear and back at Create your account');
   await a.page.screenshot({ path: '/tmp/qa/sync-welcome.png' });

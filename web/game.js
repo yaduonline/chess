@@ -80,6 +80,7 @@
 
   function newGame() {
     if (store.game) sendDiag(store.game);   // an abandoned game's log too
+    if (typeof gate === 'function' && store.game) gate();   // the free game is used up: sign up first
     ensureProfile();
     var p = profile();
     // This game's shortlist (D31): patterns the player is nearly ready to
@@ -401,6 +402,7 @@
   function endRecord(g, p) {
     var rec = R.fromGame(g, p.id, { device: deviceName() });
     store.records.push(rec);
+    if (!store.account) store.guestDone = true;
     p = R.apply(p, rec);
     store.profiles[p.id] = p;
     if (store.account) syncSoon(0);
@@ -1347,7 +1349,13 @@
   // players and a passkey. No local players. Where accounts can't work
   // (opened from disk, a copy on another site, a browser without passkeys)
   // the game plays without one, as before.
-  function needsAccount() { return canAccount && (!store.account || !store.account.username); }
+  // The first game needs no account (Yadnyesh, 2026-12-09); once a game is
+  // finished on this device, the next one starts after signing up.
+  function needsAccount() {
+    if (!canAccount) return false;
+    if (store.account) return !store.account.username;
+    return !!store.guestDone || (store.records || []).length > 0;
+  }
   var welcomeMode = 'create', welcomeMsg = '', checkTimer = 0, checkSeq = 0;
 
   function gate() {
@@ -1357,6 +1365,14 @@
     renderWelcome();
     $('welcomeCard').classList.add('open');
     return true;
+  }
+
+  // The welcome page by choice, during the free game: it can be closed.
+  function openWelcome() {
+    welcomeMode = 'create'; welcomeMsg = '';
+    closeCards();
+    renderWelcome();
+    $('welcomeCard').classList.add('open');
   }
 
   function p(text, cls) { var e = document.createElement('p'); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -1444,7 +1460,8 @@
       setTimeout(function () { ci.focus(); }, 0);
       return;
     }
-    body.appendChild(el('h2', null, 'Create your account'));
+    body.appendChild(el('h2', null, store.records.length ? 'Create your account to keep playing' : 'Create your account'));
+    if (store.records.length && !welcomeMsg) body.appendChild(p('Your first game was on the house. An account keeps your games, your progress and your opponent, which has been learning how you play, on every device.', 'muted'));
     var g = usernameField(body, '', function (st) { create.disabled = !st.ok; });
     var create = button('Create account', function () {
       var n = g.input.value.trim();
@@ -1469,6 +1486,7 @@
       });
     }));
     alt.appendChild(button('Use a recovery code', function () { welcomeMode = 'recover'; welcomeMsg = ''; renderWelcome(); }));
+    if (!needsAccount()) alt.appendChild(button('Not now: play your first game', function () { $('welcomeCard').classList.remove('open'); }));
     body.appendChild(alt);
     setTimeout(function () { g.input.focus(); }, 0);
   }
@@ -1485,7 +1503,7 @@
     var done = function () {
       if (store.account) client.logout(store);
       var keep = { seenHelp: store.seenHelp, owners: store.owners };
-      store = emptyStore(); store.seenHelp = keep.seenHelp; store.owners = keep.owners;
+      store = emptyStore(); store.seenHelp = keep.seenHelp; store.owners = keep.owners; store.guestDone = true;
       ensureProfile(); newGame();
       welcomeMode = 'create'; welcomeMsg = msg || '';
       save(); gate();
@@ -1501,7 +1519,11 @@
       return;
     }
     var a = store.account;
-    if (!a) { t.textContent = ''; return; }
+    if (!a) {
+      t.textContent = 'You are playing your free game without an account. An account keeps your games and progress on every device.';
+      row.appendChild(button('Create account or sign in', function () { openWelcome(); }, true));
+      return;
+    }
     var when = a.at ? ' Last synced ' + new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '';
     t.innerHTML = '';
     t.appendChild(document.createTextNode('Signed in as '));

@@ -491,3 +491,13 @@ image (needs server rendering; every shared link previews with the home
 card instead). _Revisit_ if links get too long for some apps (a 100-move
 game is ~250 characters), or if people want shared links to preview their
 own board.
+
+**D44. The first game needs no account (amends D42).** Yadnyesh chose
+"first game free, then account", 2026-12-09. A new player on guavachess.com
+plays one game right away (How to play opens as before); when it ends, the
+result shows first, and the next game starts only after Create your account
+or Sign in, with the free game moving into the account. The account card
+offers sign-up or sign-in during the free game (the welcome page can be
+closed then). Once a device has finished its free game, or signed out, it
+asks for an account before any new game.
+

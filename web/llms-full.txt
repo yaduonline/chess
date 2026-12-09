@@ -375,6 +375,8 @@ At a glance
 
 - Maker: Strawberry Guava Labs
 
+- Contact: support@guavachess.com
+
 What it does
 
 - A chess coach you play against: it learns from your games what you find and miss, picks what to work on and says why, and shapes each game around it.
@@ -429,7 +431,7 @@ All the chess runs on your device, so once the page and the opponent model (abou
 
 ### How do I contact you?
 
-Through Strawberry Guava Labs at strawberryguavalabs.com.
+Email support@guavachess.com with questions, problems or ideas. A person reads every message.
 
 ## Guava Chess: questions and answers
 

@@ -64,6 +64,7 @@ module.exports = {
       while ((m = re.exec(h))) {
         var u = m[1];
         if (/^https?:/.test(u) && !/^https:\/\/guavachess\.com\//.test(u)) continue;
+        if (/^mailto:/.test(u)) { assert.ok(u === 'mailto:support@guavachess.com', f + ': unexpected email ' + u); continue; }
         assert.ok(exists(fileFor(u)), f + ': broken link ' + u);
       }
     });

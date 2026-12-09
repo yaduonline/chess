@@ -29,3 +29,4 @@
 - 2026-12-09: game logs reach us from every player, signed in or not, with a random install id only (D39); How to play can stop it.
 - 2026-12-09: menu replaces the back link and `?` button; Progress is a full page; text at device size; Theme Auto/Light/Dark (D40).
 - 2026-12-09: game review rates every move (our own tiers and symbols), eval bar, All moves / Key moments tabs, steady board (D41).
+- 2026-12-09: card buttons (Play on How to play) stay pinned while the text scrolls.

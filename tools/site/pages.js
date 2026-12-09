@@ -30,7 +30,7 @@ var FACTS = {
 function graphBase() {
   return [
     { '@type': 'WebSite', '@id': SITE + '/#website', url: SITE + '/', name: 'Guava Chess', inLanguage: 'en', publisher: { '@id': SITE + '/#org' } },
-    { '@type': 'Organization', '@id': SITE + '/#org', name: 'Strawberry Guava Labs', url: 'https://strawberryguavalabs.com/', logo: SITE + '/icon-512.png',
+    { '@type': 'Organization', '@id': SITE + '/#org', name: 'Strawberry Guava Labs', url: 'https://strawberryguavalabs.com/', logo: SITE + '/icon-512.png', email: 'support@guavachess.com',
       description: 'A small studio that makes calm, ad-free games, including Guava Chess.' },
     { '@type': ['WebApplication', 'VideoGame'], '@id': SITE + '/#app', name: 'Guava Chess', url: SITE + '/',
       description: 'A free chess game that coaches you as you play: a humanlike opponent (Maia-2) adapts to your level, learns from your games which patterns you find and miss, and steers each game toward what you are nearly ready to learn. Free game review with every move rated and explained, and a progress report with an estimated rating.',
@@ -360,6 +360,7 @@ var PAGES = [
       '<dt>Levels</dt><dd>Beginner to around 2000, chosen automatically from how you play.</dd>',
       '<dt>Privacy</dt><dd>No ads, no tracking, no analytics. All chess runs on your device.</dd>',
       '<dt>Maker</dt><dd><a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a></dd>',
+      '<dt>Contact</dt><dd><a href="mailto:support@guavachess.com">support@guavachess.com</a></dd>',
       '</dl>',
       '<h2>What it does</h2>',
       '<ul>',
@@ -386,7 +387,7 @@ var PAGES = [
       ['Why do I need an account?', 'Your first game needs no account. After that an account keeps your games, your progress and the game you are playing on every device, because the opponent has been learning how you play. It takes a username and a passkey; no email or password.'],
       ['Does it use Stockfish?', 'No. Guava uses Maia-2 for humanlike moves and its own engine for checking moves and game review.'],
       ['Can I play offline?', 'All the chess runs on your device, so once the page and the opponent model (about 20 MB, downloaded once) have loaded, games do not need the network. Syncing your games does.'],
-      ['How do I contact you?', 'Through Strawberry Guava Labs at strawberryguavalabs.com.']
+      ['How do I contact you?', 'Email support@guavachess.com with questions, problems or ideas. A person reads every message.']
     ]
   }
 ];

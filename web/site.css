@@ -99,6 +99,9 @@ figcaption { text-align: center; color: var(--muted); font-size: .9rem; margin-t
 .faq details:last-child { border-bottom: 1px solid var(--edge); }
 .faq summary { font-weight: 650; cursor: pointer; }
 .faq details p { margin: 8px 0 2px; }
+.faq details:target { background: var(--chip); margin: 0 -10px; padding: 10px; border-radius: 10px; }
+.faq + .more { margin: 8px 0 0; font-size: .95rem; }
+.more a { color: var(--muted); }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
 .cards a { display: block; padding: 14px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; text-decoration: none; }

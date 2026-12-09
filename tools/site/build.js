@@ -21,6 +21,23 @@ function text(html) {
 // JSON inside <script type="application/ld+json">: never let "</" close it.
 function ld(obj) { return '<script type="application/ld+json">' + JSON.stringify(obj).replace(/</g, '\\u003c') + '</script>'; }
 
+// An answer's own anchor, from its question: "Who is it for?" → q-who-is-it-for.
+function qid(q) { return 'q-' + q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function details(q, id, extra) {
+  return '<details id="' + id + '"><summary>' + esc(q[0]) + '</summary><p>' + esc(q[1]) + '</p>' + (extra || '') + '</details>';
+}
+// The questions page lists every other page's questions with their answers.
+function allQuestions(self) {
+  var out = ['<h2>More questions, by topic</h2>'];
+  C.PAGES.forEach(function (p) {
+    if (p === self || !p.faq || !p.faq.length) return;
+    out.push('<h3>' + esc(p.h1) + '</h3>',
+      '<div class="faq">' + p.faq.map(function (q) { return details(q, p.slug + '-' + qid(q[0])); }).join('') + '</div>',
+      '<p class="more"><a href="' + p.slug + '">Read the full page</a></p>');
+  });
+  return out;
+}
+
 function page(p) {
   var url = C.SITE + '/' + p.slug;
   var graph = C.graphBase().concat([
@@ -35,9 +52,7 @@ function page(p) {
     return { '@type': 'Question', name: q[0], acceptedAnswer: { '@type': 'Answer', text: q[1] } };
   }) });
   var nav = C.NAV.map(function (n) { return '<a href="' + n[0] + '"' + (n[0] === p.slug ? ' aria-current="page"' : '') + '>' + n[1] + '</a>'; }).join('');
-  var faq = p.faq && p.faq.length ? '<div class="faq" id="faq">' + p.faq.map(function (q) {
-    return '<details><summary>' + esc(q[0]) + '</summary><p>' + esc(q[1]) + '</p></details>';
-  }).join('') + '</div>' : '';
+  var faq = p.faq && p.faq.length ? '<div class="faq" id="faq">' + p.faq.map(function (q) { return details(q, qid(q[0])); }).join('') + '</div>' : '';
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
@@ -72,7 +87,7 @@ function page(p) {
     '<h1>' + esc(p.h1) + '</h1>',
     p.body.join('\n'),
     faq,
-    (p.after || []).join('\n'),
+    (p.allQuestions ? allQuestions(p) : []).join('\n'),
     '<div class="cta"><a class="btn" href="./">Play Guava now</a></div>',
     C.more(p.slug),
     '</main>',
@@ -163,4 +178,4 @@ if (require.main === module) {
   var files = build();
   Object.keys(files).forEach(function (f) { fs.writeFileSync(path.join(WEB, f), files[f]); console.log('wrote web/' + f); });
 }
-module.exports = { build: build, WEB: WEB };
+module.exports = { build: build, WEB: WEB, qid: qid };

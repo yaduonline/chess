@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>A game of Guava Chess</title>
+<meta name="description" content="Replay a chess game played against Guava, the humanlike chess bot that adapts to you. Every move, with its rating.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://guavachess.com/replay">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Guava Chess">
+<meta property="og:title" content="A game of Guava Chess">
+<meta property="og:description" content="Replay this game move by move, then play the chess bot that adapts to you.">
+<meta property="og:image" content="https://guavachess.com/og/home.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><span aria-hidden="true">♞</span>Guava Chess</a><nav aria-label="Site"><a href="humanlike-chess-bot">Humanlike bot</a><a href="free-chess-game-review">Game review</a><a href="about">About</a></nav></header>
+<main>
+<h1 id="vTitle">A game of Guava Chess</h1>
+<p class="muted" id="vLine"></p>
+<div class="viewer" id="viewer" hidden>
+  <div>
+    <div class="vboard" id="vBoard" role="img" aria-label="Chess board"></div>
+    <div class="vnav"><button id="vStart" aria-label="Start">⏮</button><button id="vPrev" aria-label="Previous move">‹</button><button class="primary" id="vNext" aria-label="Next move">›</button><button id="vEnd" aria-label="End">⏭</button></div>
+  </div>
+  <div>
+    <p class="vmsg" id="vMsg" aria-live="polite"></p>
+    <div class="vmoves" id="vMoves" aria-label="Moves"></div>
+  </div>
+</div>
+<p id="vNone" hidden>This link doesn't hold a game we can read. Ask for the link again, or play one yourself.</p>
+<div class="cta"><a class="btn" href="./">Play Guava yourself</a><span class="muted">A chess bot that plays like a person and adapts to you. Free, no ads.</span></div>
+<p class="muted">This game was shared from Guava Chess. The moves are in the link itself; nothing about it is stored on our servers.</p>
+</main>
+<footer class="foot"><nav aria-label="More"><a href="humanlike-chess-bot">Humanlike bot</a><a href="free-chess-game-review">Game review</a><a href="learn-chess-by-playing">Learn by playing</a><a href="about">About</a></nav><p>Guava Chess is made by <a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a>. No ads, no tracking.</p></footer>
+<script src="engine.js"></script>
+<script src="analysis.js"></script>
+<script src="share.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

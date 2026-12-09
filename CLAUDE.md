@@ -15,7 +15,8 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
 - **Engine has no DOM.** Rules live in `web/engine.js`, the search in
   `web/search.js`, the adaptive opponent in `web/mentor.js`, concept detectors
   in `web/concepts.js`, the learner model in `web/learner.js`. Only
-  `web/game.js` touches the page. Every non-UI file works in Node and in the
+  `web/game.js` touches the page (and `web/viewer.js`, the shared-game
+  page's own small UI, D45). Every non-UI file works in Node and in the
   browser through the same UMD footer (`module.exports` or `window.X`).
 - **Tests run in Node and the browser** against the same files the game runs:
   `node tests/run.js`. No test framework. Add a test with every rule or

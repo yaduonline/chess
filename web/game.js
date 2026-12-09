@@ -69,6 +69,7 @@
   var flipped = false;
   var selected = -1;
   var cursor = -1;
+  var endRec = null;       // the finished game the end card offers to share (D45)
   var replay = null;       // { frames: [{pos, last, msg}], i }
 
   function rebuild() {
@@ -356,8 +357,10 @@
     $('endTitle').textContent = title;
     $('endText').textContent = (why ? capital(why) + '. ' : '') + (tp ? tp.teaser : 'A clean game: no single moment stood out.');
     var rec = store.records[store.records.length - 1];
+    endRec = rec;
     endArt(score, g.player);
     $('replayBtn').style.display = '';
+    $('endShare').style.display = '';
     $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
     setTimeout(function () { openCard('endCard'); }, 500);
   }
@@ -553,8 +556,11 @@
       worker.postMessage(req);
     } else setTimeout(function () { cb(window.GuavaTurn.handle(req)); }, 0);
   }
+  // Runs while the review shows this game, or while the share card waits
+  // for the ratings (a.keep, D45).
   function pumpAnalysis(a) {
-    if (!a || a.running || a.next >= a.P.length || !replay || replay.an !== a) return;
+    if (!a || a.running || a.next >= a.P.length) return;
+    if (!a.keep && (!replay || replay.an !== a)) return;
     var k = a.next;
     a.running = true;
     runAnalysis({ kind: 'analyse', pos: a.P[k], uci: a.rec.moves[k] || null, ctx: {} }, function (r) {
@@ -564,8 +570,9 @@
       if (replay && replay.an === a) {
         updateChip(k); if (k + 1 < a.P.length) updateChip(k + 1);
         showFrame(true);
-        pumpAnalysis(a);
       }
+      if (a.onstep) a.onstep();
+      pumpAnalysis(a);
     });
   }
   function classOf(k) {
@@ -573,6 +580,151 @@
     if (!a || !a.list[k]) return null;
     return A.classify(a.list, k);
   }
+
+  // ---------- sharing a game (D45) ----------
+  // A link to the replay page (the game lives in the part after #, so it is
+  // never uploaded) and a picture of the board with the result and the
+  // player's move ratings, drawn on a canvas in the theme's colours.
+
+  var SH = window.GuavaShare, shareState = null, pieceArt = {};
+
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  // Piece pictures for the canvas. Firefox can't draw an SVG without a
+  // size, so add one and load it as a data: URL (allowed by the CSP); from
+  // file:// fetch fails and the plain file is used.
+  function pieceImage(code) {
+    if (pieceArt[code]) return pieceArt[code];
+    var src = 'pieces/' + code + '.svg';
+    function load(u) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = u; }); }
+    pieceArt[code] = (window.fetch ? fetch(src).then(function (r) { return r.text(); }).then(function (t) {
+      return load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t.replace(/<svg\b/, '<svg width="256" height="256"')));
+    }) : Promise.reject()).catch(function () { return load(src); });
+    return pieceArt[code];
+  }
+
+  function shareGame(rec, at) {
+    var P = window.ChessReview.positions(rec), a = analysisFor(rec, P);
+    var g = { moves: rec.moves.slice(), player: rec.player, result: rec.result, reason: rec.reason, name: profile().name || '', at: at == null ? null : at, ratings: [] };
+    shareState = { rec: rec, P: P, a: a, g: g, at: at, back: replay ? null : 'endCard', png: null };
+    function ratings() {
+      if (a.next < a.P.length) return [];
+      return rec.moves.map(function (u, k) { return A.classify(a.list, k); });
+    }
+    function refresh() {
+      if (!shareState || shareState.a !== a) return;
+      g.ratings = ratings();
+      var done = a.next >= a.P.length;
+      $('shareNote').textContent = (done ? '' : 'Rating every move… (' + a.next + ' of ' + a.P.length + ') ') +
+        'The link opens this game on guavachess.com for anyone, with your username' + (done ? ' and your move ratings' : '') + '. Nothing is uploaded: the moves are in the link itself.';
+      drawShare(shareState).then(function (url) { if (shareState && shareState.a === a) { $('shareImg').src = url; shareState.png = url; } });
+    }
+    a.onstep = function () { if (a.next >= a.P.length || a.next % 8 === 0) refresh(); };
+    a.keep = true;
+    $('shareImg').removeAttribute('src');
+    $('shareGo').style.display = navigator.share ? '' : 'none';
+    $('shareCopy').textContent = 'Copy link';
+    refresh();
+    openCard('shareCard');
+    pumpAnalysis(a);
+  }
+
+  function closeShare() {
+    var st = shareState;
+    if (st) { st.a.keep = false; st.a.onstep = null; }
+    shareState = null;
+    closeCards();
+    if (st && st.back) openCard(st.back);
+  }
+
+  function dataURLFile(url, name) {
+    var bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new File([u8], name, { type: 'image/png' });
+  }
+
+  // 1080×1350 (4:5, fits phone feeds): title, board, ratings, address.
+  function drawShare(st) {
+    var g = st.g, W = 1080, H = 1350, k = st.at == null ? st.P.length - 1 : st.at;
+    var pos = st.P[k], prev = k > 0 ? st.P[k - 1] : null, mv = prev ? E.fromUCI(prev, st.rec.moves[k - 1]) : null;
+    var codes = {};
+    for (var s = 0; s < 128; s++) if (!(s & 0x88) && pos.board[s]) { var p = pos.board[s]; codes[(p & 8 ? 'b' : 'w') + LETTER[p & 7]] = 1; }
+    codes.wN = 1;   // the logo
+    var keys = Object.keys(codes);
+    return Promise.all(keys.map(pieceImage)).then(function (imgs) {
+      var art = {}; keys.forEach(function (c, i) { art[c] = imgs[i]; });
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var x = cv.getContext('2d'), font = 'ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      x.fillStyle = cssVar('--page'); x.fillRect(0, 0, W, H);
+      var h = SH.headline(g);
+      x.textBaseline = 'alphabetic';
+      if (art.wN) x.drawImage(art.wN, 76, 62, 52, 52);
+      x.fillStyle = cssVar('--ink'); x.font = '700 40px ' + font; x.fillText('Guava Chess', 136, 104);
+      x.font = '800 72px ' + font; x.fillText(st.at == null ? h.title : 'Move ' + (prev ? prev.fullmove + (prev.turn === E.WHITE ? '.' : '…') : '') + ' ' + (mv ? E.toSAN(prev, mv) : 'Start'), 80, 196, W - 160);
+      x.fillStyle = cssVar('--muted'); x.font = '500 34px ' + font; x.fillText(st.at == null ? h.line : h.title + ' · ' + h.line, 80, 250, W - 160);
+      // The board, from the player's side.
+      var B = 920, bx = 80, by = 290, q = B / 8, flip = g.player === E.BLACK;
+      x.save();
+      x.beginPath(); if (x.roundRect) x.roundRect(bx, by, B, B, 12); else x.rect(bx, by, B, B); x.clip();
+      for (var r = 0; r < 8; r++) for (var f = 0; f < 8; f++) {
+        var rank = flip ? r : 7 - r, file = flip ? 7 - f : f, sq = rank * 16 + file;
+        x.fillStyle = cssVar((rank + file) % 2 ? '--light-sq' : '--dark-sq'); x.fillRect(bx + f * q, by + r * q, q, q);
+        if (mv && (sq === mv.from || sq === mv.to)) { x.fillStyle = cssVar('--last'); x.fillRect(bx + f * q, by + r * q, q, q); }
+        var pc = pos.board[sq];
+        if (pc) {
+          var im = art[(pc & 8 ? 'b' : 'w') + LETTER[pc & 7]];
+          if (im) { x.save(); x.shadowColor = cssVar('--piece-shadow'); x.shadowBlur = 4; x.shadowOffsetY = 3; x.drawImage(im, bx + f * q + q * 0.05, by + r * q + q * 0.05, q * 0.9, q * 0.9); x.restore(); }
+        }
+      }
+      x.restore();
+      // The moved piece's rating, as in the review.
+      var cls = k > 0 && g.ratings[k - 1];
+      if (cls && mv) {
+        var tr = Math.floor(mv.to / 16), tf = mv.to & 7, cf = flip ? 7 - tf : tf, cr = flip ? tr : 7 - tr;
+        var cx = bx + (cf + 1) * q - q * 0.2, cy = by + cr * q + q * 0.2;
+        x.fillStyle = cssVar('--c-' + cls); x.beginPath(); x.arc(cx, cy, q * 0.2, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#fff'; x.font = '800 ' + Math.round(q * 0.2) + 'px ' + font; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(A.CLASSES[cls].sym, cx, cy + 1); x.textAlign = 'start'; x.textBaseline = 'alphabetic';
+      }
+      // The player's moves by rating, coloured like the review.
+      var c = SH.counts(g), tx = 80, ty = 1270;
+      x.font = '600 32px ' + font;
+      A.ORDER.filter(function (id) { return c[id]; }).forEach(function (id) {
+        var label = c[id] + ' ' + A.CLASSES[id].name.toLowerCase(), wdt = x.measureText(label).width;
+        if (tx + wdt + 36 > W - 80) return;
+        x.fillStyle = cssVar('--c-' + id); x.beginPath(); x.arc(tx + 10, ty - 11, 10, 0, Math.PI * 2); x.fill();
+        x.fillStyle = cssVar('--ink'); x.fillText(label, tx + 28, ty); tx += wdt + 64;
+      });
+      x.fillStyle = cssVar('--accent'); x.font = '700 32px ' + font;
+      x.fillText('guavachess.com · the chess bot that adapts to you', 80, 1322, W - 160);
+      return cv.toDataURL('image/png');
+    });
+  }
+
+  $('endShare').onclick = function () { if (endRec) shareGame(endRec, null); };
+  $('rShare').onclick = function () { if (replay) shareGame(replay.rec, replay.i); };
+  $('shareDone').onclick = closeShare;
+  $('shareCopy').onclick = function () {
+    if (!shareState) return;
+    var u = SH.url(shareState.g);
+    try { navigator.clipboard.writeText(u).then(function () { $('shareCopy').textContent = 'Link copied'; }, function () { window.prompt('Copy this link', u); }); }
+    catch (e) { window.prompt('Copy this link', u); }
+  };
+  $('shareSave').onclick = function () {
+    if (!shareState || !shareState.png) return;
+    var f = dataURLFile(shareState.png, 'guava-chess.png');
+    if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) { navigator.share({ files: [f] }).catch(function () {}); return; }
+    var l = document.createElement('a'); l.href = shareState.png; l.download = 'guava-chess.png'; document.body.appendChild(l); l.click(); l.remove();
+  };
+  $('shareGo').onclick = function () {
+    if (!shareState || !navigator.share) return;
+    var g = shareState.g, data = { title: 'Guava Chess', text: SH.shareText(g), url: SH.url(g) };
+    if (shareState.png) {
+      var f = dataURLFile(shareState.png, 'guava-chess.png');
+      if (navigator.canShare && navigator.canShare({ files: [f], text: data.text, url: data.url })) data.files = [f];
+    }
+    navigator.share(data).catch(function () { /* cancelled */ });
+  };
 
     // ---------- your progress (report card, M8) ----------
 
@@ -1051,6 +1203,7 @@
   document.addEventListener('keydown', function (e) {
     var open = document.querySelector('.card.open');
     if (e.key === 'Escape') {
+      if (open && open.id === 'shareCard') { closeShare(); return; }
       if (open && open.id !== 'endCard') { closeCards(); return; }
       if (replay && !open) { closeReview(); return; }
       selected = -1; render(); return;
@@ -1483,6 +1636,8 @@
       $('endText').textContent = 'Ready for another?';
       endArt(store.game.over.score, store.game.player);
       var lastRec = store.records[store.records.length - 1];
+      endRec = lastRec && lastRec.moves && lastRec.moves.length ? lastRec : null;
+      $('endShare').style.display = endRec ? '' : 'none';
       if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { openReview(lastRec, { at: 'key', done: function () { openCard('endCard'); } }); };
       else $('replayBtn').style.display = 'none';
       openCard('endCard');

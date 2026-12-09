@@ -32,3 +32,4 @@
 - 2026-12-09: card buttons (Play on How to play) stay pinned while the text scrolls.
 - 2026-12-09: account first with unique usernames, no local players (D42); game-over art and layout, big review step buttons (D43).
 - 2026-12-09: guavachess.com is findable (D44): six static pages (humanlike bot, free game review, learn by playing, beginners, rating estimate, about), link-preview cards, structured data, sitemap, robots.txt, llms.txt, icons.
+- 2026-12-09: share a game (D45): Share on the end card and in review makes a picture (board, result, your move ratings) and a link that replays the game on guavachess.com/replay; the game is in the link, not on a server.

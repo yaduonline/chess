@@ -465,3 +465,29 @@ _Alternatives:_ server-rendering the game (no: static files only), a blog
 stale or unfair claims). _Revisit_ when Search Console shows which queries
 bring people, or if the free-first-game decision changes what the pages
 say about accounts.
+
+**D45. Sharing a game: the game travels in the link, the picture is drawn
+on the device.** Yadnyesh, 2026-12-09: add share links or images for
+results and reviews, to bring people in. Share on the end card and in the
+review (at the move on screen) opens a card with a 1080×1350 picture (4:5,
+fits phone feeds): the board from the player's side, the result or the
+move, the player's moves by rating in the review's colours, and
+guavachess.com. The link is `guavachess.com/replay#<code>`: every move as
+its index among the sorted legal moves (one base64url character, three
+above 63), plus result, reason, ratings, username and the move to open at
+(`web/share.js`, no DOM, tests in `tests/share.test.js`). Everything after
+`#` stays in the browser, so shared games are never stored or logged
+(house rule: nothing else leaves the device); the replay page
+(`replay.html`, its own small UI file `viewer.js`, the one exception to
+"only game.js touches the page") rebuilds the game on the reader's device.
+The share card says the link shows the username. Ratings go in once the
+review has rated every move; the card rates them in the background.
+`navigator.share` sends picture, text and link where it exists (phones);
+Copy link and Save picture work everywhere. The replay page is `noindex`:
+it is the same empty page to a crawler.
+_Alternatives:_ storing shared games on the Worker with short ids (a new
+backend table and data we hold, for a shorter URL), a per-game Open Graph
+image (needs server rendering; every shared link previews with the home
+card instead). _Revisit_ if links get too long for some apps (a 100-move
+game is ~250 characters), or if people want shared links to preview their
+own board.

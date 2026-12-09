@@ -179,6 +179,9 @@
     .card a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     button.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .card .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+    /* The buttons at the end of a card stay in view while its text scrolls
+       (the first-visit How to play needed a scroll to reach Play). */
+    .card .box > .row:last-child { position: sticky; bottom: -16px; margin: 14px -20px -16px; padding: 12px 20px max(14px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--edge); z-index: 1; }
     .promo { display: flex; gap: 6px; justify-content: center; }
     .promo button { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--edge); background: var(--light-sq); cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .promo .pc { width: 52px; height: 52px; }

@@ -251,7 +251,7 @@ var PAGES = [
     ],
     faq: [
       ['Is the game review really free?', 'Yes. Every game you play on Guava Chess can be reviewed as often as you like, with no limit and no ads.'],
-      ['Which engine rates the moves?', 'Guava Chess\'s own small search engine, an alpha-beta search written for this game, running on your device. Pattern detectors then name what happened, such as a fork or a loose piece. It is not Stockfish and not a large language model.'],
+      ['Which engine rates the moves?', 'Guava Chess\'s own small search engine, an alpha-beta search written for this game, running on your device. It judges positions with a small neural network we trained on positions from Lichess\'s free, public database of evaluations. Pattern detectors then name what happened, such as a fork or a loose piece. It is not Stockfish and not a large language model.'],
       ['Can I review a game I played somewhere else?', 'Not yet. The review covers games played against Guava, where it can also tell you which patterns you met and why the game offered them.'],
       ['How are brilliant moves chosen?', 'A brilliant move is a sound sacrifice: you give up material, you were not already winning easily, and your position is still fine after it.']
     ]
@@ -360,7 +360,7 @@ var PAGES = [
       '<dt>Price</dt><dd>Free on the web. No ads, no subscription.</dd>',
       '<dt>Account</dt><dd>Your first game needs none. After that, a free account with a unique username and a passkey. No email or password needed.</dd>',
       '<dt>Plays on</dt><dd>Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.</dd>',
-      '<dt>Opponent</dt><dd>Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava\'s own small search engine, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.</dd>',
+      '<dt>Opponent</dt><dd>Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava\'s own small search engine with a small evaluation network we trained on Lichess\'s public position evaluations, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.</dd>',
       '<dt>Levels</dt><dd>Beginner to around 2000, chosen automatically from how you play.</dd>',
       '<dt>Privacy</dt><dd>No ads, no tracking, no analytics. All chess runs on your device.</dd>',
       '<dt>Maker</dt><dd><a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a></dd>',

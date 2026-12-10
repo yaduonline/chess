@@ -36,11 +36,22 @@
     // Search budget per opponent move. ~100-200 ms on a phone. Guess.
     searchNodes: 120000,
     searchDepth: 4,
+    // Budget for judging moves (the player's move, chances, game review),
+    // D49. 200,000 nodes with the best 4 moves scored exactly: tools/bench
+    // run 2026-12-10 (docs/BENCHMARK.md). 200,000 nodes take ~0.75-1.2 s in
+    // desktop Chromium; the time caps keep slow phones responsive. Guess.
+    analysisNodes: 200000,
+    analysisDepth: 24,
+    analysisMultiPV: 4,
+    analysisMs: 1500,        // in play, before the opponent answers
+    analysisReviewMs: 4000,  // game review runs in the background; the worker watchdog allows 10 s
     // Human prior temperature (cp) at a given strength: T = tA * exp(-s/tB).
-    // 400 → ~255 cp, 1000 → ~125, 1500 → ~70, 2000 → ~38. Chosen so that
+    // 400 → ~281 cp, 1000 → ~139, 1500 → ~77, 2000 → ~43. Chosen so that
     // synthetic players' average centipawn loss tracks published ACPL-by-
-    // rating curves roughly; calibrated in tests/sim.js. Guess until M3.
-    tempA: 600,
+    // rating curves roughly; calibrated in tests/sim.js. Was 600 until the
+    // trained evaluation (D49), which judges losses more sharply; recalibrated
+    // 2026-12-10 (docs/SIMULATIONS.md).
+    tempA: 450,
     tempB: 850,
     tempMin: 12,
     // Natural-move nudges, in log-probability units. Guess.

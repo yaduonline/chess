@@ -3,302 +3,302 @@
  "moves": 13554,
  "classes": {
   "inaccuracy": {
-   "tp": 240,
-   "fp": 843,
-   "fn": 1191,
-   "precision": 0.22160664819944598,
-   "recall": 0.16771488469601678,
-   "flagged": 1083,
+   "tp": 463,
+   "fp": 1086,
+   "fn": 968,
+   "precision": 0.2989025177533893,
+   "recall": 0.32354996505939904,
+   "flagged": 1549,
    "actual": 1431
   },
   "mistake": {
-   "tp": 45,
-   "fp": 232,
-   "fn": 506,
-   "precision": 0.1624548736462094,
-   "recall": 0.08166969147005444,
-   "flagged": 277,
+   "tp": 110,
+   "fp": 412,
+   "fn": 441,
+   "precision": 0.210727969348659,
+   "recall": 0.1996370235934664,
+   "flagged": 522,
    "actual": 551
   },
   "blunder": {
-   "tp": 379,
-   "fp": 191,
-   "fn": 484,
-   "precision": 0.6649122807017543,
-   "recall": 0.4391657010428737,
-   "flagged": 570,
+   "tp": 533,
+   "fp": 214,
+   "fn": 330,
+   "precision": 0.713520749665328,
+   "recall": 0.6176129779837776,
+   "flagged": 747,
    "actual": 863
   }
  },
  "anyError": {
-  "tp": 1197,
-  "fp": 733,
-  "fn": 1648,
-  "precision": 0.6202072538860104,
-  "recall": 0.42073813708260105,
-  "flagged": 1930,
+  "tp": 1902,
+  "fp": 916,
+  "fn": 943,
+  "precision": 0.6749467707594038,
+  "recall": 0.6685413005272408,
+  "flagged": 2818,
   "actual": 2845
  },
  "mistakeOrBlunder": {
-  "tp": 564,
-  "fp": 283,
-  "fn": 850,
-  "precision": 0.6658795749704841,
-  "recall": 0.3988684582743989,
-  "flagged": 847,
+  "tp": 875,
+  "fp": 394,
+  "fn": 539,
+  "precision": 0.6895193065405831,
+  "recall": 0.6188118811881188,
+  "flagged": 1269,
   "actual": 1414
  },
  "missed": {
-  "tp": 57,
-  "fp": 105,
-  "fn": 300,
-  "precision": 0.35185185185185186,
-  "recall": 0.15966386554621848,
-  "flagged": 162,
+  "tp": 128,
+  "fp": 193,
+  "fn": 229,
+  "precision": 0.3987538940809969,
+  "recall": 0.3585434173669468,
+  "flagged": 321,
   "actual": 357
  },
  "costly": {
-  "tp": 683,
-  "fp": 339,
-  "fn": 869,
-  "precision": 0.6682974559686888,
-  "recall": 0.44007731958762886,
-  "flagged": 1022,
+  "tp": 1019,
+  "fp": 597,
+  "fn": 533,
+  "precision": 0.630569306930693,
+  "recall": 0.6565721649484536,
+  "flagged": 1616,
   "actual": 1552
  },
- "blunderLenient": 0.7701754385964912,
- "blunderFalseAlarm": 0.12456140350877193,
+ "blunderLenient": 0.8433734939759037,
+ "blunderFalseAlarm": 0.06693440428380187,
  "confusion": {
   "ok": {
-   "ok": 9976,
-   "inaccuracy": 574,
-   "mistake": 88,
-   "blunder": 71
+   "ok": 9793,
+   "inaccuracy": 752,
+   "mistake": 114,
+   "blunder": 50
   },
   "inaccuracy": {
-   "ok": 1067,
-   "inaccuracy": 240,
-   "mistake": 64,
-   "blunder": 60
+   "ok": 738,
+   "inaccuracy": 463,
+   "mistake": 163,
+   "blunder": 67
   },
   "mistake": {
-   "ok": 306,
-   "inaccuracy": 140,
-   "mistake": 45,
-   "blunder": 60
+   "ok": 143,
+   "inaccuracy": 201,
+   "mistake": 110,
+   "blunder": 97
   },
   "blunder": {
-   "ok": 275,
-   "inaccuracy": 129,
-   "mistake": 80,
-   "blunder": 379
+   "ok": 62,
+   "inaccuracy": 133,
+   "mistake": 135,
+   "blunder": 533
   }
  },
- "bestMatch": 0.4135310609414195,
- "bestTop4": 0.7407407407407407,
+ "bestMatch": 0.5446362697358713,
+ "bestTop4": 0.8677881068319315,
  "bands": {
   "<1200": {
    "moves": 3073,
    "error": {
-    "tp": 422,
-    "fp": 187,
-    "fn": 357,
-    "precision": 0.6929392446633826,
-    "recall": 0.5417201540436457,
-    "flagged": 609,
+    "tp": 597,
+    "fp": 191,
+    "fn": 182,
+    "precision": 0.7576142131979695,
+    "recall": 0.766367137355584,
+    "flagged": 788,
     "actual": 779
    },
    "mistakePlus": {
-    "tp": 228,
-    "fp": 94,
-    "fn": 224,
-    "precision": 0.7080745341614907,
-    "recall": 0.504424778761062,
-    "flagged": 322,
+    "tp": 323,
+    "fp": 112,
+    "fn": 129,
+    "precision": 0.7425287356321839,
+    "recall": 0.7146017699115044,
+    "flagged": 435,
     "actual": 452
    },
    "blunder": {
-    "tp": 167,
-    "fp": 62,
-    "fn": 135,
-    "precision": 0.7292576419213974,
-    "recall": 0.5529801324503312,
-    "flagged": 229,
+    "tp": 208,
+    "fp": 64,
+    "fn": 94,
+    "precision": 0.7647058823529411,
+    "recall": 0.6887417218543046,
+    "flagged": 272,
     "actual": 302
    }
   },
   "1200-1599": {
    "moves": 3417,
    "error": {
-    "tp": 339,
-    "fp": 182,
-    "fn": 437,
-    "precision": 0.6506717850287908,
-    "recall": 0.4368556701030928,
-    "flagged": 521,
+    "tp": 519,
+    "fp": 228,
+    "fn": 257,
+    "precision": 0.6947791164658634,
+    "recall": 0.6688144329896907,
+    "flagged": 747,
     "actual": 776
    },
    "mistakePlus": {
-    "tp": 157,
-    "fp": 77,
-    "fn": 231,
-    "precision": 0.6709401709401709,
-    "recall": 0.40463917525773196,
-    "flagged": 234,
+    "tp": 227,
+    "fp": 96,
+    "fn": 161,
+    "precision": 0.7027863777089783,
+    "recall": 0.5850515463917526,
+    "flagged": 323,
     "actual": 388
    },
    "blunder": {
-    "tp": 98,
-    "fp": 54,
-    "fn": 146,
-    "precision": 0.6447368421052632,
-    "recall": 0.4016393442622951,
-    "flagged": 152,
+    "tp": 137,
+    "fp": 60,
+    "fn": 107,
+    "precision": 0.6954314720812182,
+    "recall": 0.5614754098360656,
+    "flagged": 197,
     "actual": 244
    }
   },
   "1600-1999": {
    "moves": 3331,
    "error": {
-    "tp": 263,
-    "fp": 161,
-    "fn": 391,
-    "precision": 0.6202830188679245,
-    "recall": 0.40214067278287463,
-    "flagged": 424,
+    "tp": 419,
+    "fp": 227,
+    "fn": 235,
+    "precision": 0.6486068111455109,
+    "recall": 0.6406727828746177,
+    "flagged": 646,
     "actual": 654
    },
    "mistakePlus": {
-    "tp": 112,
-    "fp": 53,
-    "fn": 197,
-    "precision": 0.6787878787878788,
-    "recall": 0.36245954692556637,
-    "flagged": 165,
+    "tp": 182,
+    "fp": 84,
+    "fn": 127,
+    "precision": 0.6842105263157895,
+    "recall": 0.5889967637540453,
+    "flagged": 266,
     "actual": 309
    },
    "blunder": {
-    "tp": 74,
-    "fp": 34,
-    "fn": 102,
-    "precision": 0.6851851851851852,
-    "recall": 0.42045454545454547,
-    "flagged": 108,
+    "tp": 114,
+    "fp": 40,
+    "fn": 62,
+    "precision": 0.7402597402597403,
+    "recall": 0.6477272727272727,
+    "flagged": 154,
     "actual": 176
    }
   },
   "2000+": {
    "moves": 3733,
    "error": {
-    "tp": 173,
-    "fp": 203,
-    "fn": 463,
-    "precision": 0.4601063829787234,
-    "recall": 0.2720125786163522,
-    "flagged": 376,
+    "tp": 367,
+    "fp": 270,
+    "fn": 269,
+    "precision": 0.576138147566719,
+    "recall": 0.5770440251572327,
+    "flagged": 637,
     "actual": 636
    },
    "mistakePlus": {
-    "tp": 67,
-    "fp": 59,
-    "fn": 198,
-    "precision": 0.5317460317460317,
-    "recall": 0.2528301886792453,
-    "flagged": 126,
+    "tp": 143,
+    "fp": 102,
+    "fn": 122,
+    "precision": 0.5836734693877551,
+    "recall": 0.539622641509434,
+    "flagged": 245,
     "actual": 265
    },
    "blunder": {
-    "tp": 40,
-    "fp": 41,
-    "fn": 101,
-    "precision": 0.49382716049382713,
-    "recall": 0.28368794326241137,
-    "flagged": 81,
+    "tp": 74,
+    "fp": 50,
+    "fn": 67,
+    "precision": 0.5967741935483871,
+    "recall": 0.524822695035461,
+    "flagged": 124,
     "actual": 141
    }
   }
  },
  "chances": {
   "flagged": {
-   "tp": 1179,
-   "fp": 289,
-   "fn": 2286,
-   "precision": 0.803133514986376,
-   "recall": 0.34025974025974026,
-   "flagged": 1468,
+   "tp": 1257,
+   "fp": 295,
+   "fn": 2208,
+   "precision": 0.8099226804123711,
+   "recall": 0.36277056277056274,
+   "flagged": 1552,
    "actual": 3465
   },
-  "foundAgree": 0.8841961852861036,
-  "missedTrue": 0.6401273885350318,
-  "foundTrue": 0.9506065857885615,
-  "n": 1468,
+  "foundAgree": 0.9059278350515464,
+  "missedTrue": 0.6831955922865014,
+  "foundTrue": 0.9739276703111859,
+  "n": 1552,
   "byConcept": {
    "hanging": {
-    "n": 811,
-    "real": 710,
-    "mate": 19
+    "n": 857,
+    "real": 734,
+    "mate": 11
    },
    "trade": {
-    "n": 175,
-    "real": 153,
+    "n": 157,
+    "real": 139,
     "mate": 2
    },
    "fork": {
-    "n": 141,
-    "real": 116,
-    "mate": 7
-   },
-   "discovered": {
-    "n": 49,
-    "real": 34,
-    "mate": 2
-   },
-   "skewer": {
-    "n": 17,
-    "real": 10,
-    "mate": 4
-   },
-   "mate": {
-    "n": 231,
-    "real": 120,
-    "mate": 231
-   },
-   "pin": {
-    "n": 36,
-    "real": 29,
-    "mate": 3
+    "n": 126,
+    "real": 105,
+    "mate": 1
    },
    "backrank": {
     "n": 8,
     "real": 7,
     "mate": 8
+   },
+   "pin": {
+    "n": 43,
+    "real": 32,
+    "mate": 2
+   },
+   "discovered": {
+    "n": 58,
+    "real": 43,
+    "mate": 0
+   },
+   "mate": {
+    "n": 281,
+    "real": 184,
+    "mate": 276
+   },
+   "skewer": {
+    "n": 22,
+    "real": 13,
+    "mate": 3
    }
   }
  },
  "solve": {
   "<1200": {
    "n": 1349,
-   "solved": 1336
+   "solved": 1343
   },
   "1200-1599": {
    "n": 639,
-   "solved": 622
+   "solved": 637
   },
   "1600-1999": {
    "n": 438,
-   "solved": 396
+   "solved": 429
   },
   "2000-2399": {
    "n": 268,
-   "solved": 199
+   "solved": 256
   },
   "2400+": {
    "n": 113,
-   "solved": 63
+   "solved": 100
   },
   "all": {
    "n": 2807,
-   "solved": 2616
+   "solved": 2765
   }
  },
  "themes": {
@@ -307,17 +307,17 @@
    "n": 409,
    "recallFirst": 0.6577017114914425,
    "recallLine": 0.902200488997555,
-   "gameNames": 0.6136919315403423,
+   "gameNames": 0.6430317848410758,
    "labelled": 333,
    "precision": 0.8078078078078078,
    "instead": {
-    "nothing": 86,
-    "mate": 39,
+    "mate": 40,
     "skewer": 3,
+    "nothing": 85,
     "pin": 5,
-    "hanging": 4,
+    "trade": 2,
     "discovered": 1,
-    "trade": 2
+    "hanging": 4
    }
   },
   "pin": {
@@ -325,13 +325,13 @@
    "n": 346,
    "recallFirst": 0.16473988439306358,
    "recallLine": 0.34971098265895956,
-   "gameNames": 0.12716763005780346,
+   "gameNames": 0.16184971098265896,
    "labelled": 75,
    "precision": 0.76,
    "instead": {
+    "mate": 46,
     "fork": 35,
-    "mate": 45,
-    "nothing": 176,
+    "nothing": 175,
     "hanging": 12,
     "trade": 8,
     "discovered": 12,
@@ -343,13 +343,13 @@
    "n": 316,
    "recallFirst": 0.5316455696202531,
    "recallLine": 0.8354430379746836,
-   "gameNames": 0.5158227848101266,
+   "gameNames": 0.5221518987341772,
    "labelled": 176,
    "precision": 0.9545454545454546,
    "instead": {
     "fork": 7,
-    "pin": 5,
     "nothing": 120,
+    "pin": 5,
     "hanging": 10,
     "trade": 3,
     "discovered": 3
@@ -360,14 +360,14 @@
    "n": 322,
    "recallFirst": 0.6055900621118012,
    "recallLine": 0.6273291925465838,
-   "gameNames": 0.5714285714285714,
+   "gameNames": 0.5869565217391305,
    "labelled": 236,
    "precision": 0.826271186440678,
    "instead": {
     "fork": 10,
     "mate": 61,
-    "pin": 6,
-    "backrank": 50
+    "backrank": 50,
+    "pin": 6
    }
   },
   "discovered": {
@@ -375,16 +375,16 @@
    "n": 332,
    "recallFirst": 0.42771084337349397,
    "recallLine": 0.6234939759036144,
-   "gameNames": 0.37650602409638556,
+   "gameNames": 0.4186746987951807,
    "labelled": 157,
    "precision": 0.9044585987261147,
    "instead": {
-    "fork": 45,
-    "nothing": 103,
     "pin": 2,
-    "mate": 26,
-    "hanging": 6,
+    "fork": 45,
+    "mate": 29,
     "skewer": 5,
+    "nothing": 100,
+    "hanging": 6,
     "trade": 3
    }
   },
@@ -397,38 +397,21 @@
    "labelled": 113,
    "precision": 0.5132743362831859,
    "instead": {
-    "mate": 264,
-    "nothing": 2
+    "mate": 266
    }
   },
   "mate": {
    "theme": "mate",
    "n": 1132,
-   "recallFirst": 0.892226148409894,
+   "recallFirst": 0.9001766784452296,
    "recallLine": 0.9001766784452296,
-   "gameNames": 0.892226148409894,
-   "labelled": 1011,
-   "precision": 0.9990108803165183,
+   "gameNames": 0.9001766784452296,
+   "labelled": 1020,
+   "precision": 0.9990196078431373,
    "instead": {
-    "nothing": 9,
     "backrank": 113
    }
   }
  },
- "unnamed": 0.2436765229782686,
- "deepSearch": {
-  "games": 40,
-  "budget": {
-   "nodes": 600000,
-   "depth": 6
-  },
-  "baseline": {
-   "blunderRecall": 0.51,
-   "errorRecall": 0.45
-  },
-  "deep": {
-   "blunderRecall": 0.53,
-   "errorRecall": 0.48
-  }
- }
+ "unnamed": 0.24047025293908086
 }

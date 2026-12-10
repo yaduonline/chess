@@ -125,3 +125,30 @@ tactic. Defence now separates strengths cleanly (40% → 94%). Opening
 "found" rates stay low at all strengths because the synthetic players have
 no opening knowledge (Maia starts at ply 10); real players will show the
 spread. Castling fires under once a game. Revisit with real records.
+
+## 2026-12-10 — stronger engine (D49): recalibrated temperature
+
+The trained evaluation judges losses more sharply, so the same synthetic
+players measured a higher ACPL than the target curve (calibrate with
+`tempA` 600: 600→174, 1200→102, 1500→85, 1800→63, 2100→39), and flow
+underestimated them (true 1000 → estimate 465, edge +264; true 500 → 351;
+true 1500 → 1180; scores 0.63-0.66 over 16 games).
+
+`tempA` 600 → 450 (`node tests/sim.js calibrate`):
+
+| true strength | 300 | 600 | 900 | 1200 | 1500 | 1800 | 2100 |
+|---|---|---|---|---|---|---|---|
+| measured ACPL | 169 | 147 | 105 | 92 | 64 | 47 | 28 |
+| target ACPL | 189 | 133 | 100 | 77 | 59 | 44 | 32 |
+
+Flow, 24 games per player, target 0.55 (`node tests/sim.js flow 24 --only=S`):
+
+| true strength | estimate after 24 games | edge | score, all | score, 2nd half |
+|---|---|---|---|---|
+| 500 | 463 | −24 | 0.54 | 0.50 |
+| 1000 | 970 | −4 | 0.54 | 0.50 |
+| 1500 | 1539 | +65 | 0.56 | 0.58 |
+
+Estimates land within 40 points of the true strength and the edge stays
+small, closer than the M1 run (where the opponent played far above its
+nominal rating at 1500).

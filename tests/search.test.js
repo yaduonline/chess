@@ -12,7 +12,7 @@
   var tests = {
     'evaluation of the start position is near zero and symmetric': function () {
       var w = S.evaluate(E.newGame());
-      assert.ok(Math.abs(w) < 30, 'start eval ' + w);
+      assert.ok(Math.abs(w) < 50, 'start eval ' + w + ' (a small edge for the side to move is normal)');
       var b = S.evaluate(E.fromFEN('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1'));
       assert.equal(w, b, 'same for either side to move');
     },
@@ -63,6 +63,61 @@
       assert.ok(scored.nodes <= 5100, 'nodes ' + scored.nodes);
       assert.equal(scored.length, 48);
       assert.equal(JSON.stringify(pos), before);
+    },
+
+    'incremental hash keys match keys computed from scratch (perft walk)': function () {
+      var fens = ['r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+        '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3',
+        'n1n5/PPPk4/8/8/8/8/4Kppp/5N1N b - - 0 1'];
+      var checked = 0;
+      function walk(pos, d) {
+        E.legalMoves(pos).forEach(function (m) {
+          var inc = S.hashAfter(pos, m), u = E.makeFast(pos, m), full = S.hashKey(pos);
+          assert.equal(inc.join(), full.join(), E.toFEN(pos));
+          checked++;
+          if (d > 1) walk(pos, d - 1);
+          E.unmake(pos, m, u);
+        });
+      }
+      fens.forEach(function (f) { walk(E.fromFEN(f), 2); });
+      assert.ok(checked > 3000, 'checked ' + checked);
+    },
+
+    'static exchange: a defended pawn costs a knight, an undefended one is free': function () {
+      var pos = E.fromFEN('4k3/8/3p4/4p3/8/5N2/8/4K3 w - - 0 1');
+      var m = E.fromUCI(pos, 'f3e5');
+      assert.equal(S.see(pos, m), 100 - 300);
+      pos = E.fromFEN('4k3/8/8/4p3/8/5N2/8/4K3 w - - 0 1');
+      assert.equal(S.see(pos, E.fromUCI(pos, 'f3e5')), 100);
+    },
+
+    'a search that repeats the game history scores the repetition as a draw': function () {
+      // White is a queen down; shuffling into a third repetition is the
+      // best it can do, and the root move that repeats is scored 0.
+      var pos = E.fromFEN('6k1/5ppp/8/8/8/8/q4PPP/6K1 w - - 0 1');
+      ['g1f1', 'g8f8', 'f1g1', 'f8g8', 'g1f1', 'g8f8'].forEach(function (u) { pos = E.play(pos, u); });
+      var scored = S.scoreMoves(pos, { depth: 3 });
+      var rep = scored.filter(function (s) { return s.uci === 'f1g1'; })[0];
+      assert.equal(rep.score, 0);
+    },
+
+    'multiPV gives exact scores for the top moves and bounds for the rest': function () {
+      var pos = E.fromFEN('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+      S.clearHash();
+      var full = S.scoreMoves(pos, { depth: 3, nodes: 5e6 });
+      S.clearHash();
+      var mp = S.scoreMoves(pos, { depth: 3, nodes: 5e6, multiPV: 3, exact: ['a2a3'] });
+      assert.equal(mp.length, full.length);
+      var a3 = mp.filter(function (s) { return s.uci === 'a2a3'; })[0];
+      assert.ok(a3.score <= mp[0].score, 'a3 scored');
+      // Every bounded move is at most the third best.
+      for (var i = 3; i < mp.length; i++) assert.ok(mp[i].score <= mp[2].score);
+    },
+
+    'the same search twice gives the same answer (hash table kept between calls)': function () {
+      var pos = E.fromFEN('r1b2rk1/2q1bppp/p2p1n2/np2p3/3PP3/5N1P/PPBN1PP1/R1BQR1K1 w - - 0 12');
+      var a = S.bestMove(pos, { depth: 5, nodes: 2e6 }), b = S.bestMove(pos, { depth: 5, nodes: 2e6 });
+      assert.ok(Math.abs(a.score - b.score) < 60, a.score + ' vs ' + b.score);
     },
 
     'stalemate scores zero, a draw is not a loss': function () {

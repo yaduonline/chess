@@ -35,3 +35,4 @@
 - 2026-12-09: share a game (D45): Share on the end card and in review makes a picture (board, result, your move ratings) and a link that replays the game on guavachess.com/replay; the game is in the link, not on a server.
 - 2026-12-09: first game without an account, then sign up (D44).
 - 2026-12-10: coaching benchmark (D48): `tools/bench/` checks move ratings against Stockfish on Lichess games and pattern names against Lichess puzzle themes; results in `docs/BENCHMARK.md`.
+- 2026-12-10: stronger engine (D49): modern search (hash table, PVS, null move, LMR, SEE, multi-PV) and our own small neural evaluation trained on Lichess CC0 evaluations; deeper budget for judging moves; about +340 Elo over the old engine; blunder recall 44% → 62%, error recall 42% → 67% against Stockfish (`docs/BENCHMARK.md`); opponent temperature recalibrated.

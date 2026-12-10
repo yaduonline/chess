@@ -12,9 +12,10 @@ var E = require(W + 'engine.js'), S = require(W + 'search.js'), A = require(W + 
 var args = process.argv.slice(2);
 var opt = function (k, d) { var a = args.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.split('=')[1] : d; };
 var inDir = args[0], outDir = args[1], shard = opt('shard', '0/1').split('/').map(Number);
-var BUDGET = { nodes: +opt('nodes', 600000), depth: +opt('depth', 6) }, maxGames = +opt('games', 40);
+var BUDGET = { nodes: +opt('nodes', 600000), depth: +opt('depth', 6), multiPV: +opt('multipv', 0) }, maxGames = +opt('games', 40);
+if (opt('hce', 0) === '1') S.setNeural(false);
 var raw = S.scoreMoves, memo = { fen: null, r: null };
-S.scoreMoves = function (pos) { var f = E.toFEN(pos); if (memo.fen !== f) memo = { fen: f, r: raw(pos, BUDGET) }; return memo.r; };
+S.scoreMoves = function (pos, b) { var f = E.toFEN(pos); if (memo.fen !== f) memo = { fen: f, r: raw(pos, { nodes: BUDGET.nodes, depth: BUDGET.depth, multiPV: BUDGET.multiPV, exact: (b && b.exact) || [] }) }; return memo.r; };
 
 fs.mkdirSync(outDir, { recursive: true });
 var games = [];

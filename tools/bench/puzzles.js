@@ -20,8 +20,8 @@ var M = require(W + 'mentor.js'), T = require(W + 'turn.js');
 
 var args = process.argv.slice(2);
 var opt = function (k, d) { var a = args.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.split('=')[1] : d; };
-var per = +opt('per', 300), nRandom = +opt('random', 600);
-var BUDGET = { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth };
+var per = +opt('per', 300), nRandom = +opt('random', 600), shard = opt('shard', '0/1').split('/').map(Number);
+var BUDGET = T.analysisBudget(false);   // the game's budget for judging moves, untimed (D49)
 
 // Guava concept → Lichess theme(s) that mean the same thing.
 var MAP = {
@@ -46,6 +46,7 @@ for (var j = 0; j < nRandom; j++) { var r = rows[r0 + j * stride]; if (r && !pic
 
 var out = [], t0 = Date.now();
 chosen.forEach(function (p, n) {
+  if (n % shard[1] !== shard[0]) return;
   var pos = E.play(E.fromFEN(p.fen), p.moves[0]);
   var sol = p.moves[1], scored = S.scoreMoves(pos, BUDGET);
   var hit = scored.filter(function (x) { return x.uci === sol; })[0];

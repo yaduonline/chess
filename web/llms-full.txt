@@ -226,7 +226,7 @@ Yes. Every game you play on Guava Chess can be reviewed as often as you like, wi
 
 ### Which engine rates the moves?
 
-Guava Chess's own small search engine, an alpha-beta search written for this game, running on your device. Pattern detectors then name what happened, such as a fork or a loose piece. It is not Stockfish and not a large language model.
+Guava Chess's own small search engine, an alpha-beta search written for this game, running on your device. It judges positions with a small neural network we trained on positions from Lichess's free, public database of evaluations. Pattern detectors then name what happened, such as a fork or a loose piece. It is not Stockfish and not a large language model.
 
 ### Can I review a game I played somewhere else?
 
@@ -376,7 +376,7 @@ At a glance
 
 - Plays on: Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.
 
-- Opponent: Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava's own small search engine, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.
+- Opponent: Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava's own small search engine with a small evaluation network we trained on Lichess's public position evaluations, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.
 
 - Levels: Beginner to around 2000, chosen automatically from how you play.
 

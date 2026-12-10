@@ -32,7 +32,10 @@ node tools/bench/sample-games.js /tmp/bench/games-head.pgn 50 > /tmp/bench/games
 for i in 0 1 2 3; do   # one process per core; about 25 minutes on 4 cores
   STOCKFISH=$(which stockfish) node tools/bench/games.js /tmp/bench/games.jsonl /tmp/bench/out --depth=14 --shard=$i/4 &
 done; wait
-node tools/bench/puzzles.js /tmp/bench/puzzles-head.csv /tmp/bench/puzzles-out.json   # about 12 minutes
+for i in 0 1 2 3; do   # about 30 minutes on 4 cores at the D49 budget
+  node tools/bench/puzzles.js /tmp/bench/puzzles-head.csv /tmp/bench/puz$i.json --shard=$i/4 &
+done; wait
+node tools/bench/merge-puzzles.js /tmp/bench/puzzles-out.json /tmp/bench/puz?.json
 node tools/bench/report.js /tmp/bench/out /tmp/bench/puzzles-out.json tools/bench/results.json
 ```
 
@@ -49,4 +52,9 @@ last run that `docs/BENCHMARK.md` reports.
   records what Guava calls them.
 - `report.js` turns the runs into the tables in `docs/BENCHMARK.md`.
 - `rerate.js` reruns only Guava's side with another search budget, reusing
-  Stockfish's saved verdicts.
+  Stockfish's saved verdicts (`--multipv=4` matches the game; `--hce=1`
+  uses the hand-written evaluation).
+- `ceiling.js` puts Stockfish at a low depth in Guava's place: a reference
+  for how far any phone-sized engine can agree with depth 14.
+- `match.js` plays two versions of the engine against each other (Elo).
+- `merge-puzzles.js` joins sharded `puzzles.js` runs.

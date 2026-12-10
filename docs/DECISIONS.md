@@ -557,3 +557,59 @@ rated private beta (both still planned, and better at judging whether the
 explanations help); Lichess's own `%eval` comments (too few games carry
 them). _Revisit_ after any change to `web/analysis.js`, `web/concepts.js`
 or the search budget: rerun and update the numbers.
+
+**D49. A stronger engine of our own: modern search and a trained
+evaluation.** Yadnyesh, 2026-12-10, after the D48 benchmark: make the
+engine stronger rather than hide or soften the move labels. The benchmark
+showed the gap was mostly evaluation (5x the nodes barely helped).
+Options surveyed:
+- *An existing permissive engine.* Lozza (pure JavaScript, NNUE trained on
+  self-play) is the only strong one that fits "no WASM, runs in a web
+  view"; its licence is an informal "feel free to use as you like", not a
+  standard licence, which is weak footing for a paid app, and it would
+  replace rather than grow our code. Viridithas moved to AGPL after 20.0;
+  Stockfish, Leela and Maia-1/3 are GPL/AGPL (D3). Not taken.
+- *Search only* (transposition table, PVS, null move, LMR, SEE). Done as
+  step 1; worth +11 points of blunder recall on its own.
+- *A small NNUE we train ourselves* on the Lichess evaluation database.
+  Done as step 2; the bigger gain.
+
+Chosen: both, all our own code. `web/search.js` gains the search pieces
+(numbers from the Chess Programming Wiki, in `SEARCH`) and a multi-PV mode
+that scores the best 4 moves and the move played exactly and bounds the
+rest, so review searches go 2-3 plies deeper for the same nodes.
+`web/nnue.js` is a 768→128×2→1 network (squared clipped ReLU) with
+incremental updates; weights in `web/nnue-weights.js` (198 KB, base64 so the
+game still opens from disk); the hand-written evaluation stays as the
+fallback and for the threat probe in `principles.js` (a trained
+evaluation already counts a threat when "standing still", so the probe
+would miss it).
+
+Training data and licence: 6.4 million quiet positions from the first 12
+million lines of `lichess_db_eval.jsonl.zst`, which Lichess releases under
+CC0 ("use them for research, commercial purpose, publication, anything you
+like"). The scores were computed by Stockfish in Lichess users' browsers;
+they are facts about positions, not Stockfish's code or network, and CC0
+waives any rights Lichess holds in the collection. No GPL code or weights
+are in the repo or the apps, so D3 and D20 hold. Recipe:
+`tools/nnue/README.md`.
+
+Move judging now has its own budget (`mentor.js` `analysisNodes` 200,000,
+depth 24, best 4 exact, 1.5 s cap on slow devices) for the player's move,
+named chances and game review; the opponent's own move choice keeps
+`searchNodes`/`searchDepth`.
+
+Results (`docs/BENCHMARK.md`, 200 games): blunder recall 44% → 62%,
+precision 66% → 71%; any-error recall 42% → 67%; inaccuracy precision
+22% → 30%, mistake 16% → 21%; best move equals Stockfish's 41% → 54%.
+For scale, Stockfish itself at depth 8 scores 42% and 32% on inaccuracy
+and mistake precision against depth 14: the single-tier labels sit on fine
+margins that no phone-sized search will match exactly.
+The site pages that say what the AI is (D47) now also say the search
+judges positions with a small network we trained on Lichess's public
+evaluations. The adaptive opponent's human-prior temperature `tempA` went
+600 → 450 so synthetic players' loss, now measured by a sharper judge,
+tracks the target curve again (docs/SIMULATIONS.md).
+_Revisit_ if a larger network or more data (the database has 400 million
+positions) moves the benchmark further at an acceptable phone speed, or if
+Lichess changes the database licence.

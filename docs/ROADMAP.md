@@ -84,6 +84,15 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
   `ChessCurriculum.live()`. Order: opening principles, defence, split
   tactics, basic endings, strategy terms.
 
+## M10 — Learned coaching (D49, proposed 2026-12-10)
+- [ ] Stage 0: Lichess study, does meeting a pattern predict finding it
+  later? Calibrates the simulated student. Runs on Yadnyesh's Mac, ~1 day.
+- [ ] Stage 1: chance model (will this player find this chance) replaces the
+  fixed bait window.
+- [ ] Stage 2: simulated-student bench comparing coaches.
+- [ ] Stage 3 (optional): learned focus choice; distil planner to one net.
+- [ ] Stage 4: real-player check against matched Lichess players.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.
 - [x] Findable (D44): static pages for search and AI assistants, Open Graph

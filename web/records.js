@@ -16,7 +16,9 @@
  *     met: [names]                         // shortlist patterns the player met
  *     result: '1-0'|'0-1'|'1/2-1/2'|null, reason, score (0..1), abandoned,
  *     plies: [{ i, loss, best, of, opp? }]  // the player's scored moves
- *     bait: [ply index...] }                // opponent moves chosen as bait
+ *     bait: [ply index...],                 // opponent moves chosen as bait
+ *     external: { site, gid, url, white, black, whiteElo, blackElo,
+ *                 timeControl, imported } }   // only for imported games (D51)
  *
  * Profiles made before records existed keep their old totals as `base`, and
  * the fold starts from there.
@@ -112,6 +114,7 @@
   // of a game. An abandoned game counts only as a gentle loss for flow.
   function apply(profile, rec) {
     var p = profile;
+    if (rec.external) return applyExternal(p, rec);
     var met = rec.met || [];
     if (rec.abandoned) {
       p = L.recordResult(p, 0.25);
@@ -129,6 +132,26 @@
     if (met.length) p.lastFocus = met.slice();
     else if (rec.focus && !(rec.met && rec.met.length)) p.lastFocus = rec.focus;
     return p;
+  }
+
+  // A game played elsewhere (D51): its moves and chances teach the profile
+  // at a lower weight; its result and the focus stay out, because the flow
+  // dial and the shortlist are about games against our opponent.
+  function applyExternal(profile, rec) {
+    var D = L.DEFAULTS, w = D.externalWeight;
+    var moveOpts = { moveWeight: D.moveWeight * w, firstMoveWeight: D.firstMoveWeight * w };
+    var oppOpts = { conceptK: D.conceptK * w, conceptKEarly: D.conceptKEarly * w };
+    var p = profile, start = p.strength;
+    rec.plies.forEach(function (x) { p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of }, moveOpts); });
+    // The same per-game cap and chance filter as a game here (D50).
+    p = L.capGame(p, start);
+    var caps = rec.plies.some(function (x) { return x.opp; }) ? captureSquares(rec) : [];
+    rec.plies.forEach(function (x) { if (x.opp && counts(x, caps)) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, oppOpts, rec.ended); });
+    rec.plies.forEach(function (x) { (x.prin || []).forEach(function (o) { p = L.recordOpportunity(p, o.concept, o.difficulty, o.found, oppOpts, rec.ended); }); });
+    var out = {};
+    Object.keys(p).forEach(function (k) { out[k] = p[k]; });
+    out.imported = (profile.imported || 0) + 1;
+    return out;
   }
 
   function byEnd(a, b) { return (a.ended - b.ended) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }

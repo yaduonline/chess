@@ -746,8 +746,12 @@
     body.innerHTML = '';
     body.className = 'rep';
     var rep = Rep.build(p, store.records);
+    var imp = el('p', 'muted'), ib = el('button', 'link', 'Import your games from Lichess, Chess.com or a PGN file');
+    ib.type = 'button'; ib.onclick = openImport; imp.appendChild(ib);
     if (!rep.games) {
       body.appendChild(el('p', 'muted', 'Finish a game and this page starts filling in: how you play in each phase, the patterns you find and miss, and why the game gives you the chances it does.'));
+      imp.insertBefore(document.createTextNode('Played elsewhere? '), ib);
+      body.appendChild(imp);
       return;
     }
     // Two columns on a wide screen (.cols): level and phases, then patterns and games.
@@ -807,8 +811,10 @@
     rep.evidence.slice(0, 15).forEach(function (ev) {
       var li = el('li'), t = el('div', 't');
       var d = new Date(ev.when);
-      t.appendChild(el('b', null, (RESULT[ev.score] || 'Unfinished') + ' in ' + ev.moves + ' moves'));
-      t.appendChild(el('span', 'muted', d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + (ev.device ? ' · ' + ev.device : '')));
+      var x = ev.external, vs = x ? ' vs ' + (ev.record.player === E.WHITE ? x.black : x.white) : '';
+      t.appendChild(el('b', null, (RESULT[ev.score] || (x ? 'Played' : 'Unfinished')) + vs + ' in ' + ev.moves + ' moves'));
+      t.appendChild(el('span', 'muted', d.toLocaleDateString([], { month: 'short', day: 'numeric', year: x && d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }) +
+        (x ? ' · ' + (SITE[x.site] || 'imported') : ev.device ? ' · ' + ev.device : '')));
       if (ev.record.moves && ev.record.moves.length) {
         var b = el('button', 'btn', 'Review');
         b.onclick = function () { openReview(ev.record, { at: 'key', done: openProgress }); };
@@ -821,6 +827,8 @@
       gl.appendChild(li);
     });
     colB.appendChild(gl);
+    if (rep.imported) imp.insertBefore(document.createTextNode(rep.imported + ' of these games came from other sites. '), ib);
+    colB.appendChild(imp);
     body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
   }
 
@@ -833,6 +841,183 @@
   window.addEventListener('popstate', function () {
     if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
   });
+
+  // ---------- importing games from other sites (D51, import.js) ----------
+
+  // store.imports: { queue: [items], done, failed, total, names: { lichess, chesscom } }.
+  // The queue survives a reload; judging resumes where it stopped.
+  var IM = window.ChessImport, impWorker = null, impBusy = false, impNow = null, impMsg = '', impPick = null;
+  var SITE = { lichess: 'Lichess', 'chess.com': 'Chess.com' };
+
+  function imports() {
+    if (!store.imports) store.imports = { queue: [], done: 0, failed: 0, total: 0, names: {} };
+    return store.imports;
+  }
+  function haveIds() {
+    var have = {};
+    store.records.forEach(function (r) { have[r.id] = 1; });
+    imports().queue.forEach(function (x) { have[x.id] = 1; });
+    return have;
+  }
+  function enqueue(games, name, cap, from) {
+    var im = imports(), r = IM.prepare(games, name, haveIds());
+    var items = r.items.sort(function (a, b) { return (b.info.ended || 0) - (a.info.ended || 0); });
+    var extra = items.length > cap ? items.length - cap : 0;
+    items = items.slice(0, cap);
+    if (!im.queue.length) { im.done = 0; im.failed = 0; im.total = 0; }
+    im.queue = im.queue.concat(items); im.total += items.length;
+    var sk = r.skipped, parts = [];
+    if (sk['already in']) parts.push(sk['already in'] + ' already here');
+    if (sk.bullet) parts.push(sk.bullet + ' bullet');
+    if (sk['too short']) parts.push(sk['too short'] + ' too short');
+    if (sk.variant) parts.push(sk.variant + ' variants');
+    if (sk['not yours']) parts.push(sk['not yours'] + ' not played by ' + name);
+    if (sk.unreadable) parts.push(sk.unreadable + ' unreadable');
+    if (extra) parts.push(extra + ' older ones (we take the newest ' + cap + ')');
+    impMsg = (items.length ? 'Found ' + items.length + ' new game' + (items.length === 1 ? '' : 's') + ' from ' + from + '.' : 'No new games to import from ' + from + '.') +
+      (parts.length ? ' Skipped: ' + parts.join(', ') + '.' : '');
+    save();
+    renderImport();
+    pumpImport();
+  }
+
+  function finishItem(rec, err) {
+    var im = imports();
+    im.queue.shift();
+    impBusy = false; impNow = null;
+    if (rec && !store.records.some(function (r) { return r.id === rec.id; })) {
+      ensureProfile();
+      var p = profile();
+      rec.profile = p.id;
+      store.records.push(rec);
+      store.profiles[p.id] = R.rebuild(R.identityOf(p), store.records);
+      im.done++;
+      if (store.account) syncSoon();
+    } else if (err) { im.failed++; diag('import', { e: String(err).slice(0, 80) }); }
+    save();
+    renderImport();
+    if ($('progressCard').classList.contains('open')) renderProgress();
+    setTimeout(pumpImport, 30);
+  }
+
+  function pumpImport() {
+    var im = store.imports;
+    if (impBusy || !im || !im.queue.length) return;
+    ensureProfile();
+    var item = im.queue[0], pid = profile().id;
+    impBusy = true; impNow = { ply: 0, of: item.moves.length };
+    if (impWorker === null) {
+      try { impWorker = new Worker('import-worker.js'); impWorker.onmessage = onImpMsg; impWorker.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); impWorker.terminate(); impWorker = false; if (impBusy) mainThreadImport(im.queue[0], profile().id); }; }
+      catch (e) { impWorker = false; }
+    }
+    if (impWorker) impWorker.postMessage({ id: item.id, item: item, profile: pid });
+    else mainThreadImport(item, pid);
+  }
+  function onImpMsg(e) {
+    var d = e.data, im = store.imports;
+    if (!im || !im.queue.length || d.id !== im.queue[0].id) return;
+    if (d.record) finishItem(d.record);
+    else if (d.error) finishItem(null, d.error);
+    else { impNow = { ply: d.ply, of: d.of }; renderImportStatus(); }
+  }
+  // No worker (opened from disk): one move at a time between frames, and
+  // never while the opponent is thinking.
+  function mainThreadImport(item, pid) {
+    var a;
+    try { a = IM.analyser(item, pid); } catch (e) { finishItem(null, e && e.message || e); return; }
+    (function tick() {
+      if (busy) { setTimeout(tick, 200); return; }
+      var done;
+      try { done = a.step(); } catch (e) { finishItem(null, e && e.message || e); return; }
+      impNow = { ply: a.ply(), of: item.moves.length }; renderImportStatus();
+      if (done) finishItem(a.record()); else setTimeout(tick, 15);
+    })();
+  }
+
+  function renderImportStatus() {
+    var box = $('impStatus');
+    if (!box) return;
+    box.innerHTML = '';
+    if (impMsg) box.appendChild(el('p', null, impMsg));
+    var im = store.imports;
+    if (im && im.queue.length) {
+      var n = im.total - im.queue.length + 1, frac = impNow && impNow.of ? impNow.ply / impNow.of : 0;
+      var x = im.queue[0].info;
+      box.appendChild(el('p', null, 'Checking game ' + n + ' of ' + im.total + ': ' + x.white + ' vs ' + x.black + '. You can keep playing; it carries on in the background.'));
+      var m = el('span', 'meter'), f = el('i');
+      f.style.width = Math.round(((n - 1 + frac) / im.total) * 100) + '%';
+      m.appendChild(f); box.appendChild(m);
+      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-valuemin', '0'); m.setAttribute('aria-valuemax', String(im.total)); m.setAttribute('aria-valuenow', String(n - 1));
+    } else if (im && im.total) {
+      box.appendChild(el('p', null, 'Done: ' + im.done + ' game' + (im.done === 1 ? '' : 's') + ' added' + (im.failed ? ', ' + im.failed + ' could not be read' : '') + '. Your progress now includes them.'));
+      var b = el('button', 'btn', 'See your progress');
+      b.type = 'button'; b.onclick = openProgress; box.appendChild(b);
+    }
+    if (impPick) {
+      var row = el('div', 'row left'), lab = el('label', null, 'Which player is you? ');
+      var sel = document.createElement('select');
+      impPick.names.slice(0, 12).forEach(function (n) { var o = document.createElement('option'); o.value = n.name; o.textContent = n.name + ' (' + n.n + ' game' + (n.n === 1 ? '' : 's') + ')'; sel.appendChild(o); });
+      lab.appendChild(sel); row.appendChild(lab);
+      var go = el('button', 'btn primary', 'Import');
+      go.type = 'button';
+      go.onclick = function () { var g = impPick.games; impPick = null; enqueue(g, sel.value, IM.CFG.maxFileGames, 'your file'); };
+      row.appendChild(go); box.appendChild(row);
+    }
+  }
+  function renderImport() {
+    var im = imports();
+    if (document.activeElement !== $('impLi') && !$('impLi').value) $('impLi').value = im.names.lichess || '';
+    if (document.activeElement !== $('impCc') && !$('impCc').value) $('impCc').value = im.names.chesscom || '';
+    renderImportStatus();
+  }
+  function openImport() { renderImport(); openCard('importCard'); }
+
+  function siteFail(site, r) {
+    if (r && r.status === 404) return 'No ' + site + ' player has that username.';
+    if (r && r.status === 429) return site + ' asked us to wait. Try again in a minute.';
+    return 'Could not reach ' + site + '. Check the connection, or download your games there as a PGN file and choose it below.';
+  }
+  function cleanName(v) { return String(v || '').trim().replace(/^@/, ''); }
+  function fromLichess(user) {
+    imports().names.lichess = user; save();
+    impMsg = 'Asking Lichess for your games…'; renderImportStatus();
+    fetch(IM.lichessUrl(user), { headers: { Accept: 'application/x-chess-pgn' } }).then(function (r) {
+      if (!r.ok) throw r;
+      return r.text();
+    }).then(function (t) { enqueue(IM.parse(t), user, IM.CFG.maxGames, 'Lichess'); }, function (r) { impMsg = siteFail('Lichess', r); renderImportStatus(); });
+  }
+  function fromChesscom(user) {
+    imports().names.chesscom = user; save();
+    impMsg = 'Asking Chess.com for your games…'; renderImportStatus();
+    fetch(IM.chesscomArchivesUrl(user)).then(function (r) {
+      if (!r.ok) throw r;
+      return r.json();
+    }).then(function (j) {
+      var months = IM.chesscomMonths(j), games = [], have = haveIds();
+      // Newest months first, until there are enough games worth importing.
+      function next() {
+        var enough = IM.prepare(games, user, have).items.length >= IM.CFG.maxGames;
+        if (!months.length || enough) { enqueue(games, user, IM.CFG.maxGames, 'Chess.com'); return; }
+        fetch(months.shift()).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (m) {
+          IM.chesscomPgns(m).forEach(function (pgn) { games = games.concat(IM.parse(pgn)); });
+          next();
+        }, function (r) { if (games.length) enqueue(games, user, IM.CFG.maxGames, 'Chess.com'); else { impMsg = siteFail('Chess.com', r); renderImportStatus(); } });
+      }
+      next();
+    }, function (r) { impMsg = siteFail('Chess.com', r); renderImportStatus(); });
+  }
+  function fromText(text) {
+    var games = IM.parse(text).filter(function (g) { return g.moves.length; });
+    if (!games.length) { impMsg = 'No games found. A PGN game has tags like [White "…"] and moves like 1. e4 e5.'; impPick = null; renderImportStatus(); return; }
+    var names = IM.names(games), me = (profile() && profile().name || '').toLowerCase();
+    var known = [imports().names.lichess, imports().names.chesscom, store.account && store.account.username].filter(Boolean).map(function (x) { return x.toLowerCase(); });
+    var sure = names.filter(function (n) { return known.indexOf(n.name.toLowerCase()) >= 0 || n.name.toLowerCase() === me; })[0];
+    // You are in every game of your own file: take that name without asking.
+    if (!sure && names.length && names[0].n === games.length && (names.length < 2 || names[1].n < games.length)) sure = names[0];
+    impMsg = '';
+    if (sure) { impPick = null; enqueue(games, sure.name, IM.CFG.maxFileGames, 'your file'); }
+    else { impPick = { games: games, names: names }; impMsg = 'Found ' + games.length + ' game' + (games.length === 1 ? '' : 's') + '.'; renderImportStatus(); }
+  }
 
   function moveLabel(p) { return p.fullmove + (p.turn === E.BLACK ? '…' : '.'); }
 
@@ -855,7 +1040,7 @@
       return v;
     }
     var prev = replay.P[k - 1], uci = rec.moves[k - 1], c = classOf(k - 1), e = a.list[k - 1];
-    var who = prev.turn === rec.player ? 'You' : 'Guava';
+    var who = prev.turn === rec.player ? 'You' : (rec.external && IM.opponentName(rec)) || 'Guava';
     v.msg = 'Move ' + moveLabel(prev) + ' ' + who + ' played ' + replay.sans[k - 1] + '.';
     if (c) {
       var info = A.CLASSES[c], m = E.fromUCI(prev, uci);
@@ -1364,7 +1549,8 @@
   function needsAccount() {
     if (!canAccount) return false;
     if (store.account) return !store.account.username;
-    return !!store.guestDone || (store.records || []).length > 0;
+    // Imported games (D51) are not games played here.
+    return !!store.guestDone || (store.records || []).some(function (r) { return !r.external; });
   }
   var welcomeMode = 'create', welcomeMsg = '', checkTimer = 0, checkSeq = 0;
 
@@ -1470,8 +1656,9 @@
       setTimeout(function () { ci.focus(); }, 0);
       return;
     }
-    body.appendChild(el('h2', null, store.records.length ? 'Create your account to keep playing' : 'Create your account'));
-    if (store.records.length && !welcomeMsg) body.appendChild(p('Your first game was on the house. An account keeps your games, your progress and your opponent, which has been learning how you play, on every device.', 'muted'));
+    var playedHere = store.records.some(function (r) { return !r.external; });
+    body.appendChild(el('h2', null, playedHere ? 'Create your account to keep playing' : 'Create your account'));
+    if (playedHere && !welcomeMsg) body.appendChild(p('Your first game was on the house. An account keeps your games, your progress and your opponent, which has been learning how you play, on every device.', 'muted'));
     var g = usernameField(body, '', function (st) { create.disabled = !st.ok; });
     var create = button('Create account', function () {
       var n = g.input.value.trim();
@@ -1623,6 +1810,22 @@
   $('progressBtn').onclick = openProgress;
   $('endProgress').onclick = openProgress;
   $('closeProgress').onclick = closeCards;
+  $('mImport').onclick = openImport;
+  $('closeImport').onclick = closeCards;
+  $('impLiForm').onsubmit = function (e) { e.preventDefault(); var u = cleanName($('impLi').value); if (u) fromLichess(u); };
+  $('impCcForm').onsubmit = function (e) { e.preventDefault(); var u = cleanName($('impCc').value); if (u) fromChesscom(u); };
+  $('impRead').onclick = function () { if ($('impText').value.trim()) fromText($('impText').value); };
+  $('impFile').onchange = function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    if (f.size > IM.CFG.maxFileBytes) { impMsg = 'That file is too big (over ' + Math.round(IM.CFG.maxFileBytes / 1048576) + ' MB). Export fewer games and try again.'; renderImportStatus(); return; }
+    var fr = new FileReader();
+    fr.onload = function () { fromText(String(fr.result || '')); };
+    fr.onerror = function () { impMsg = 'Could not read that file.'; renderImportStatus(); };
+    fr.readAsText(f);
+  };
+  setTimeout(pumpImport, 1500);   // resume an import a reload interrupted
   $('rFirst').onclick = function () { go('first'); };
   $('rPrev').onclick = function () { go('prev'); };
   $('rNext').onclick = function () { go('next'); };
@@ -1669,7 +1872,7 @@
       $('endTitle').textContent = store.game.over.score === 1 ? 'You won!' : store.game.over.score === 0 ? 'Guava won' : 'Draw';
       $('endText').textContent = 'Ready for another?';
       endArt(store.game.over.score, store.game.player);
-      var lastRec = store.records[store.records.length - 1];
+      var lastRec = store.records.filter(function (r) { return !r.external; }).pop();
       endRec = lastRec && lastRec.moves && lastRec.moves.length ? lastRec : null;
       $('endShare').style.display = endRec ? '' : 'none';
       if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { openReview(lastRec, { at: 'key', done: function () { openCard('endCard'); } }); };

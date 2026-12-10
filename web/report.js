@@ -13,7 +13,8 @@
  *     skills: [{ id, name, family, seen, found, recentSeen, recentFound,
  *                rating, difficulty, status, note }],
  *     working: [{ id, name, sentence }],   what the brain is aiming at
- *     evidence: [{ id, when, result, moves, device, moments: [...] }]
+ *     imported,                          games among them from other sites (D51)
+ *     evidence: [{ id, when, result, moves, device, external, moments: [...] }]
  *   }
  *
  * Methods (cited, as D30 asks):
@@ -99,6 +100,7 @@
       if (losses.length >= 5) perGame.push(mean(losses));
       return {
         id: rec.id, when: rec.ended, result: rec.result, score: rec.score, reason: rec.reason, device: rec.device,
+        external: rec.external || null,   // imported from another site (D51)
         moves: Math.ceil((rec.moves || []).length / 2), acpl: losses.length ? Math.round(mean(losses)) : null,
         bait: (rec.bait || []).map(moveNo), moments: moments, record: rec,
         // Where a replay starts: the first tactic chance, else the first moment.
@@ -129,8 +131,10 @@
 
     var skills = skillsOf(profile, recent, cfg);
     return {
-      games: mine.length, moves: all.length, rating: rating, phases: phases, skills: skills,
-      working: working(profile, mine[mine.length - 1] || null), evidence: evidence
+      games: mine.length, imported: mine.filter(function (r) { return r.external; }).length,
+      moves: all.length, rating: rating, phases: phases, skills: skills,
+      // What the brain chose: games played here only (imports have no shortlist).
+      working: working(profile, mine.filter(function (r) { return !r.external; }).pop() || null), evidence: evidence
     };
   }
 

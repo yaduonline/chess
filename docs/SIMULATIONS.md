@@ -183,3 +183,27 @@ positions, against a shortlist that was the whole catalogue. Counted
 honestly, a game meets about one shortlist pattern, and bait adds little:
 the next lever is stronger baiting (a bigger bait search and weight),
 tuned against this run.
+
+## 2026-12-10 — imported games (D51): `externalWeight`
+
+`node tests/sim.js import 20` (after D50's per-game cap and chance filter):
+a synthetic player imports 20 games played at one strength elsewhere, then
+plays 8 games here at 1200. Estimates (learner strength) by weight:
+
+| elsewhere → here | weight | after 20 imported | +2 here | +8 here |
+|---|---|---|---|---|
+| 900 → 1200 | 0.25 | 841 | 1106 | 1299 |
+| 900 → 1200 | 0.5 | 845 | 1109 | 1299 |
+| 900 → 1200 | 1 | 929 | 1160 | 1300 |
+| 1200 → 1200 | 0.25 | 1222 | 1261 | 1301 |
+| 1200 → 1200 | 0.5 | 1287 | 1276 | 1301 |
+| 1200 → 1200 | 1 | 1306 | 1280 | 1301 |
+
+Twenty imported games give a new player a real starting level at any
+weight. With the per-game cap (150), games here take over in about eight
+games whatever the weight, so a player who is weaker on the clock
+elsewhere is not held down for long. The weight mostly sets how hard each
+imported chance moves a pattern's rating; 0.5 keeps imports from
+outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
+a true 1200 is the estimator's bias with these synthetic players,
+unchanged by imports.)

@@ -73,7 +73,12 @@
     // them in random order (D50). 3 matches chancesPerGame.
     shortlistSize: 3,
     focusRepeat: 0.3,
-    focusFloor: 0.02          // every concept keeps a small chance
+    focusFloor: 0.02,         // every concept keeps a small chance
+    // Games imported from other sites (D51) count at this fraction of a
+    // game played here: mostly timed (blitz moves are sloppier than
+    // untimed ones), judged at a smaller budget, and against people the
+    // flow dial never saw. Guess; tests/sim.js import shows the effect.
+    externalWeight: 0.5
   };
 
   function newProfile(name, opts) {

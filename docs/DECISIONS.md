@@ -759,8 +759,36 @@ Yadnyesh asked for all the competitor-review recommendations, which
 include real steering (2026-12-10).
 _Revisit_ to reach 2–3 distinct patterns a game: that needs baits planned
 two moves ahead, or rotating the target pattern once one has come up.
+**D55. Level history from the records; an owner-only admin page.**
+Yadnyesh asked for an admin view (players, games per player, projected
+Elo) and a graph of Elo against games played (2026-12-10). Neither
+existed: the card recomputed one estimate from the last 30 games.
+- History is derived, not stored: `report.js history()` replays the same
+  estimate after each finished game (trailing window of 30, same curve and
+  range as the card; its last point equals the card). So every past game
+  is graphed with no migration, and every device agrees (D28). Alternative,
+  a table of stored estimates, would have started empty and could drift
+  from the card when the curve is retuned.
+- New records also carry `elo` (the level after that game), so the server
+  can show a player's level without running chess code (CLAUDE.md: no
+  chess on servers) and with no schema change. It is a number the records
+  already imply; nothing new about the player leaves the device. For games
+  from before this, the admin page works the level out from the records in
+  the browser. (A current-level column on `accounts`, sent with sync, was
+  dropped: it needed a production migration for no extra information.)
+- Admin: `GET /api/admin` and `/api/admin/player`, allowed only for account
+  ids in the `ADMINS` var (the owner's account). Ids, not usernames: a
+  username can be given up and taken by someone else. The page is static
+  (`admin.html`, noindex, not in the sitemap) and uses the session already
+  signed in on that browser; the data is behind the API check.
+- The graph is SVG built in report.js (no DOM, tested in Node) and styled
+  by theme tokens through classes, so it follows Light/Dark/Auto with no
+  redraw; a reading line follows pointer, touch and arrow keys.
+_Revisit_ when there are enough players that the admin query (subqueries
+per account over record JSON) gets slow: then add counts to `accounts` on
+sync. When the Maia-match rating method lands (D36), graph both.
 
-**D55. Measure the steering against a plain bot before claiming it helps.**
+**D56. Measure the steering against a plain bot before claiming it helps.**
 The competitor review's third recommendation was to prove the steering
 with a number; no competitor publishes a learning result. `tests/gain.js`
 plays a synthetic student with its own weak patterns against the same

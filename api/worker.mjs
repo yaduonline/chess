@@ -19,6 +19,8 @@
  *   POST /api/name              { name }            → { account } (rename)
  *   POST /api/logout
  *   DELETE /api/account                             (deletes everything)
+ *   GET  /api/admin                                 → players, games and levels (owner only, D55)
+ *   GET  /api/admin/player?u=username               → { name, identity, records } (owner only, D55)
  *
  * Passkeys are verified with WebCrypto only: browsers hand us the public
  * key as SubjectPublicKeyInfo (AuthenticatorAttestationResponse
@@ -356,6 +358,51 @@ async function sync(env, a, req) {
   };
 }
 
+// ---------- admin (D55) ----------
+// Only the accounts listed in env.ADMINS (account ids, not usernames: a
+// username can be given up and taken by someone else) may read this.
+function isAdmin(env, a) {
+  return String(env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean).indexOf(a.id) >= 0;
+}
+
+async function admin(env, a) {
+  if (!isAdmin(env, a)) fail(403, 'not allowed');
+  const rows = await env.DB.prepare(
+    "SELECT a.id, a.name, a.handle, a.created, " +
+    // The level after the player's latest game, stamped on the record by
+    // their device (records.elo); older games have none until the next one.
+    "(SELECT json_extract(r.body, '$.elo') FROM records r WHERE r.account = a.id AND json_extract(r.body, '$.elo.value') IS NOT NULL ORDER BY r.ended DESC LIMIT 1) AS elo, " +
+    "(SELECT MAX(r.ended) FROM records r WHERE r.account = a.id AND json_extract(r.body, '$.elo.value') IS NOT NULL) AS elo_at, " +
+    "(SELECT COUNT(*) FROM records r WHERE r.account = a.id AND json_extract(r.body, '$.abandoned') IS NOT 1 AND json_extract(r.body, '$.external') IS NULL) AS played, " +
+    "(SELECT COUNT(*) FROM records r WHERE r.account = a.id AND json_extract(r.body, '$.external') IS NOT NULL) AS imported, " +
+    "(SELECT COUNT(*) FROM records r WHERE r.account = a.id AND json_extract(r.body, '$.abandoned') IS 1) AS abandoned, " +
+    "(SELECT MAX(ended) FROM records r WHERE r.account = a.id) AS last_game, " +
+    "(SELECT MAX(seen) FROM sessions s WHERE s.account = a.id) AS seen " +
+    'FROM accounts a ORDER BY a.created').all();
+  const players = (rows.results || []).map((r) => ({
+    name: r.name, username: r.handle ? r.name : null, created: r.created,
+    played: r.played, imported: r.imported, abandoned: r.abandoned, lastGame: r.last_game, seen: r.seen,
+    elo: r.elo ? JSON.parse(r.elo) : null, eloAt: r.elo_at,
+    you: r.id === a.id
+  }));
+  const diag = await env.DB.prepare('SELECT COUNT(DISTINCT install) AS installs, COUNT(*) AS games FROM diag WHERE at > ?').bind(Date.now() - 7 * 864e5).first();
+  return {
+    players,
+    totals: { players: players.length, played: players.reduce((s, p) => s + p.played, 0), imported: players.reduce((s, p) => s + p.imported, 0) },
+    week: { installs: diag ? diag.installs : 0, games: diag ? diag.games : 0 }
+  };
+}
+
+// One player's game records, so the admin page can graph their level from
+// every game (report.js history), not only games stamped since D55.
+async function adminPlayer(env, a, handle) {
+  if (!isAdmin(env, a)) fail(403, 'not allowed');
+  const p = await env.DB.prepare('SELECT id, name, profile, identity FROM accounts WHERE handle = ?').bind(String(handle || '').toLowerCase()).first();
+  if (!p) fail(404, 'no such player');
+  const rows = await env.DB.prepare('SELECT body FROM records WHERE account = ? ORDER BY ended DESC LIMIT 3000').bind(p.id).all();
+  return { name: p.name, identity: JSON.parse(p.identity), records: (rows.results || []).map((r) => JSON.parse(r.body)).reverse() };
+}
+
 // Recovery codes (D35): 20 characters from an alphabet without look-alikes
 // (100 bits), shown once, stored only as a hash. They let a player who lost
 // every passkey back in; using one replaces it.
@@ -452,6 +499,8 @@ export async function handleApi(request, env) {
     else if (request.method === 'POST' && path === '/api/logout') { const s = await sessionAccount(env, request); await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(s.hash).run(); out = { ok: true }; }
     else if (request.method === 'GET' && path === '/api/username') out = await usernameStatus(env, url.searchParams.get('u'));
     else if (request.method === 'POST' && path === '/api/diag') out = await diagUpload(env, request, await body(request));
+    else if (request.method === 'GET' && path === '/api/admin/player') out = await adminPlayer(env, (await sessionAccount(env, request)).account, url.searchParams.get('u'));
+    else if (request.method === 'GET' && path === '/api/admin') out = await admin(env, (await sessionAccount(env, request)).account);
     else if (request.method === 'DELETE' && path === '/api/account') out = await deleteAccount(env, (await sessionAccount(env, request)).account);
     else fail(404, 'not found');
     return json(out, 200, h);

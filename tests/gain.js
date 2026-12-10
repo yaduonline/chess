@@ -3,7 +3,7 @@
 // does that buy under a stated learning model? Not part of `node tests/run.js`
 // (slow). Run:  node tests/gain.js [games] [--only=800,1200] [--learn=30]
 //
-// The synthetic student (D55):
+// The synthetic student (D56):
 // - plays humanMove at a fixed true strength, except when its move could
 //   be a named chance (turn.js opportunity on the best move): then it plays
 //   the best move with its own hidden find chance for that pattern, else a

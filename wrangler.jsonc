@@ -23,6 +23,8 @@
   "vars": {
     "RP_ID": "guavachess.com",
     "ORIGINS": "https://guavachess.com,https://www.guavachess.com",
-    "APP_ORIGINS": "guava://app"
+    "APP_ORIGINS": "guava://app",
+    // Account ids that may open /admin.html (D55): the owner's account.
+    "ADMINS": "vLyaI51tx_33KD_xJJ6jqw"
   }
 }

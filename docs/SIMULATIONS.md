@@ -231,7 +231,7 @@ the deeper check mattered most; wBait 5 and baitMax 500 did not help.
 Single runs vary a lot; the chosen row is best or near best at both
 strengths. Distinct patterns stay near 1.2 a game: one-move baits mostly
 re-offer the pattern already met.
-## 2026-12-10 — learning gain, steered vs plain bot (D55), baseline before stronger baiting
+## 2026-12-10 — learning gain, steered vs plain bot (D56), baseline before stronger baiting
 
 `node tests/gain.js 40 --only=S` (one process per strength). A synthetic
 student with its own weak and strong patterns, 40 games per arm, same
@@ -253,7 +253,7 @@ patterns more practice at 800 and 1200 but not at 1600. One seed per row,
 so differences under ~0.2 chances a game are noise. Not yet good enough to
 publish; rerun when stronger baiting lands.
 
-## 2026-12-10 — learning gain after stronger baiting (D54, D55)
+## 2026-12-10 — learning gain after stronger baiting (D54, D56)
 
 `node tests/gain.js 30 --only=S --seeds=4` (one process per strength,
 baitMs 500 as in the game). Four synthetic students per strength, each

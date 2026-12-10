@@ -297,6 +297,15 @@
     .segctl button + button { border-left: 1px solid var(--edge); }
     .segctl button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
     .rep h3 { margin: 22px 0 6px; font-size: 1.1rem; }
+    /* Level graph (D55): report.js chart(); colours from the theme tokens. */
+    .elo-chart { display: block; width: 100%; max-width: 520px; height: auto; margin: 8px 0 2px; touch-action: pan-y; }
+    .elo-grid { stroke: var(--edge); stroke-width: 1; }
+    .elo-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .elo-band { fill: var(--accent); fill-opacity: .16; stroke: none; }
+    .elo-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .elo-dot { fill: var(--accent); stroke: var(--panel, #fff); stroke-width: 2; }
+    .elo-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+    .elo-read { color: var(--muted); font-size: .95rem; min-height: 1.45em; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
     .rep .big { font-size: 1.5rem; font-weight: 700; margin: 2px 0; }
     .rep .phase { display: grid; grid-template-columns: 6.5em 1fr 2.6em; gap: 8px; align-items: center; margin: 6px 0; font-size: 1rem; }
     .rep .meter { height: 8px; border-radius: 4px; background: var(--edge); overflow: hidden; }

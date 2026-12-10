@@ -41,6 +41,12 @@
   }
 
   function budget() { return { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth }; }
+  // Judging moves gets a deeper search than choosing the opponent's (D49).
+  // timeMs false: a fixed node budget, the same answer on every device.
+  function analysisBudget(timed) {
+    var D = M.DEFAULTS;
+    return { nodes: D.analysisNodes, depth: D.analysisDepth, multiPV: D.analysisMultiPV, timeMs: timed === false ? 0 : D.analysisMs };
+  }
 
   // Maia-2's probabilities for the side to move, as { uci: p }, or null
   // when there is no model or the game is still in the opening.
@@ -83,13 +89,14 @@
 
   function handle(q, maia) {
     // Game review (D41): the engine's view of one position, off the main thread.
-    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, budget());
+    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget());
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };
     var lastMove = null, before = pos, scored = null;
     if (q.kind === 'reply') {
-      scored = S.scoreMoves(pos, budget());
+      var ab = analysisBudget();
+      scored = S.scoreMoves(pos, { nodes: ab.nodes, depth: ab.depth, multiPV: ab.multiPV, timeMs: ab.timeMs, exact: [q.playerUci] });
       var quality = L.moveQuality(scored, q.playerUci);
       out.quality = quality;
       out.bestUci = scored.length ? scored[0].uci : null;
@@ -111,7 +118,7 @@
     return out;
   }
 
-  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior, baitFor: baitFor };
+  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior, baitFor: baitFor, analysisBudget: analysisBudget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

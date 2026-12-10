@@ -121,9 +121,11 @@
     var nul;
     try { nul = E.fromFEN(fen.join(' ')); } catch (e) { return null; }
     if (E.inCheck(nul, nul.turn ^ 8)) return null;
-    var sc = S.scoreMoves(nul, T.nullBudget);
+    // The hand-written evaluation on both sides: it does not already count
+    // the threat in "standing still" the way the trained one does (D49).
+    var sc = S.scoreMoves(nul, { nodes: T.nullBudget.nodes, depth: T.nullBudget.depth, hce: true });
     if (!sc.length) return null;
-    var gain = sc[0].score - S.evaluate(nul);
+    var gain = sc[0].score - (S.hce ? S.hce(nul) : S.evaluate(nul));
     if (gain < T.threat) return null;
     var x = C.explain(nul, sc[0].move, sc[0].score);
     if (!x) return null;   // only threats a player can name

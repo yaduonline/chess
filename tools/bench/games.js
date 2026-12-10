@@ -19,14 +19,14 @@ var args = process.argv.slice(2);
 var opt = function (k, d) { var a = args.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.split('=')[1] : d; };
 var input = args[0], outDir = args[1];
 var depth = +opt('depth', 14), shard = opt('shard', '0/1').split('/').map(Number);
-var BUDGET = { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth };
+var BUDGET = T.analysisBudget(false);   // the game's budget for judging moves, untimed (D49)
 
 // Search each position once: ply() and opportunity() share the result.
 var raw = S.scoreMoves, memo = { fen: null, r: null };
 S.scoreMoves = function (pos, b) {
   var f = E.toFEN(pos);
   if (memo.fen === f) return memo.r;
-  memo = { fen: f, r: raw(pos, b) };
+  memo = { fen: f, r: raw(pos, { nodes: BUDGET.nodes, depth: BUDGET.depth, multiPV: BUDGET.multiPV, exact: (b && b.exact) || [] }) };
   return memo.r;
 };
 

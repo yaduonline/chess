@@ -21,7 +21,7 @@ var M = require(W + 'mentor.js'), T = require(W + 'turn.js');
 var args = process.argv.slice(2);
 var opt = function (k, d) { var a = args.filter(function (x) { return x.indexOf('--' + k + '=') === 0; })[0]; return a ? a.split('=')[1] : d; };
 var per = +opt('per', 300), nRandom = +opt('random', 600);
-var BUDGET = { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth };
+var BUDGET = T.analysisBudget(false);   // the game's budget for judging moves, untimed (D49)
 
 // Guava concept → Lichess theme(s) that mean the same thing.
 var MAP = {

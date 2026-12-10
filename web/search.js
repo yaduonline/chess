@@ -204,8 +204,11 @@
   }
 
   var keyLo = 0, keyHi = 0;
+  // Searches with the hand-written evaluation use other keys, so the two
+  // evaluations never share hash table entries.
+  var salt = 0;
   function hashOf(pos) {
-    var b = pos.board, lo = 0, hi = 0;
+    var b = pos.board, lo = salt, hi = salt;
     for (var sq = 0; sq < 128; sq++) {
       if (sq & 0x88) { sq += 7; continue; }
       if (b[sq]) { lo ^= ZL[b[sq] * 128 + sq]; hi ^= ZH[b[sq] * 128 + sq]; }
@@ -332,7 +335,8 @@
     this.history = new Int32Array(16 * 128);
     this.kl = new Int32Array(512); this.kh = new Int32Array(512);
     this.base = 0;   // index in kl/kh of the root position
-    this.nn = !!(NN && useNN);
+    this.nn = !!(NN && useNN) && !opts.hce;
+    salt = this.nn ? 0 : 0x5bd1e995;
   }
 
   function now() {
@@ -571,7 +575,7 @@
         // Budget too small to finish depth 1: fall back to static eval.
         result = result.map(function (r) {
           var u = E.makeFast(work, r.move);
-          var sc = -evaluate(work);
+          var sc = s.nn ? -evaluate(work) : -hce(work);
           E.unmake(work, r.move, u);
           return { move: r.move, uci: r.uci, score: sc };
         }).sort(function (a, b) { return b.score - a.score; });

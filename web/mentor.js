@@ -36,6 +36,14 @@
     // Search budget per opponent move. ~100-200 ms on a phone. Guess.
     searchNodes: 120000,
     searchDepth: 4,
+    // Budget for judging moves (the player's move, chances, game review),
+    // D49. 200,000 nodes with the best 4 moves scored exactly: tools/bench
+    // run 2026-12-10 (docs/BENCHMARK.md). The time cap keeps slow phones
+    // responsive; on a desktop the node budget ends the search first. Guess.
+    analysisNodes: 200000,
+    analysisDepth: 24,
+    analysisMultiPV: 4,
+    analysisMs: 1500,
     // Human prior temperature (cp) at a given strength: T = tA * exp(-s/tB).
     // 400 → ~255 cp, 1000 → ~125, 1500 → ~70, 2000 → ~38. Chosen so that
     // synthetic players' average centipawn loss tracks published ACPL-by-

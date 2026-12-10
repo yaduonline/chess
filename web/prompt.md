@@ -35,6 +35,7 @@ no ratings to chase.
 - Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
 
 - Import your games (D51): menu → Import your games. Lichess or Chess.com username (the browser asks the site directly), or a PGN pasted or chosen as a file. Your moves are judged on the device like a game here, in a background worker; the games join your records marked as imported, teach your profile at half weight, never change how hard Guava plays, show in Your progress with the opponent's name and site, and sync. Bullet, variants and very short games are skipped; the same game is never added twice.
+- The plan (D52): a muted line under the board names the game's shortlist ("This game, Guava steers toward a fork, a pin or a skewer. Watch for them."). The end card lists each pattern: did not come up, came up on move N, or Guava set it up on move N, and found or missed; a line opens the review at that move.
 - Share (D45): the end card and the review offer Share. It draws a 1080×1350 picture (board from your side, the result, your moves by rating, guavachess.com) and makes a link, guavachess.com/replay#…, that holds the whole game in the part after `#`, so nothing is uploaded; the replay page (`replay.html`, `viewer.js`) steps through it with the ratings. Share uses the device's share sheet where there is one; Copy link and Save picture everywhere.
 
 ## Controls

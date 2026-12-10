@@ -193,9 +193,44 @@
     });
   }
 
+  // The game's plan, shown while it is played (D52): the shortlist in one
+  // honest line. "Steers toward", not "will test": the opponent leans toward
+  // these chances, cannot promise one, and never gives a piece away for one.
+  function planLine(shortlist) {
+    var names = (shortlist || []).map(name);
+    if (!names.length) return '';
+    var list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1];
+    return 'This game, Guava steers toward ' + list + '. Watch for ' + (names.length === 1 ? 'it' : 'them') + '.';
+  }
+
+  // After the game (D52): for each shortlist pattern, whether it came up,
+  // on which moves, whether the opponent's previous move was the one that
+  // set it up (a bait pick, D26), and whether the player found it.
+  function recap(rec) {
+    if (!rec || !rec.shortlist || !rec.shortlist.length) return [];
+    var bait = rec.bait || [];
+    return rec.shortlist.map(function (id) {
+      var ch = (rec.plies || []).filter(function (x) { return x.opp && x.opp.concept === id; });
+      var found = ch.filter(function (x) { return x.opp.found; }).length;
+      var setUp = ch.filter(function (x) { return bait.indexOf(x.i - 1) >= 0; }).length;
+      var moves = ch.map(function (x) { return moveNo(x.i); });
+      var s = capital(name(id)) + ': ';
+      if (!ch.length) s += 'did not come up this game.';
+      else if (ch.length === 1) {
+        s += (setUp ? 'Guava set one up on move ' : 'one came up on move ') + moves[0] + (found ? ', and you found it.' : '. You missed it this time.');
+      } else {
+        s += 'came up on moves ' + moves.slice(0, -1).join(', ') + ' and ' + moves[moves.length - 1] +
+          (setUp ? ' (Guava set up ' + (setUp === ch.length ? 'all ' + ch.length : setUp) + ')' : '') +
+          '; you found ' + found + ' of ' + ch.length + '.';
+      }
+      return { id: id, name: name(id), chances: ch.length, found: found, setUp: setUp, moves: moves, sentence: s,
+               first: ch.length ? ch[0].i : null };
+    });
+  }
+
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  var api = { build: build, phaseOf: phaseOf, positions: positions, CFG: CFG };
+  var api = { build: build, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReport = api;
 })(typeof self !== 'undefined' ? self : this);

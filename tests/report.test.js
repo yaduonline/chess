@@ -29,6 +29,27 @@
   }
 
   var tests = {
+    'plan line names the shortlist and promises nothing (D52)': function () {
+      assert.equal(Rep.planLine(['fork', 'pin', 'skewer']), 'This game, Guava steers toward a fork, a pin or a skewer. Watch for them.');
+      assert.equal(Rep.planLine(['fork']), 'This game, Guava steers toward a fork. Watch for it.');
+      assert.equal(Rep.planLine([]), '');
+    },
+    'recap: set up by the opponent, found or missed, or did not come up (D52)': function () {
+      var rec = record('x', 1, { fork: true });
+      var r = Rep.recap(rec);
+      assert.equal(r.length, 2);
+      assert.equal(r[0].id, 'fork');
+      assert.equal(r[0].chances, 1);
+      assert.equal(r[0].setUp, 1);   // bait on ply 23, chance on ply 24
+      assert.equal(r[0].sentence, 'A fork: Guava set one up on move 13, and you found it.');
+      assert.equal(r[1].sentence, 'A pin: did not come up this game.');
+      var missed = record('x', 2, { fork: false }); missed.bait = [];
+      assert.equal(Rep.recap(missed)[0].sentence, 'A fork: one came up on move 13. You missed it this time.');
+      var two = record('x', 3, { fork: true });
+      two.plies[14].opp = { concept: 'fork', difficulty: 900, found: false, gain: 250 };
+      assert.equal(Rep.recap(two)[0].sentence, 'A fork: came up on moves 13 and 15 (Guava set up 1); you found 1 of 2.');
+      assert.equal(Rep.recap({ shortlist: [] }).length, 0);
+    },
     'phases: opening by move number, endgame by material': function () {
       assert.equal(Rep.phaseOf(E.fromFEN(E.START_FEN)), 'opening');
       assert.equal(Rep.phaseOf(E.fromFEN('r1bq1rk1/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w - - 0 12')), 'middlegame');

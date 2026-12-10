@@ -686,3 +686,22 @@ a smaller budget), if Chess.com's CORS proves unreliable from browsers
 (then a thin proxy in the Worker), or once real records show how blitz
 accuracy maps to our untimed accuracy (then weight by time control, not
 one number).
+
+**D52. Stronger baiting: a wider, deeper check and a bigger pull (amends
+D26).** After D50 counted chances honestly, bait added little: about one
+shortlist chance a game with bait on or off. The bait check now looks at
+the 24 most natural moves (was 6) with a 30,000-node, depth-3 search of the
+player's reply (was 6,000 nodes, depth 2, which misjudged most chances in
+the audit), and a bait move gets +3 log-probability (was 1.2, so ~20× as
+likely as an equally natural move, was ~3×). Checks stop after 500 ms so a
+slow phone keeps its pace; desktop Node finishes them in ~370 ms.
+Over 24 games (`node tests/sim.js bait 24 --bait-on`), shortlist chances
+rose 36 → 59 at 1200 and 52 → 74 at 800 (about 2.5–3 a game), and bait
+moves 11 → 27 and 13 → 27. Distinct shortlist patterns met rose only
+0.83 → 1.21 and 0.88 → 1.25: one-move baits mostly re-offer the same
+pattern. The gift bound and baitMax (350 cp) are unchanged; a bait now
+costs the opponent a median ~1.8–2 points (was ~1), never past the bound.
+Yadnyesh asked for all the competitor-review recommendations, which
+include real steering (2026-12-10).
+_Revisit_ to reach 2–3 distinct patterns a game: that needs baits planned
+two moves ahead, or rotating the target pattern once one has come up.

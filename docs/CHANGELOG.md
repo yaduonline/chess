@@ -42,3 +42,4 @@
 - Import your games (D51, PR 38): Lichess or Chess.com by username, or PGN
   pasted or from a file; judged on the device, half weight, out of the flow
   dial, deduplicated and synced.
+- 2026-12-10: stronger baiting (D52): the opponent checks more of its natural moves, more deeply, for ones that set up your focus patterns, and prefers them more; about 2.5–3 focus chances a game in simulation, up from 1.5–2.

@@ -191,6 +191,18 @@
       assert.ok(damp.b < head.b, 'met last game is damped');
     },
 
+    'bait: checks stop after baitMs so a slow phone keeps its pace (D52)': function () {
+      var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');
+      var scored = S.scoreMoves(pos, { nodes: 20000, depth: 3 });
+      var calls = 0;
+      var slow = function () { calls++; var t = Date.now() + 5; while (Date.now() < t) { /* busy */ } return 0; };
+      M.chooseMove(pos, { strength: 1200, rand: M.rng(1), scored: scored, bait: slow }, { baitMs: 1, baitCandidates: 40 });
+      assert.ok(calls <= 2, 'stopped after the deadline: ' + calls);
+      calls = 0;
+      M.chooseMove(pos, { strength: 1200, rand: M.rng(1), scored: scored, bait: function () { calls++; return 0; } }, { baitMs: 0, baitCandidates: 40 });
+      assert.ok(calls > 2, 'no limit when 0: ' + calls);
+    },
+
     'bait: any pattern on the list counts': function () {
       var T = req ? require('../web/turn.js') : root.GuavaTurn;
       var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');

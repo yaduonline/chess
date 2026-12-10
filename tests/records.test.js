@@ -104,6 +104,36 @@
       assert.ok(JSON.stringify(rec).length < 32 * 1024, 'fits the server limit');
     },
 
+    'old records: chances in decided games and plain recaptures no longer count (D50)': function () {
+      var E = req ? require('../web/engine.js') : root.ChessEngine;
+      var fork = function (found, gain) { return { concept: 'fork', difficulty: 900, found: found, gain: gain }; };
+      var rec = {
+        v: 1, id: 'old', profile: 'p1', started: 1, ended: 2, start: E.START_FEN,
+        moves: ['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5a5'], player: 0, strength: 800,
+        shortlist: ['fork'], met: ['fork'], result: '1-0', reason: 'resign', score: 1, abandoned: false,
+        plies: [
+          { i: 0, loss: 0, best: 900, of: 20, bu: 'e2e4', opp: fork(false, 200) },  // already +7: decided
+          { i: 2, loss: 0, best: 100, of: 30, bu: 'e4d5', opp: fork(true, 300) },   // counts
+          { i: 4, loss: 0, best: 100, of: 30, bu: 'c4d5', opp: fork(false, 300) }   // takes back on d5: a recapture
+        ], bait: []
+      };
+      var p = L.newProfile('A'); p.id = 'p1';
+      var q = R.apply(p, rec);
+      assert.equal(q.concepts.fork.seen, 1);
+      assert.equal(q.concepts.fork.found, 1);
+      // A record whose only chance did not count leaves nothing as last focus.
+      var rec2 = JSON.parse(JSON.stringify(rec)); rec2.plies = [rec.plies[0]];
+      assert.ok(!R.apply(p, rec2).lastFocus);
+    },
+
+    'one game moves the strength estimate at most the per-game cap (D50)': function () {
+      var plies = [];
+      for (var i = 0; i < 80; i += 2) plies.push({ i: i, loss: 0, best: 30, of: 30 });
+      var rec = { v: 1, id: 'g', profile: 'p1', ended: 3, moves: [], plies: plies, result: '1-0', score: 1, abandoned: false, shortlist: [], met: [] };
+      var p = L.newProfile('A');
+      assert.equal(R.apply(p, rec).strength, p.strength + L.DEFAULTS.gameStrengthCap);
+    },
+
     'union merges two devices without duplicates': function () {
       var a = [{ id: 'x', ended: 2 }, { id: 'y', ended: 1 }], b = [{ id: 'y', ended: 1 }, { id: 'z', ended: 3 }];
       assert.equal(R.union(a, b).map(function (r) { return r.id; }).join(''), 'yxz');

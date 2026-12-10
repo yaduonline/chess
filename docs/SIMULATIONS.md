@@ -152,3 +152,34 @@ Flow, 24 games per player, target 0.55 (`node tests/sim.js flow 24 --only=S`):
 Estimates land within 40 points of the true strength and the edge stays
 small, closer than the M1 run (where the opponent played far above its
 nominal rating at 1500).
+
+## 2026-12-10 — honest chance counting, 3-pattern shortlist, steadier strength (D50)
+
+Flow, 48 games per player, `node tests/sim.js flow 48 --only=S --set=...`
+(`--set` overrides learner DEFAULTS; flow now applies the per-game cap as
+`records.apply` does). Old = cap off, first-move weight 0.15, decided 700.
+
+| true strength | old: estimate, edge, score | new: estimate, edge, score |
+|---|---|---|
+| 500 | 449, −148, 0.53 | 408, −83, 0.54 |
+| 1000 | 657, +199, 0.57 | 1136, −39, 0.54 |
+| 1500 | 1433, −50, 0.54 | 1431, +44, 0.54 |
+
+The new rules land as close or closer to the true strength, with a smaller
+edge, and by construction no game moves the estimate more than 150. The
+first-move weight made no difference once the cap is on (24-game runs at
+1500 were identical for 0.05 and 0.15). Single runs vary by ±150.
+
+Bait, 16 games (`node tests/sim.js bait 16 --only=S`, now passing the
+recapture square as the game does):
+
+| true strength | old: shortlist patterns met a game, games with 2+, bait picks | new (wBait 1.2) |
+|---|---|---|
+| 800 | 3.44, 15/16, 21 | 0.94, 4/16, 3 |
+| 1200 | 3.63, 16/16, 22 | 0.56, 3/16, 5 |
+
+The old numbers counted every chance, including recaptures and decided
+positions, against a shortlist that was the whole catalogue. Counted
+honestly, a game meets about one shortlist pattern, and bait adds little:
+the next lever is stronger baiting (a bigger bait search and weight),
+tuned against this run.

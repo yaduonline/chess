@@ -26,6 +26,7 @@
 (function (root) {
   'use strict';
   var L = typeof require !== 'undefined' ? require('./learner.js') : root.ChessLearner;
+  var E = typeof require !== 'undefined' ? require('./engine.js') : root.ChessEngine;
 
   var V = 1;
 
@@ -81,20 +82,52 @@
     };
   }
 
+  // Squares each ply captured on ('d5'), or null: replayed from the moves,
+  // so records made before D50 can be judged the same way as new ones.
+  function captureSquares(rec) {
+    if (!E || !rec.moves) return [];
+    var out = [], pos;
+    try {
+      pos = E.fromFEN(rec.start || E.START_FEN);
+      for (var i = 0; i < rec.moves.length; i++) {
+        var m = E.fromUCI(pos, rec.moves[i]);
+        if (!m) break;
+        out.push(m.captured ? rec.moves[i].slice(2, 4) : null);
+        pos = E.play(pos, rec.moves[i]);
+      }
+    } catch (e) { /* a broken record keeps what was read */ }
+    return out;
+  }
+
+  // Whether a recorded chance counts (D50): the game was still open (from the
+  // best score and the chance's size) and the best move was not a recapture.
+  // New records already pass this at play time; old ones are judged here.
+  function counts(x, caps) {
+    if (!L.realChance(x.best, x.best - (x.opp.gain || 0))) return false;
+    var sq = caps[x.i - 1];
+    return !(sq && x.bu && x.bu.slice(2, 4) === sq);
+  }
+
   // Fold one record into a profile, exactly as game.js used to at the end
   // of a game. An abandoned game counts only as a gentle loss for flow.
   function apply(profile, rec) {
     var p = profile;
+    var met = rec.met || [];
     if (rec.abandoned) {
       p = L.recordResult(p, 0.25);
     } else {
+      var start = p.strength;
       rec.plies.forEach(function (x) { p = L.recordMove(p, { best: x.best, loss: x.loss, of: x.of }); });
-      rec.plies.forEach(function (x) { if (x.opp) p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
+      p = L.capGame(p, start);
+      var caps = rec.plies.some(function (x) { return x.opp; }) ? captureSquares(rec) : [];
+      var real = rec.plies.filter(function (x) { return x.opp && counts(x, caps); });
+      real.forEach(function (x) { p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
       rec.plies.forEach(function (x) { (x.prin || []).forEach(function (o) { p = L.recordOpportunity(p, o.concept, o.difficulty, o.found, null, rec.ended); }); });
       p = L.recordResult(p, rec.score);
+      met = met.filter(function (k) { return real.some(function (x) { return x.opp.concept === k; }); });
     }
-    if (rec.met && rec.met.length) p.lastFocus = rec.met.slice();
-    else if (rec.focus) p.lastFocus = rec.focus;
+    if (met.length) p.lastFocus = met.slice();
+    else if (rec.focus && !(rec.met && rec.met.length)) p.lastFocus = rec.focus;
     return p;
   }
 
@@ -135,7 +168,7 @@
     return out.sort(byEnd);
   }
 
-  var api = { V: V, fromGame: fromGame, apply: apply, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy, whyAll: whyAll };
+  var api = { V: V, fromGame: fromGame, apply: apply, counts: counts, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy, whyAll: whyAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessRecords = api;
 })(typeof window !== 'undefined' ? window : this);

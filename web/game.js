@@ -248,6 +248,13 @@
     return list.filter(function (k) { return met.indexOf(k) < 0; });
   }
 
+  // Square the opponent's move before the player's last one captured on,
+  // so taking back there is not counted as a chance (D50).
+  function recaptureSquare(g) {
+    var o = g.plies[g.plies.length - 2];
+    return o && o.by === 'o' && o.cap ? o.cap : null;
+  }
+
   function noteChance(g, opp) {
     if (!opp || !g.shortlist || g.shortlist.indexOf(opp.concept) < 0) return;
     g.met = g.met || [];
@@ -259,7 +266,7 @@
     busy = true; render();
     var id = runTurn({
       kind: kind, pos: posBefore || pos, playerUci: playerUci,
-      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: wanted(g) }
+      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: wanted(g), recapture: kind === 'reply' ? recaptureSquare(g) : null }
     }, function (r) {
       if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
       if (kind === 'reply') {
@@ -277,7 +284,8 @@
         busy = false;
         if (r.opp) {
           g.moves.push(r.opp.uci);
-          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined });
+          var om = E.fromUCI(pos, r.opp.uci);
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined });
           pos = E.play(pos, r.opp.uci);
           haptic('move');
         }
@@ -302,7 +310,7 @@
     if (st.over) {
       // Still score the move for the learner, then finish.
       busy = true; render();
-      runTurn({ kind: 'reply', pos: before, playerUci: uci, ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, seed: g.seed } }, function (r) {
+      runTurn({ kind: 'reply', pos: before, playerUci: uci, ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, seed: g.seed, recapture: recaptureSquare(g) } }, function (r) {
         busy = false;
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }

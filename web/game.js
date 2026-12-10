@@ -433,6 +433,10 @@
   function endRecord(g, p) {
     var rec = R.fromGame(g, p.id, { device: deviceName() });
     store.records.push(rec);
+    // The level after this game, kept on the record (D55): the graph is
+    // drawn from the records anyway; this lets the admin page see it.
+    var h = Rep.history(p, store.records), last = h[h.length - 1];
+    if (last && last.id === rec.id) rec.elo = { value: last.value, low: last.low, high: last.high };
     if (!store.account) store.guestDone = true;
     p = R.apply(p, rec);
     store.profiles[p.id] = p;
@@ -786,6 +790,7 @@
       colA.appendChild(el('p', 'big', 'About ' + rep.rating.value));
       colA.appendChild(el('p', 'muted', 'Likely between ' + rep.rating.low + ' and ' + rep.rating.high + ', from the accuracy of your last ' + rep.rating.moves + ' moves (' + rep.rating.games + ' games). ' +
         'This is our estimate on a Lichess-like scale, not an official rating; sites differ by a few hundred points.'));
+      eloGraph(colA, Rep.history(p, store.records));
     } else {
       colA.appendChild(el('p', 'muted', 'A few more games and we can estimate your level (' + rep.moves + ' of ' + Rep.CFG.minRatingMoves + ' moves so far).'));
     }
@@ -853,6 +858,47 @@
     if (rep.imported) imp.insertBefore(document.createTextNode(rep.imported + ' of these games came from other sites. '), ib);
     colB.appendChild(imp);
     body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
+  }
+
+  // Level after each game (D55): the graph from report.js, with a reading
+  // that follows the pointer or the keyboard (crosshair + one line of text).
+  function eloGraph(parent, pts) {
+    var svg = Rep.chart(pts);
+    if (!svg) return;
+    parent.appendChild(el('h3', null, 'Your level after each game'));
+    var box = el('div');
+    box.innerHTML = svg;
+    var g = box.firstChild, read = el('p', 'elo-read'), cross = g.querySelector('.elo-cross');
+    read.setAttribute('aria-live', 'polite');
+    function say(k) {
+      var pt = pts[k];
+      read.textContent = 'Game ' + pt.n + ': about ' + pt.value + ' (' + pt.low + '–' + pt.high + ')' + (pt.external ? ', imported' : '') + ', ' + new Date(pt.when).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '.';
+      var x = +g.dataset.padl + (g.dataset.w - g.dataset.padl - g.dataset.padr) * (pts.length < 2 ? 0.5 : (pt.n - pts[0].n) / (pts[pts.length - 1].n - pts[0].n));
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+    }
+    function rest() {
+      cross.setAttribute('visibility', 'hidden');
+      var a = pts[0], b = pts[pts.length - 1], d = b.value - a.value;
+      read.textContent = 'From about ' + a.value + ' after game ' + a.n + ' to about ' + b.value + ' now (' + (d >= 0 ? '+' : '−') + Math.abs(d) + ').';
+    }
+    var at = pts.length - 1;
+    function nearest(e) {
+      var r = g.getBoundingClientRect(), f = (e.clientX - r.left) / r.width * g.dataset.w;
+      var n = pts[0].n + (f - g.dataset.padl) / (g.dataset.w - g.dataset.padl - g.dataset.padr) * (pts[pts.length - 1].n - pts[0].n), best = 0;
+      pts.forEach(function (p, k) { if (Math.abs(p.n - n) < Math.abs(pts[best].n - n)) best = k; });
+      return best;
+    }
+    g.addEventListener('pointermove', function (e) { at = nearest(e); say(at); });
+    g.addEventListener('pointerdown', function (e) { at = nearest(e); say(at); });
+    g.addEventListener('pointerleave', rest);
+    g.setAttribute('tabindex', '0');
+    g.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { at = Math.max(0, Math.min(pts.length - 1, at + (e.key === 'ArrowLeft' ? -1 : 1))); say(at); e.preventDefault(); }
+    });
+    g.addEventListener('blur', rest);
+    rest();
+    parent.appendChild(g); parent.appendChild(read);
+    parent.appendChild(el('p', 'muted', 'Each point is the estimate after that game, from it and the games before it (up to ' + Rep.CFG.window + '). The shaded band is the likely range.'));
   }
 
   function openProgress() {

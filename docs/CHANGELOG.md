@@ -49,3 +49,4 @@
   "A chess bot that plays into your weak spots" and "Learn chess without
   puzzles", import and chance-count claims corrected.
 - 2026-12-10: stronger baiting (D54): the opponent checks more of its natural moves, more deeply, for ones that set up your focus patterns, and prefers them more; about 2.5–3 focus chances a game in simulation, up from 1.5–2.
+- 2026-12-10: Your progress has a graph of your level after each game, rebuilt from all your past games (D55). New owner-only admin page (guavachess.com/admin.html): players, games per player, each player's level and their level graph.

@@ -140,3 +140,13 @@ th { font-weight: 650; }
 .c-inaccuracy { background: #c39a32; } .c-mistake { background: #d07a3a; } .c-missed { background: #9a6f8e; } .c-blunder { background: #b94a44; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Level graph (D55): report.js chart(); colours from the theme tokens. */
+.elo-chart { display: block; width: 100%; max-width: 520px; height: auto; margin: 8px 0 2px; touch-action: pan-y; }
+.elo-grid { stroke: var(--edge); stroke-width: 1; }
+.elo-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.elo-band { fill: var(--accent); fill-opacity: .16; stroke: none; }
+.elo-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.elo-dot { fill: var(--accent); stroke: var(--panel, #fff); stroke-width: 2; }
+.elo-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.elo-read { color: var(--muted); font-size: .95rem; min-height: 1.45em; margin: 0 0 4px; font-variant-numeric: tabular-nums; }

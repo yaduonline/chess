@@ -16,6 +16,8 @@
  *     imported,                          games among them from other sites (D51)
  *     evidence: [{ id, when, result, moves, device, external, moments: [...] }]
  *   }
+ *   history(profile, records, opts) → [{ n, id, when, value, low, high }]
+ *     the level after each game, for the graph (D55)
  *
  * Methods (cited, as D30 asks):
  * - Rating from accuracy: average centipawn loss of the player's moves
@@ -108,16 +110,7 @@
       };
     }).reverse();
 
-    var rating = null;
-    if (all.length >= cfg.minRatingMoves) {
-      var acpl = mean(all);
-      var se = perGame.length >= 3 ? sd(perGame) / Math.sqrt(perGame.length) : acpl * 0.25;
-      rating = {
-        value: rate(acpl), low: rate(acpl + 1.5 * se), high: rate(Math.max(1, acpl - 1.5 * se)),
-        acpl: Math.round(acpl), moves: all.length, games: recent.length,
-        method: 'accuracy'
-      };
-    }
+    var rating = ratingOf(all, perGame, recent.length, cfg);
 
     var overall = mean(all);
     var phases = PHASES.map(function (ph) {
@@ -136,6 +129,91 @@
       // What the brain chose: games played here only (imports have no shortlist).
       working: working(profile, mine.filter(function (r) { return !r.external; }).pop() || null), evidence: evidence
     };
+  }
+
+  // The level estimate from a window of counted move losses: the mean loss
+  // mapped through the learner's curve, ±1.5 standard errors of the
+  // per-game means (D36). Null below minRatingMoves.
+  function ratingOf(all, perGame, games, cfg) {
+    if (all.length < cfg.minRatingMoves) return null;
+    var acpl = mean(all);
+    var se = perGame.length >= 3 ? sd(perGame) / Math.sqrt(perGame.length) : acpl * 0.25;
+    return {
+      value: rate(acpl), low: rate(acpl + 1.5 * se), high: rate(Math.max(1, acpl - 1.5 * se)),
+      acpl: Math.round(acpl), moves: all.length, games: games,
+      method: 'accuracy'
+    };
+  }
+
+  // Level over time (D55): after each finished game, the estimate the card
+  // would have shown then, from the same window of recent games. Derived
+  // from the records, so a player's whole past is graphed, not only games
+  // played after this shipped. Cheap: it reads plies, not positions.
+  //   history(profile, records, opts) → [{ n, id, when, value, low, high, external }]
+  //   n is the game's number among the player's finished games (1 = first).
+  function history(profile, records, opts) {
+    opts = opts || {};
+    var cfg = {}; Object.keys(CFG).forEach(function (k) { cfg[k] = opts[k] != null ? opts[k] : CFG[k]; });
+    var mine = (records || []).filter(function (r) { return r.profile === profile.id && !r.abandoned; })
+      .sort(function (a, b) { return a.ended - b.ended; });
+    var games = mine.map(function (rec) {
+      var l = [];
+      (rec.plies || []).forEach(function (x) { if (counted(x)) l.push(cap(x.loss)); });
+      return l;
+    });
+    var out = [];
+    mine.forEach(function (rec, k) {
+      var from = Math.max(0, k - cfg.window + 1), all = [], perGame = [];
+      for (var j = from; j <= k; j++) {
+        Array.prototype.push.apply(all, games[j]);
+        if (games[j].length >= 5) perGame.push(mean(games[j]));
+      }
+      var r = ratingOf(all, perGame, k - from + 1, cfg);
+      if (r) out.push({ n: k + 1, id: rec.id, when: rec.ended, value: r.value, low: r.low, high: r.high, external: !!rec.external });
+    });
+    return out;
+  }
+
+  // The level graph as SVG markup (D55): no DOM, so it is tested in Node and
+  // game.js and the admin page only insert it. Colours come from the site's
+  // CSS custom properties through classes (site.css .elo-*), so a theme
+  // change restyles it with no redraw. One series: no legend; the range is a
+  // band, the line is the estimate, the latest value is labelled.
+  //   chart(points, { w, h }) → '<svg …>' or '' with fewer than 2 points
+  //   points: [{ n, value, low, high }] as history() returns
+  function chart(points, o) {
+    o = o || {};
+    if (!points || points.length < 2) return '';
+    var W = o.w || 320, H = o.h || 150, padL = 36, padR = 12, padT = 12, padB = 24;
+    var lo = Infinity, hi = -Infinity;
+    points.forEach(function (p) { lo = Math.min(lo, p.low, p.value); hi = Math.max(hi, p.high, p.value); });
+    var step = niceStep((hi - lo) / 4 || 100);
+    lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    if (hi === lo) hi = lo + step;
+    var n0 = points[0].n, n1 = points[points.length - 1].n;
+    function x(n) { return +(padL + (W - padL - padR) * (n1 === n0 ? 0.5 : (n - n0) / (n1 - n0))).toFixed(1); }
+    function y(v) { return +(padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo))).toFixed(1); }
+    var out = ['<svg class="elo-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Level after each game, from game ' + n0 + ' to ' + n1 +
+      ': ' + points[0].value + ' to ' + points[points.length - 1].value + '" data-n0="' + n0 + '" data-n1="' + n1 + '" data-padl="' + padL + '" data-padr="' + padR + '" data-w="' + W + '">'];
+    for (var v = lo; v <= hi + 1e-9; v += step) {
+      out.push('<line class="elo-grid" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>');
+      out.push('<text class="elo-tick" x="' + (padL - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>');
+    }
+    var band = points.map(function (p) { return x(p.n) + ',' + y(p.high); })
+      .concat(points.slice().reverse().map(function (p) { return x(p.n) + ',' + y(p.low); }));
+    out.push('<polygon class="elo-band" points="' + band.join(' ') + '"/>');
+    out.push('<polyline class="elo-line" points="' + points.map(function (p) { return x(p.n) + ',' + y(p.value); }).join(' ') + '"/>');
+    var last = points[points.length - 1];
+    out.push('<circle class="elo-dot" cx="' + x(last.n) + '" cy="' + y(last.value) + '" r="4"/>');
+    out.push('<text class="elo-tick" x="' + padL + '" y="' + (H - 6) + '">game ' + n0 + '</text>');
+    out.push('<text class="elo-tick" x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end">game ' + n1 + '</text>');
+    out.push('<line class="elo-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" visibility="hidden"/>');
+    out.push('</svg>');
+    return out.join('');
+  }
+  function niceStep(raw) {
+    var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
   }
 
   function name(id) { var c = K.byId[id]; return c ? c.name : id; }
@@ -230,7 +308,7 @@
 
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  var api = { build: build, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
+  var api = { build: build, history: history, chart: chart, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReport = api;
 })(typeof self !== 'undefined' ? self : this);

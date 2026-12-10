@@ -55,6 +55,15 @@ function seed() {
     check(/Opening/.test(text) && /\d+\/10/.test(text), v.n + ': phase scores');
     check(/A fork: you had found|Fork|a fork/i.test(text), v.n + ': patterns and the brain\'s reasons');
     check(/Won in 20 moves/.test(text), v.n + ': past games listed');
+    // D55: level after each game, with a reading that follows the pointer.
+    check(await page.isVisible('#progBody .elo-chart'), v.n + ': level graph drawn');
+    var bb = await page.locator('#progBody .elo-chart').boundingBox();
+    await page.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5);
+    var rd = await page.textContent('#progBody .elo-read');
+    check(/^Game \d+: about \d+ \(\d+–\d+\)/.test(rd), v.n + ': graph reading follows the pointer (' + rd + ')');
+    var line = await page.evaluate(function () { return getComputedStyle(document.querySelector('.elo-line')).stroke; });
+    check(line !== 'none' && line !== 'rgb(0, 0, 0)', v.n + ': graph line in the theme colour (' + line + ')');
+    await page.locator('#progBody .elo-chart').screenshot({ path: '/tmp/qa/elo-' + v.n + '.png' });
     var overflow = await page.evaluate(function () { return document.documentElement.scrollWidth > window.innerWidth + 1; });
     check(!overflow, v.n + ': no sideways scroll');
     await page.screenshot({ path: '/tmp/qa/progress-' + v.n + '.png' });

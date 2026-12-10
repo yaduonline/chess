@@ -234,7 +234,7 @@ Maia-2 bucket after McIlroy-Young et al. 2020) and shows a range, never a
 single "official" number. _Revisit:_ when real players compare it with
 their Lichess or chess.com ratings.
 
-**D31. A shortlist of up to 10 patterns per game, aiming for 2–3 chances
+**D31. A shortlist of up to 10 patterns per game (3 since D50), aiming for 2–3 chances
 (replaces D26's single focus).** Yadnyesh, 2026-12-08: one pattern a game
 is too narrow. Before each game the learner draws up to 10 patterns without
 replacement, weighted by `chance·(1 − chance)` (most ready first; patterns
@@ -613,3 +613,36 @@ tracks the target curve again (docs/SIMULATIONS.md).
 _Revisit_ if a larger network or more data (the database has 400 million
 positions) moves the benchmark further at an acceptable phone speed, or if
 Lichess changes the database licence.
+
+**D50. Count only chances that matter; a real pick of 3 patterns; steadier
+strength (amends D31, D5's update rule).** A coach audit of Yadnyesh's
+first 13 real games (2026-12-10, graded by Stockfish depth 14 offline;
+https://claude.ai/artifact/LU6kYQ4kQtqHLwGmXCvRz4) found the teaching loop
+was not working as designed:
+- 74 of 113 logged chances came when the game was already decided, and 21
+  of the rest were plain recaptures; all 14 "missed mates" were slower wins
+  in won positions. Now `turn.js` counts a chance only when the usual moves
+  do not already win by `chanceWinning` (500 cp) and the best move does not
+  leave the player more than `chanceLost` (300 cp) down, and never when the
+  best move takes back on the square the opponent just captured on. The
+  bait check applies the same rule. `records.apply` judges old records the
+  same way (from `best`, the chance's `gain`, and a replay of the moves), so
+  existing profiles are corrected on their next rebuild.
+- With 8 live patterns and a shortlist of 10, every game's list was all 8
+  in random order; and new patterns started at the player's strength, so a
+  1500 player looked ~95% sure to find everything and no pattern stood out.
+  Now the shortlist is 3, a new pattern starts halfway between the player's
+  strength and its difficulty, and its first 5 sightings move it twice as
+  fast (K 80, then 40).
+- The strength estimate jumped 800 → 1985 after one easy game and swung
+  ±600 between games, so he met 1976 and 1896 opponents and lost quickly.
+  Now one game moves the estimate at most 150, early moves weigh 0.05 (was
+  0.15), and moves where the game is already ±400 (was 700) are skipped.
+  Simulation over 48 games (`docs/SIMULATIONS.md`) lands as close or closer
+  to the true strength than before.
+Replaying his 13 records with the new rules: opponents 800 → 941 → 1009 →
+1206 → … → 1254 instead of 800 → 1976 → 1227 → 1896 → … → 1269, and
+pattern find rates of 28–78% instead of 92–100%.
+_Revisit_ when baiting is strengthened (honest counting shows real
+shortlist chances at ~1 a game, below the 2–3 Yadnyesh asked for), or when
+real records show the 150 cap slows a strong new player too much.

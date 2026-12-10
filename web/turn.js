@@ -5,6 +5,7 @@
  * request: { kind: 'reply', pos, playerUci, ctx }
  *   pos: position before the player's move (engine JSON)
  *   ctx: { strength, playerStrength, frustration, cruising, seed, lastMove,
+ *          recapture (square the opponent's last move captured on, or null),
  *          focus (patterns still wanted this game: array of names, or one
  *          name, or null) }
  * maia (optional): a loaded Maia-2 model (maia.js). When given, the
@@ -29,10 +30,31 @@
   // alternatives and a detector can say why. Guess thresholds (cp).
   var CHANCE_MARGIN = 150, FOUND_LOSS = 60;
 
-  function opportunity(pos, scored, playerUci) {
+  // Taking back on the square where the opponent just captured is not a
+  // chance to spot, it is a recapture (D50: 21 of 34 real chances logged in
+  // his first games were). `recapture` is that square in UCI ('d5'), or null.
+  function isRecapture(move, recapture) {
+    return !!recapture && !!move.captured && E.toUCI(move).slice(2, 4) === recapture;
+  }
+
+  // Worth counting (D50): the game is still open and it is not a recapture.
+  function countable(best, typical, recapture) {
+    return L.realChance(best.score, typical.score) && !isRecapture(best.move, recapture);
+  }
+
+  // The square the move just played captured on, for the next opportunity
+  // check, or null.
+  function captureSquare(pos, uci) {
+    if (!uci) return null;
+    var m = E.fromUCI(pos, uci);
+    return m && m.captured ? uci.slice(2, 4) : null;
+  }
+
+  function opportunity(pos, scored, playerUci, recapture) {
     if (scored.length < 2) return null;
     var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
     if (best.score - typical.score < CHANCE_MARGIN) return null;
+    if (!countable(best, typical, recapture)) return null;
     var x = C.explain(pos, best.move, best.score);
     if (!x) return null;
     var played = scored.filter(function (s) { return s.uci === playerUci; })[0];
@@ -74,6 +96,7 @@
       if (scored.length < 2) return 0;
       var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
       if (S.isMateScore(best.score) || best.score - typical.score < CHANCE_MARGIN) return 0;
+      if (!countable(best, typical, m.captured ? E.toUCI(m).slice(2, 4) : null)) return 0;
       var x = C.explain(next, best.move, best.score);
       return x && wanted.indexOf(x.concept) >= 0 ? best.score - typical.score : 0;
     };
@@ -102,7 +125,7 @@
       var quality = L.moveQuality(scored, q.playerUci);
       out.quality = quality;
       out.bestUci = scored.length ? scored[0].uci : null;
-      out.opportunity = opportunity(pos, scored, q.playerUci);
+      out.opportunity = opportunity(pos, scored, q.playerUci, q.ctx.recapture || null);
       out.frustration = M.updateFrustration(out.frustration, quality ? quality.loss : 0);
       lastMove = E.fromUCI(pos, q.playerUci);
       pos = E.play(pos, q.playerUci);
@@ -120,7 +143,7 @@
     return out;
   }
 
-  var api = { handle: handle, opportunity: opportunity, maiaPrior: maiaPrior, baitFor: baitFor, analysisBudget: analysisBudget };
+  var api = { handle: handle, opportunity: opportunity, captureSquare: captureSquare, isRecapture: isRecapture, maiaPrior: maiaPrior, baitFor: baitFor, analysisBudget: analysisBudget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

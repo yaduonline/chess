@@ -25,10 +25,17 @@
     moveWeight: 0.025,
     // A new profile learns faster for its first moves (weight decays from
     // firstMoveWeight to moveWeight over warmupMoves).
-    firstMoveWeight: 0.15,
+    // 0.15 made one easy first game move the estimate 800 → 1985 (coach
+    // audit of real games, 2026-12-10, D50); 0.05 checked in tests/sim.js flow.
+    firstMoveWeight: 0.05,
     warmupMoves: 60,
     lossCap: 600,           // one blunder counts at most this much (cp)
-    decidedEval: 700,       // skip moves when the game is already decided
+    // Skip moves when the game is already decided. Was 700: long won
+    // endgames of easy moves inflated the estimate by ~600 (D50). Guess.
+    decidedEval: 400,
+    // Most the estimate may move in one game (Elo). The audit saw ±600
+    // swings between consecutive games (D50). Guess, checked in sim flow.
+    gameStrengthCap: 150,
     // Mapping average centipawn loss (our engine, capped) to strength:
     // strength = A * exp(-acpl / B). Calibrated by tests/sim.js against
     // synthetic players; replace with real data when we have it.
@@ -41,14 +48,30 @@
     // Per-concept ratings (Elo-style learner model, Pelánek; PLAN §2).
     // Expected find rate = 1 / (1 + 10^((difficulty - rating) / 400)).
     conceptK: 40,            // update size per opportunity. Guess.
-    conceptStartOffset: 0,   // new concept rating = strength + offset
+    // A pattern's first few sightings move its rating faster, so the model
+    // can learn a weakness in a handful of games (D50). Guess.
+    conceptKEarly: 80,
+    conceptEarlySeen: 5,
+    // A pattern not yet seen starts halfway between the player's strength
+    // and the pattern's difficulty. Starting at strength made every pattern
+    // look ~95% found for a 1500 player, so nothing stood out (D50). Guess.
+    conceptStartBlend: 0.5,
+    conceptStartOffset: 0,   // added to the starting rating
+    // A chance counts only when the game is still open (D50): not when the
+    // usual moves already win by chanceWinning cp, nor when even the best
+    // move leaves the player chanceLost cp down. Guesses, from the audit
+    // (74 of 113 logged chances came in decided positions).
+    chanceWinning: 500,
+    chanceLost: -300,
     // Shortlist for a game (D31): up to shortlistSize patterns, drawn
     // without replacement with weight chance·(1 − chance), so patterns the
     // player finds about half the time lead and ones they always or never
     // find trail. Patterns they met last game are damped (spacing). The
     // mentor aims for chancesPerGame of them during play. Guesses; Yadnyesh
     // asked for ~10 candidates and 2-3 chances a game (2026-12-08).
-    shortlistSize: 10,
+    // Was 10, but only 8 patterns are live, so every game's list was all of
+    // them in random order (D50). 3 matches chancesPerGame.
+    shortlistSize: 3,
     focusRepeat: 0.3,
     focusFloor: 0.02          // every concept keeps a small chance
   };
@@ -112,6 +135,30 @@
     return p;
   }
 
+  // Keep one game's change to the estimate within gameStrengthCap of where
+  // it started (D50). `start` is the strength before the game's moves.
+  function capGame(profile, start, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    var lo = start - cfg.gameStrengthCap, hi = start + cfg.gameStrengthCap;
+    if (profile.strength >= lo && profile.strength <= hi) return profile;
+    var p = merge(profile);
+    p.strength = Math.round(clamp(p.strength, lo, hi));
+    p.acpl = acplFor(p.strength, cfg);
+    return p;
+  }
+
+  // Whether a chance is worth counting (D50): `best` and `typical` are the
+  // scores (cp, side to move) of the best move and of a usual alternative.
+  function realChance(best, typical, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    return typical < cfg.chanceWinning && best > cfg.chanceLost;
+  }
+
+  // Starting rating of a pattern the player has not met yet.
+  function seedRating(profile, difficulty, cfg) {
+    return Math.round(difficulty + cfg.conceptStartBlend * (profile.strength - difficulty) + cfg.conceptStartOffset);
+  }
+
   // score: 1 win, 0.5 draw, 0 loss (from the player's side).
   function recordResult(profile, score, opts) {
     var cfg = merge(DEFAULTS, opts);
@@ -155,9 +202,10 @@
     var cfg = merge(DEFAULTS, opts);
     var p = merge(profile);
     p.concepts = merge(profile.concepts || {});
-    var c = p.concepts[concept] ? merge(p.concepts[concept]) : { r: profile.strength + cfg.conceptStartOffset, seen: 0, found: 0, last: 0 };
+    var c = p.concepts[concept] ? merge(p.concepts[concept]) : { r: seedRating(profile, difficulty, cfg), seen: 0, found: 0, last: 0 };
     var expected = 1 / (1 + Math.pow(10, (difficulty - c.r) / 400));
-    c.r = Math.round(c.r + cfg.conceptK * ((found ? 1 : 0) - expected));
+    var k = c.seen < cfg.conceptEarlySeen ? cfg.conceptKEarly : cfg.conceptK;
+    c.r = Math.round(c.r + k * ((found ? 1 : 0) - expected));
     c.seen++;
     if (found) c.found++;
     c.last = at || Date.now();
@@ -166,9 +214,9 @@
   }
 
   // Probability the player finds `concept` at `difficulty` right now.
-  function findChance(profile, concept, difficulty) {
+  function findChance(profile, concept, difficulty, opts) {
     var c = (profile.concepts || {})[concept];
-    var r = c ? c.r : profile.strength;
+    var r = c ? c.r : seedRating(profile, difficulty, merge(DEFAULTS, opts));
     return 1 / (1 + Math.pow(10, (difficulty - r) / 400));
   }
 
@@ -203,6 +251,8 @@
     focusConcept: focusConcept,
     shortlist: shortlist,
     recordOpportunity: recordOpportunity,
+    capGame: capGame,
+    realChance: realChance,
     findChance: findChance,
     DEFAULTS: DEFAULTS,
     newProfile: newProfile,

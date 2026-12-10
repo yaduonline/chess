@@ -207,3 +207,27 @@ imported chance moves a pattern's rating; 0.5 keeps imports from
 outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
 a true 1200 is the estimator's bias with these synthetic players,
 unchanged by imports.)
+
+## 2026-12-10 — stronger baiting (D54)
+
+`node tests/sim.js bait 24 --only=S --bait-on --mset=...` (new `--mset`
+overrides mentor DEFAULTS; new `--bait-on` skips the bait-off pass; the run
+now reports bait cost and opponent move time). Old = wBait 1.2, 6
+candidates, 6,000 nodes depth 2.
+
+| strength | setting | shortlist chances (24 games) | distinct met a game | games with 2+ | bait moves | bait cost median / max (cp) | opponent move (ms, sim budget) |
+|---|---|---|---|---|---|---|---|
+| 800 | old | 52 | 0.88 | 4 | 13 | 81 / 447 | 30 |
+| 800 | wBait 3, 12 cand, 30k d3 | 57 | 1.08 | 7 | 21 | 172 / 607 | 247 |
+| 800 | **wBait 3, 24 cand, 30k d3** | 74 | 1.25 | 10 | 27 | 196 / 501 | 495 |
+| 800 | wBait 3, 24 cand, 15k d3 | 65 | 1.33 | 12 | 29 | 201 / 574 | 400 |
+| 1200 | old | 36 | 0.83 | 6 | 11 | 124 / 528 | 29 |
+| 1200 | wBait 3, 12 cand, 30k d3 | 42 | 1.13 | 9 | 19 | 126 / 239 | 234 |
+| 1200 | **wBait 3, 24 cand, 30k d3** | 59 | 1.21 | 10 | 27 | 182 / 380 | 400 |
+| 1200 | wBait 3, 24 cand, 15k d3 | 43 | 1.00 | 9 | 24 | 220 / 426 | 368 |
+
+16-game probes at 1200 first: wBait 3 alone did nothing (0.56 distinct);
+the deeper check mattered most; wBait 5 and baitMax 500 did not help.
+Single runs vary a lot; the chosen row is best or near best at both
+strengths. Distinct patterns stay near 1.2 a game: one-move baits mostly
+re-offer the pattern already met.

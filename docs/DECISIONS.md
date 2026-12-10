@@ -713,3 +713,31 @@ announce it only after the game (players can't tell steering happened
 until they read it); a per-move hint (a puzzle in disguise, against
 PLAN's "no hints"). _Revisit_ if real records show find rates jump and
 then fall away when the line is gone, or players ask to hide it.
+
+**D53. Lead the site with the steering, not with "AI chess coach".**
+Yadnyesh, 2026-12-10, after the competitor review
+(https://claude.ai/artifact/LWRsj28vpqBLpfrdHfaX6F): "free AI chess coach"
+is the phrase every competitor uses, and human-like bots, game review and
+weakness reports are table stakes. The one thing nobody else does is an
+opponent that steers real games toward the player's weak patterns, so:
+- The homepage title, description and link card now say "a chess bot that
+  plays into your weak spots"; FACTS.oneLine, the JSON-LD description,
+  keywords and feature list lead with the steering, the recap (D52) and
+  "no puzzles, no subscription". Game review, the human-like bot and the
+  report card stay, listed after.
+- Two pages for less crowded searches: `chess-bot-that-plays-your-weaknesses`
+  (how the steering works, with honest limits) and
+  `learn-chess-without-puzzles` (for people who quit puzzle apps). The first
+  leads the site nav.
+- Price: the review suggested "pay once". The web is free with no
+  subscription, and the apps (paid once) are not out, so the pages say
+  "free, no subscription" against "often a monthly subscription"; pay once
+  goes on the pages when the apps ship.
+- Claims made true on the way: "two or three chances a game" became "up to
+  three, when a natural move allows it" (D50 measured about one); "can't
+  import games yet" answers now describe import (D51).
+Competitors are not named on our pages (their features and prices change
+and we can't keep them current). _Revisit_ with Search Console data after a
+month: if the new pages get no impressions, try other phrasings; when
+stronger baiting lands, update the chance wording; when the apps ship, add
+pay once.

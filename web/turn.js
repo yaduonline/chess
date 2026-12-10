@@ -85,14 +85,15 @@
   // whose idea is one of `focus`? Returns its size in cp (best minus a
   // typical move), or 0. A small search per candidate; the mentor asks for
   // a few.
-  var BAIT_BUDGET = { nodes: 6000, depth: 2 };
-  function baitFor(pos, focus) {
+  function baitFor(pos, focus, opts) {
+    var D = opts ? Object.assign({}, M.DEFAULTS, opts) : M.DEFAULTS;
+    var budget = { nodes: D.baitNodes, depth: D.baitDepth };
     var wanted = [].concat(focus || []).filter(function (k) { return C.CONCEPTS[k]; });
     if (!wanted.length) return null;
     return function (m) {
       var next = E.play(pos, m);
       if (E.status(next).over) return 0;
-      var scored = S.scoreMoves(next, BAIT_BUDGET);
+      var scored = S.scoreMoves(next, budget);
       if (scored.length < 2) return 0;
       var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
       if (S.isMateScore(best.score) || best.score - typical.score < CHANCE_MARGIN) return 0;

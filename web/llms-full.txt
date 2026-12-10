@@ -384,6 +384,10 @@ How the steering works
 
 - It tells you how it went. When the game ends you see each pattern: whether it came up, on which move, whether Guava set it up, and whether you found it. Tap one to see it on the board.
 
+Does the steering make a difference?
+
+We tested it in simulation before saying so. Simulated players, each with their own weak patterns, played 30 games against Guava with the steering on and the same opponent with it off. With it on, their three weakest patterns came up about 1.6 to 2 times as often (at ratings around 800, 1200 and 1600), and every one of the 12 players got more practice on them. Games stayed just as close. In plain numbers that is about one chance on your weakest patterns every two games, instead of one every four or five. These are simulated players, not people; the method and every number are published with the code.
+
 Honest limits
 
 - It can't force a pattern into every game. Some games it doesn't come up, and the end of the game says so.
@@ -402,6 +406,10 @@ Yes. Guava Chess keeps a rating for each pattern you find or miss, picks up to t
 ### Does it make the game easier?
 
 No. It plays like a person near your level and keeps games close. It does not give away pieces above the beginner level; it chooses, among natural moves, ones that leave a chance on the board for you to find.
+
+### Does steering toward my weak spots actually help?
+
+In simulation, yes: players with steering on met their three weakest patterns about 1.6 to 2 times as often as against the same bot without it, with games just as close. We have not yet measured learning in real players; the simulation and its numbers are published with the code.
 
 ### Does it tell me what it is trying?
 

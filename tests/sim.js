@@ -21,6 +21,12 @@ var args = process.argv.slice(2);
 args.filter(function (a) { return a.indexOf('--set=') === 0; }).forEach(function (a) {
   a.slice(6).split(',').forEach(function (kv) { var p = kv.split(':'); L.DEFAULTS[p[0]] = Number(p[1]); });
 });
+// --mset=key:value,... does the same for mentor DEFAULTS (bait tuning, D54).
+args.filter(function (a) { return a.indexOf('--mset=') === 0; }).forEach(function (a) {
+  a.slice(7).split(',').forEach(function (kv) { var p = kv.split(':'); M.DEFAULTS[p[0]] = Number(p[1]); });
+});
+// --bait-on: in the bait run, skip the bait-off comparison.
+var BAIT_ON_ONLY = args.indexOf('--bait-on') >= 0;
 var MAIA = null;
 if (args.indexOf('--maia') >= 0) {
   var b = require('fs').readFileSync(require('path').join(__dirname, '../web/maia/maia2-rapid.q8.bin'));
@@ -127,7 +133,8 @@ function bait(games) {
   games = games || 16;
   var C = require('../web/concepts.js');
   pick([800, 1200]).forEach(function (truth) {
-    [0, M.DEFAULTS.wBait].forEach(function (wBait) {
+    (BAIT_ON_ONLY ? [M.DEFAULTS.wBait] : [0, M.DEFAULTS.wBait]).forEach(function (wBait) {
+      var baitLoss = [], oppMs = 0, oppMoves = 0;
       var rand = M.rng(truth * 13 + 5);
       var profile = L.newProfile('sim-' + truth);
       var lastMet = null, scores = [], listHits = 0, distinct = 0, games2 = 0, chances = 0, found = 0, baitPicks = 0;
@@ -141,9 +148,15 @@ function bait(games) {
         var player = synthetic(truth, rand, oppStrength);
         var mentor = function (pos, scored, last) {
           var want = met.length >= M.DEFAULTS.chancesPerGame ? null : list.filter(function (k) { return met.indexOf(k) < 0; });
+          var t0 = Date.now();
           var r = M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored,
             prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want) }, { wBait: wBait });
-          if (r.why === 'bait') baitPicks++;
+          oppMs += Date.now() - t0; oppMoves++;
+          if (r.why === 'bait') {
+            baitPicks++;
+            var chosen = scored.filter(function (x) { return x.uci === r.uci; })[0];
+            if (!S.isMateScore(scored[0].score)) baitLoss.push(scored[0].score - chosen.score);
+          }
           return r.uci;
         };
         var playerColour = playerWhite ? E.WHITE : E.BLACK;
@@ -172,7 +185,9 @@ function bait(games) {
       var avg = scores.reduce(function (a, b) { return a + b; }, 0) / scores.length;
       console.log('true ' + truth + ' wBait ' + wBait + ': shortlist chances ' + listHits + ', distinct patterns met ' + (distinct / games).toFixed(2) +
         ' a game, games with 2+ ' + games2 + '/' + games + ', all chances ' + chances + ', found ' + found + ', bait picks ' + baitPicks +
-        ', score ' + avg.toFixed(2) + ', edge ' + profile.edge);
+        ', score ' + avg.toFixed(2) + ', edge ' + profile.edge +
+        ', bait cost median ' + (baitLoss.length ? baitLoss.sort(function (a, b) { return a - b; })[baitLoss.length >> 1] : '-') +
+        ' max ' + (baitLoss.length ? Math.max.apply(null, baitLoss) : '-') + ' cp, opponent move ' + Math.round(oppMs / oppMoves) + ' ms');
     });
   });
 }

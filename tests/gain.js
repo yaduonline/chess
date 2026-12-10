@@ -3,7 +3,7 @@
 // does that buy under a stated learning model? Not part of `node tests/run.js`
 // (slow). Run:  node tests/gain.js [games] [--only=800,1200] [--learn=30]
 //
-// The synthetic student (D54):
+// The synthetic student (D55):
 // - plays humanMove at a fixed true strength, except when its move could
 //   be a named chance (turn.js opportunity on the best move): then it plays
 //   the best move with its own hidden find chance for that pattern, else a
@@ -30,6 +30,12 @@ var onlyArg = args.filter(function (a) { return a.indexOf('--only=') === 0; })[0
 var STRENGTHS = onlyArg ? onlyArg.slice(7).split(',').map(Number) : [800, 1200];
 var learnArg = args.filter(function (a) { return a.indexOf('--learn=') === 0; })[0];
 var LEARN = learnArg ? +learnArg.slice(8) : 30;
+var seedsArg = args.filter(function (a) { return a.indexOf('--seeds=') === 0; })[0];
+var SEEDS = seedsArg ? +seedsArg.slice(8) : 1;
+// baitMs is a wall-clock cap (D54), kept as in the game, so runs vary a
+// little with the machine. --untimed turns it off for exact repeats (much
+// slower: every bait candidate gets its full search).
+if (args.indexOf('--untimed') >= 0) M.DEFAULTS.baitMs = 0;
 var BUDGET = { nodes: 25000, depth: 3 };
 var MAX_PLIES = 160;
 var IDS = Object.keys(C.CONCEPTS);
@@ -48,8 +54,8 @@ function student(truth, seed) {
   };
 }
 
-function run(truth, wBait) {
-  var rand = M.rng(truth * 31 + 7), pupil = student(truth, truth * 17 + 3);
+function run(truth, wBait, seed) {
+  var rand = M.rng(truth * 31 + 7 + seed * 1009), pupil = student(truth, truth * 17 + 3 + seed * 7919);
   var weak = pupil.weakest(3), start = {};
   IDS.forEach(function (k) { start[k] = pupil.p(k); });
   var profile = L.newProfile('gain-' + truth), lastMet = null;
@@ -108,15 +114,27 @@ function run(truth, wBait) {
     score: t.scores.reduce(function (a, b) { return a + b; }, 0) / t.scores.length };
 }
 
-console.log('gain: ' + GAMES + ' games per arm, learn ' + LEARN + ' Elo per chance met, wBait ' + M.DEFAULTS.wBait);
+console.log('gain: ' + GAMES + ' games per arm, ' + SEEDS + ' students per strength, learn ' + LEARN + ' Elo per chance met, wBait ' + M.DEFAULTS.wBait + ', baitMs ' + M.DEFAULTS.baitMs);
+function stats(a) { var m = a.reduce(function (x, y) { return x + y; }, 0) / a.length; var v = a.reduce(function (x, y) { return x + (y - m) * (y - m); }, 0) / Math.max(1, a.length - 1); return { m: m, sd: Math.sqrt(v) }; }
+function fmt(a, d, k) { var x = stats(a); return (x.m * (k || 1)).toFixed(d) + (a.length > 1 ? '±' + (x.sd * (k || 1)).toFixed(d) : ''); }
 STRENGTHS.forEach(function (truth) {
+  var rows = {};
   [0, M.DEFAULTS.wBait].forEach(function (wBait) {
-    var x = run(truth, wBait), t = x.t;
-    console.log('true ' + truth + (wBait ? ' steered' : ' plain  ') +
-      ': shortlist chances/game ' + (t.listChances / GAMES).toFixed(2) +
-      ', chances on 3 weakest/game ' + (t.weakChances / GAMES).toFixed(2) + ' (' + x.weak.join(',') + ')' +
-      ', all chances/game ' + (t.chances / GAMES).toFixed(2) + ', found ' + Math.round(100 * t.found / Math.max(1, t.chances)) + '%' +
-      ', bait picks ' + t.baitPicks + ', find-chance gain on weakest +' + Math.round(100 * x.gainWeak) + ' pts' +
-      ', all +' + Math.round(100 * x.gainAll) + ' pts, score ' + x.score.toFixed(2));
+    var acc = { weak: [], list: [], all: [], found: [], bait: [], gw: [], ga: [], score: [] };
+    for (var seed = 0; seed < SEEDS; seed++) {
+      var x = run(truth, wBait, seed), t = x.t;
+      acc.weak.push(t.weakChances / GAMES); acc.list.push(t.listChances / GAMES); acc.all.push(t.chances / GAMES);
+      acc.found.push(t.found / Math.max(1, t.chances)); acc.bait.push(t.baitPicks); acc.gw.push(x.gainWeak); acc.ga.push(x.gainAll); acc.score.push(x.score);
+      console.log('  true ' + truth + ' ' + (wBait ? 'steered' : 'plain  ') + ' student ' + seed + ' (weakest ' + x.weak.join(',') + '): weakest-3 chances ' + t.weakChances +
+        ', shortlist chances ' + t.listChances + ', all ' + t.chances + ', found ' + t.found + ', bait picks ' + t.baitPicks +
+        ', gain weakest +' + Math.round(100 * x.gainWeak) + ' pts, score ' + x.score.toFixed(2));
+    }
+    rows[wBait ? 'on' : 'off'] = acc;
+    console.log('true ' + truth + (wBait ? ' steered' : ' plain  ') + ': weakest-3 chances/game ' + fmt(acc.weak, 2) + ', shortlist chances/game ' + fmt(acc.list, 2) +
+      ', all chances/game ' + fmt(acc.all, 2) + ', found ' + fmt(acc.found, 0, 100) + '%, bait picks ' + fmt(acc.bait, 1) +
+      ', gain weakest +' + fmt(acc.gw, 0, 100) + ' pts, all +' + fmt(acc.ga, 0, 100) + ' pts, score ' + fmt(acc.score, 2));
   });
+  // Paired by student: same seeds in both arms.
+  var d = rows.on.weak.map(function (v, i) { return v - rows.off.weak[i]; });
+  console.log('true ' + truth + ' paired difference in weakest-3 chances/game: ' + fmt(d, 2) + (d.length > 1 ? ' (se ' + (stats(d).sd / Math.sqrt(d.length)).toFixed(2) + ')' : ''));
 });

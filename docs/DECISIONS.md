@@ -741,8 +741,26 @@ and we can't keep them current). _Revisit_ with Search Console data after a
 month: if the new pages get no impressions, try other phrasings; when
 stronger baiting lands, update the chance wording; when the apps ship, add
 pay once.
+**D54. Stronger baiting: a wider, deeper check and a bigger pull (amends
+D26).** After D50 counted chances honestly, bait added little: about one
+shortlist chance a game with bait on or off. The bait check now looks at
+the 24 most natural moves (was 6) with a 30,000-node, depth-3 search of the
+player's reply (was 6,000 nodes, depth 2, which misjudged most chances in
+the audit), and a bait move gets +3 log-probability (was 1.2, so ~20× as
+likely as an equally natural move, was ~3×). Checks stop after 500 ms so a
+slow phone keeps its pace; desktop Node finishes them in ~370 ms.
+Over 24 games (`node tests/sim.js bait 24 --bait-on`), shortlist chances
+rose 36 → 59 at 1200 and 52 → 74 at 800 (about 2.5–3 a game), and bait
+moves 11 → 27 and 13 → 27. Distinct shortlist patterns met rose only
+0.83 → 1.21 and 0.88 → 1.25: one-move baits mostly re-offer the same
+pattern. The gift bound and baitMax (350 cp) are unchanged; a bait now
+costs the opponent a median ~1.8–2 points (was ~1), never past the bound.
+Yadnyesh asked for all the competitor-review recommendations, which
+include real steering (2026-12-10).
+_Revisit_ to reach 2–3 distinct patterns a game: that needs baits planned
+two moves ahead, or rotating the target pattern once one has come up.
 
-**D54. Measure the steering against a plain bot before claiming it helps.**
+**D55. Measure the steering against a plain bot before claiming it helps.**
 The competitor review's third recommendation was to prove the steering
 with a number; no competitor publishes a learning result. `tests/gain.js`
 plays a synthetic student with its own weak patterns against the same
@@ -756,3 +774,7 @@ a learning curve from real players (needs months of records and a control
 group we don't have); quoting the modelled gain alone (it just restates
 the assumption). _Revisit_ when real records allow a before/after on
 patterns players were steered toward vs not.
+Result after D54 (docs/SIMULATIONS.md): weakest-pattern chances 1.6–2.1×
+plain at 800/1200/1600, all 12 paired students positive, scores
+unchanged. Published on `chess-bot-that-plays-your-weaknesses` as "about
+1.6 to 2 times as often", labelled as simulation, with the method linked.

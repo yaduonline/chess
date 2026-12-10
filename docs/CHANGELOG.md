@@ -48,3 +48,6 @@
 - Site leads with the steering (D53): new homepage title and card, pages
   "A chess bot that plays into your weak spots" and "Learn chess without
   puzzles", import and chance-count claims corrected.
+- 2026-12-10: stronger baiting (D54): the opponent checks more of its natural moves, more deeply, for ones that set up your focus patterns, and prefers them more; about 2.5–3 focus chances a game in simulation, up from 1.5–2.
+- Steering measured (D55): tests/gain.js, steered vs plain bot; weakest
+  patterns come up 1.6-2x as often in simulation; stated on the steering page.

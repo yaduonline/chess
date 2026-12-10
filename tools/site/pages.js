@@ -373,6 +373,8 @@ var PAGES = [
       '<li><b>It tells you how it went.</b> When the game ends you see each pattern: whether it came up, on which move, whether Guava set it up, and whether you found it. Tap one to see it on the board.</li>',
       '</ol>',
       shot('play', 'A game on Guava Chess, with a line under the board naming the patterns this game steers toward'),
+      '<h2>Does the steering make a difference?</h2>',
+      '<p>We tested it in simulation before saying so. Simulated players, each with their own weak patterns, played 30 games against Guava with the steering on and the same opponent with it off. With it on, their three weakest patterns came up <b>about 1.6 to 2 times as often</b> (at ratings around 800, 1200 and 1600), and every one of the 12 players got more practice on them. Games stayed just as close. In plain numbers that is about one chance on your weakest patterns every two games, instead of one every four or five. These are simulated players, not people; the method and every number are <a href="https://github.com/yaduonline/chess/blob/main/docs/SIMULATIONS.md">published with the code</a>.</p>',
       '<h2>Honest limits</h2>',
       '<ul>',
       '<li>It can\'t force a pattern into every game. Some games it doesn\'t come up, and the end of the game says so.</li>',
@@ -385,6 +387,7 @@ var PAGES = [
     faq: [
       ['Is there a chess bot that targets my weaknesses?', 'Yes. Guava Chess keeps a rating for each pattern you find or miss, picks up to three you are nearly ready for, and its opponent prefers moves that let those patterns come up in your game. It is free on the web.'],
       ['Does it make the game easier?', 'No. It plays like a person near your level and keeps games close. It does not give away pieces above the beginner level; it chooses, among natural moves, ones that leave a chance on the board for you to find.'],
+      ['Does steering toward my weak spots actually help?', 'In simulation, yes: players with steering on met their three weakest patterns about 1.6 to 2 times as often as against the same bot without it, with games just as close. We have not yet measured learning in real players; the simulation and its numbers are published with the code.'],
       ['Does it tell me what it is trying?', 'Yes. Before the game, a line under the board names the patterns it steers toward. After the game, you see where each came up and whether you found it.'],
       ['How is this different from a puzzle trainer?', 'A puzzle tells you a tactic is there. In a game nobody tells you, and that is the skill you need. Guava gives you the pattern in a real game against a humanlike opponent, then shows you afterwards whether you saw it.']
     ]

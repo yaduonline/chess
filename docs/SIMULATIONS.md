@@ -208,7 +208,30 @@ outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
 a true 1200 is the estimator's bias with these synthetic players,
 unchanged by imports.)
 
-## 2026-12-10 — learning gain, steered vs plain bot (D54), baseline before stronger baiting
+## 2026-12-10 — stronger baiting (D54)
+
+`node tests/sim.js bait 24 --only=S --bait-on --mset=...` (new `--mset`
+overrides mentor DEFAULTS; new `--bait-on` skips the bait-off pass; the run
+now reports bait cost and opponent move time). Old = wBait 1.2, 6
+candidates, 6,000 nodes depth 2.
+
+| strength | setting | shortlist chances (24 games) | distinct met a game | games with 2+ | bait moves | bait cost median / max (cp) | opponent move (ms, sim budget) |
+|---|---|---|---|---|---|---|---|
+| 800 | old | 52 | 0.88 | 4 | 13 | 81 / 447 | 30 |
+| 800 | wBait 3, 12 cand, 30k d3 | 57 | 1.08 | 7 | 21 | 172 / 607 | 247 |
+| 800 | **wBait 3, 24 cand, 30k d3** | 74 | 1.25 | 10 | 27 | 196 / 501 | 495 |
+| 800 | wBait 3, 24 cand, 15k d3 | 65 | 1.33 | 12 | 29 | 201 / 574 | 400 |
+| 1200 | old | 36 | 0.83 | 6 | 11 | 124 / 528 | 29 |
+| 1200 | wBait 3, 12 cand, 30k d3 | 42 | 1.13 | 9 | 19 | 126 / 239 | 234 |
+| 1200 | **wBait 3, 24 cand, 30k d3** | 59 | 1.21 | 10 | 27 | 182 / 380 | 400 |
+| 1200 | wBait 3, 24 cand, 15k d3 | 43 | 1.00 | 9 | 24 | 220 / 426 | 368 |
+
+16-game probes at 1200 first: wBait 3 alone did nothing (0.56 distinct);
+the deeper check mattered most; wBait 5 and baitMax 500 did not help.
+Single runs vary a lot; the chosen row is best or near best at both
+strengths. Distinct patterns stay near 1.2 a game: one-move baits mostly
+re-offer the pattern already met.
+## 2026-12-10 — learning gain, steered vs plain bot (D55), baseline before stronger baiting
 
 `node tests/gain.js 40 --only=S` (one process per strength). A synthetic
 student with its own weak and strong patterns, 40 games per arm, same
@@ -229,3 +252,28 @@ Today's bait fires about once every four games and gives the weakest
 patterns more practice at 800 and 1200 but not at 1600. One seed per row,
 so differences under ~0.2 chances a game are noise. Not yet good enough to
 publish; rerun when stronger baiting lands.
+
+## 2026-12-10 — learning gain after stronger baiting (D54, D55)
+
+`node tests/gain.js 30 --only=S --seeds=4` (one process per strength,
+baitMs 500 as in the game). Four synthetic students per strength, each
+with its own weak patterns, 30 games per arm, paired by seed. Mean ± sd
+across students.
+
+| true | arm | weakest-3 chances/game | shortlist chances/game | all chances/game | found | bait picks (30 games) | gain on weakest 3 | score |
+|---|---|---|---|---|---|---|---|---|
+| 800 | plain | 0.22±0.15 | 0.96±0.35 | 3.04±0.47 | 80% | 0 | +2±2 pts | 0.52 |
+| 800 | steered | 0.41±0.20 | 1.58±0.35 | 4.05±0.30 | 80% | 26±4 | +5±3 pts | 0.55 |
+| 1200 | plain | 0.22±0.17 | 0.54±0.16 | 2.21±0.54 | 94% | 0 | +8±5 pts | 0.55 |
+| 1200 | steered | 0.47±0.16 | 1.19±0.46 | 2.97±0.46 | 90% | 25±8 | +17±6 pts | 0.54 |
+| 1600 | plain | 0.30±0.19 | 0.58±0.18 | 2.06±0.32 | 99% | 0 | +5±2 pts | 0.53 |
+| 1600 | steered | 0.48±0.19 | 1.13±0.16 | 2.63±0.38 | 98% | 24±4 | +6±1 pts | 0.55 |
+
+Paired difference in weakest-3 chances a game (steered − plain): 800
++0.19±0.07 (se 0.03), 1200 +0.24±0.17 (se 0.08), 1600 +0.18±0.04 (se 0.02).
+Steered beat plain for all 12 students (4 per strength), so the
+steering gives the weakest patterns about 1.6–2.1× the practice of the
+same bot without it, and about twice the chances on the game's shortlist,
+with scores unchanged (0.52–0.55). In absolute terms that is still about
+one chance on the weakest three every two games. The "gain" column rests
+on the assumed 30 Elo per chance and is not quoted on the site.

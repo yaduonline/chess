@@ -52,7 +52,7 @@ no ratings to chase.
 
 ## Structure
 - `share.js`: the link code for a shared game (no DOM). `replay.html` + `viewer.js`: the page a shared link opens.
-- Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
+- Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, `chess-bot-that-plays-your-weaknesses.html` and `learn-chess-without-puzzles.html` (D53), styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `search.js` is PVS alpha-beta with a hash table, null move, LMR and SEE; it evaluates with `nnue.js`, a small network we trained on Lichess's CC0 evaluations (weights in `nnue-weights.js`), and falls back to piece-square tables (D49). `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.

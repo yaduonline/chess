@@ -46,7 +46,9 @@ function boardHTML(fen, arrow, size) {
 // (white Nc7+ hits king and rook) with the arrow for the move.
 var FORK = 'r1b1k2r/ppp2ppp/2n5/3Nq3/8/8/PPPBBPPP/R2QK2R w KQkq - 0 10';
 var CARDS = {
-  home: ['Chess against an opponent<br>that adapts to you', 'Get better just by playing. Free, no ads.'],
+  home: ['A chess opponent that<br>plays your weak spots', 'It names them before the game. Free, no puzzles.'],
+  'chess-bot-that-plays-your-weaknesses': ['A chess bot that<br>plays your weak spots', 'It steers real games toward what you miss.'],
+  'learn-chess-without-puzzles': ['Learn chess<br>without puzzles', 'The practice happens in your own games.'],
   'humanlike-chess-bot': ['A chess bot that<br>plays like a person', 'Humanlike moves from Maia-2, at your level.'],
   'free-chess-game-review': ['Free chess game review,<br>every move explained', 'Ratings, arrows and the moments that mattered.'],
   'learn-chess-by-playing': ['Learn chess by playing,<br>not by drills', 'The patterns you need turn up in your own games.'],

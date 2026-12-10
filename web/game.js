@@ -538,6 +538,12 @@
     else next = list.filter(function (k) { return k < cur; }).pop();
     if (next != null) stepTo(next);
   }
+  // First or last position, or first or last key moment on that tab.
+  function jump(dir) {
+    if (!replay) return;
+    if (replay.tab === 'key' && replay.marks.length) stepTo(dir > 0 ? replay.marks[replay.marks.length - 1] : replay.marks[0]);
+    else stepTo(dir > 0 ? replay.frames.length - 1 : 0);
+  }
   function step(dir) { if (!replay) return; if (replay.tab === 'key' && replay.marks.length) stepMoment(dir); else stepTo(replay.i + dir); }
   function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
 
@@ -928,10 +934,15 @@
     $('replayMsg').textContent = v.msg;
     $('replayMsg').className = v.cls;
     var onKey = replay.tab === 'key' && replay.marks.length;
-    $('rPrev').disabled = onKey ? !replay.marks.some(function (k) { return k < replay.i; }) : replay.i === 0;
-    $('rNext').disabled = onKey ? !replay.marks.some(function (k) { return k > replay.i; }) : replay.i === replay.frames.length - 1;
+    var M = replay.marks;
+    $('rPrev').disabled = onKey ? !M.some(function (k) { return k < replay.i; }) : replay.i === 0;
+    $('rNext').disabled = onKey ? !M.some(function (k) { return k > replay.i; }) : replay.i === replay.frames.length - 1;
+    $('rFirst').disabled = onKey ? replay.i === M[0] : replay.i === 0;
+    $('rLast').disabled = onKey ? replay.i === M[M.length - 1] : replay.i === replay.frames.length - 1;
     $('rPrev').setAttribute('aria-label', onKey ? 'Previous moment' : 'Previous move');
     $('rNext').setAttribute('aria-label', onKey ? 'Next moment' : 'Next move');
+    $('rFirst').setAttribute('aria-label', onKey ? 'First moment' : 'First move');
+    $('rLast').setAttribute('aria-label', onKey ? 'Last moment' : 'Last move');
     var strip = $('rStrip'), on = strip.querySelector('button.on');
     if (on) on.classList.remove('on');
     var cur = strip.querySelector('button[data-k="' + replay.i + '"]');
@@ -1221,8 +1232,8 @@
       if (k === 'ArrowRight') stepTo(replay.i + 1);
       if (k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); stepMoment(-1); }
       if (k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); stepMoment(1); }
-      if (k === 'Home') stepTo(0);
-      if (k === 'End') stepTo(replay.frames.length - 1);
+      if (k === 'Home') { e.preventDefault(); jump(-1); }
+      if (k === 'End') { e.preventDefault(); jump(1); }
       if (k === 'Escape') closeReview();
       return;
     }
@@ -1615,6 +1626,8 @@
   $('closeProgress').onclick = closeCards;
   $('rPrev').onclick = function () { step(-1); };
   $('rNext').onclick = function () { step(1); };
+  $('rFirst').onclick = function () { jump(-1); };
+  $('rLast').onclick = function () { jump(1); };
   $('undoBtn').onclick = takeBack;
   $('flipBtn').onclick = function () { flipped = !flipped; render(); };
   $('resignBtn').onclick = function () {

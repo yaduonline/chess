@@ -304,8 +304,9 @@
     #replayBar .msg.moment.bad { border-left-color: var(--arrow-played); }
     #replayBar .ctl { display: flex; align-items: center; gap: 6px; }
     /* The step buttons are tapped most: big, side by side, at thumb height. */
-    #replayBar .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    #replayBar .nav .btn { min-height: 54px; border-radius: 12px; }
+    #replayBar .nav { display: grid; grid-template-columns: minmax(54px, .6fr) 1fr 1fr minmax(54px, .6fr); gap: 8px; }
+    #replayBar .nav .btn { min-height: 54px; border-radius: 12px; padding: 0; }
+    #replayBar .nav .btn:disabled { opacity: .3; }
     body.reviewing #toolBar { display: none; }
     #replayBar .tabs { display: inline-flex; margin-right: auto; background: var(--chip); border-radius: 10px; padding: 3px; gap: 2px; }
     #replayBar .tabs button { border: 0; background: none; border-radius: 8px; padding: 6px 10px; font-size: .9rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
@@ -426,8 +427,10 @@
         <button class="btn" id="rDone">Done</button>
       </div>
       <div class="nav">
+        <button class="btn end" id="rFirst" aria-label="First move" title="First"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M17 6l-6 6 6 6M7 6v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button class="btn" id="rPrev" aria-label="Previous"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button class="btn primary" id="rNext" aria-label="Next"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="btn" id="rNext" aria-label="Next"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="btn end" id="rLast" aria-label="Last move" title="Last"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 6l6 6-6 6M17 6v12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
     <div class="bar" id="toolBar">

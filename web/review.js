@@ -42,6 +42,11 @@
     return { name: PIECE[t], value: v };
   }
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Who the player faced: Guava, or the person in an imported game (D50).
+  function them(rec) {
+    var x = rec && rec.external;
+    return x ? ((rec.player === E.WHITE ? x.black : x.white) || 'Your opponent') : 'Guava';
+  }
 
   function positions(rec) {
     var out = [], pos;
@@ -62,7 +67,7 @@
   function moveLabel(pos) { return pos.fullmove + (pos.turn === E.BLACK ? '…' : '.'); }
 
   function moments(rec, analyse) {
-    var P = positions(rec), out = [], slipAt = {};
+    var P = positions(rec), out = [], slipAt = {}, who = them(rec);
     (rec.slips || []).forEach(function (s) { slipAt[s.i + 1] = s; });
     (rec.plies || []).forEach(function (x) {
       var pos = P[x.i];
@@ -88,18 +93,18 @@
       } else if (slipAt[x.i]) {
         var gave = slipAt[x.i].loss;
         m.kind = 'slip'; m.good = x.loss < PUNISHED;
-        m.title = m.good ? 'You punished a slip' : 'Guava slipped';
+        m.title = m.good ? 'You punished a slip' : who + ' slipped';
         var cap = capture(pos, best, gave);
-        if (cap) m.text = m.good ? 'Guava\'s last move left its ' + cap.name + ' (' + points(cap.value) + ') to be won, and ' + ps + ' won it.'
-          : 'Guava\'s last move left its ' + cap.name + ' (' + points(cap.value) + ') to be won with ' + bs + ' (green); you played ' + ps + ' (orange).';
-        else m.text = m.good ? 'Guava\'s last move gave you ' + worth(gave) + ', and ' + ps + ' made the most of it.'
-          : 'Guava\'s last move gave you ' + worth(gave) + '. ' + bs + ' (green) would have made the most of it; you played ' + ps + ' (orange).';
+        if (cap) m.text = m.good ? who + '\'s last move left ' + (rec.external ? 'their ' : 'its ') + cap.name + ' (' + points(cap.value) + ') to be won, and ' + ps + ' won it.'
+          : who + '\'s last move left ' + (rec.external ? 'their ' : 'its ') + cap.name + ' (' + points(cap.value) + ') to be won with ' + bs + ' (green); you played ' + ps + ' (orange).';
+        else m.text = m.good ? who + '\'s last move gave you ' + worth(gave) + ', and ' + ps + ' made the most of it.'
+          : who + '\'s last move gave you ' + worth(gave) + '. ' + bs + ' (green) would have made the most of it; you played ' + ps + ' (orange).';
         if (m.good) m.arrows = arrows.slice(0, 1);
       } else if (x.loss >= MISTAKE) {
         m.kind = 'mistake'; m.good = false;
         m.title = 'Costly move';
         var nextPos = P[x.i + 1], reply = rec.moves[x.i + 1], lost = nextPos && capture(nextPos, reply, x.loss);
-        m.text = lost ? ps + ' (orange) let Guava win your ' + lost.name + ' (' + points(lost.value) + ') with ' + san(nextPos, reply) + '. ' + bs + ' (green) was better.'
+        m.text = lost ? ps + ' (orange) let ' + who + ' win your ' + lost.name + ' (' + points(lost.value) + ') with ' + san(nextPos, reply) + '. ' + bs + ' (green) was better.'
           : ps + ' (orange) cost ' + worth(x.loss) + '. ' + bs + ' (green) was better.';
         var miss = (x.prin || []).filter(function (o) { return !o.found; })[0];
         if (miss && miss.detail) m.text += ' ' + capital(miss.detail) + '.';
@@ -124,7 +129,7 @@
       var msg;
       if (mo) msg = 'Move ' + mo.move + ' ' + mo.title + '. ' + mo.text;
       else if (!k) msg = 'The start. Step through with the arrows.';
-      else msg = 'Move ' + moveLabel(prevPos) + ' ' + (prevPos.turn === rec.player ? 'You' : 'Guava') + ' played ' + san(prevPos, uci) + '.';
+      else msg = 'Move ' + moveLabel(prevPos) + ' ' + (prevPos.turn === rec.player ? 'You' : them(rec)) + ' played ' + san(prevPos, uci) + '.';
       out.push({ pos: pos, last: last, msg: msg, arrows: mo ? mo.arrows : null, moment: mo });
     }
     return out;

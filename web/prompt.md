@@ -34,6 +34,7 @@ no ratings to chase.
 - Quietly tracks, per player, which patterns they find and which they miss.
 - Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
 
+- Import your games (D50): menu → Import your games. Lichess or Chess.com username (the browser asks the site directly), or a PGN pasted or chosen as a file. Your moves are judged on the device like a game here, in a background worker; the games join your records marked as imported, teach your profile at half weight, never change how hard Guava plays, show in Your progress with the opponent's name and site, and sync. Bullet, variants and very short games are skipped; the same game is never added twice.
 - Share (D45): the end card and the review offer Share. It draws a 1080×1350 picture (board from your side, the result, your moves by rating, guavachess.com) and makes a link, guavachess.com/replay#…, that holds the whole game in the part after `#`, so nothing is uploaded; the replay page (`replay.html`, `viewer.js`) steps through it with the ratings. Share uses the device's share sheet where there is one; Copy link and Save picture everywhere.
 
 ## Controls
@@ -41,7 +42,7 @@ no ratings to chase.
   picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
 
 ## Visual design
-- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Players and account, How to play, Theme.
+- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Import your games (a full page), Players and account, How to play, Theme.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
@@ -57,6 +58,7 @@ no ratings to chase.
 - `analysis.js`: move ratings for game review (brilliant to blunder, by the drop in winning chances) and the eval bar's numbers (D41; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM), and posts each game's anonymous technical log to /api/diag (D39).
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
+- `import.js`: reads PGN (Lichess, Chess.com, hand-written), picks your side, skips bullet/variants/duplicates, and judges a game into an `external` record (D50; no DOM). `import-worker.js` runs it off the main thread.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `pieces/`: the twelve piece SVGs and their MIT licence.

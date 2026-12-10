@@ -1,6 +1,7 @@
 // Self-play simulator. Not part of `node tests/run.js` (it is slow); run:
 //   node tests/sim.js calibrate        ACPL of synthetic players by strength
 //   node tests/sim.js flow [games]     synthetic players vs the mentor
+//   node tests/sim.js import [games]   imported games: profile moves by weight
 //   node tests/sim.js bait [games]     teaching bait on vs off: how often the
 //                                      player meets patterns on the shortlist
 // Add --maia to give both sides the Maia-2 prior from ply 10 (slow: ~0.25 s a
@@ -196,9 +197,42 @@ function principles(games) {
   });
 }
 
+// Imported games (D50): how much the profile moves on games played
+// elsewhere, by externalWeight. A player who is `blitz` strong on the
+// clock elsewhere and `own` strong here imports N games, then plays 8 here.
+function imported(n) {
+  var R = require('../web/records.js');
+  function gamesAt(s, count, seed) {
+    var rand = M.rng(seed), out = [];
+    for (var g = 0; g < count; g++) {
+      var bot = synthetic(s, rand), plies = [], i = 0;
+      playGame(bot, bot, function (c, pos, scored, uci) {
+        if (c === E.WHITE) { var q = L.moveQuality(scored, uci); if (q) plies.push({ i: i, loss: q.loss, best: q.best, of: q.of }); }
+        i++;
+      });
+      out.push(plies);
+    }
+    return out;
+  }
+  var pairs = [[900, 1200], [1200, 1200]];
+  pairs.forEach(function (pr) {
+    var ext = gamesAt(pr[0], n, 11), own = gamesAt(pr[1], 8, 12);
+    [0.25, 0.5, 1].forEach(function (w) {
+      L.DEFAULTS.externalWeight = w;
+      var p = L.newProfile('sim'), after = [], t = 0;
+      ext.forEach(function (pl, k) { p = R.apply(p, { id: 'x' + k, ended: ++t, plies: pl, external: { site: 'sim' } }); });
+      after.push(p.strength);
+      own.forEach(function (pl, k) { p = R.apply(p, { id: 'g' + k, ended: ++t, plies: pl, score: 0.5, met: [] }); if (k === 1 || k === 7) after.push(p.strength); });
+      console.log('elsewhere ' + pr[0] + ', here ' + pr[1] + ', weight ' + w + ': after ' + n + ' imported ' + after[0] + ', +2 here ' + after[1] + ', +8 here ' + after[2]);
+    });
+  });
+  L.DEFAULTS.externalWeight = 0.5;
+}
+
 var cmd = args[0];
 if (cmd === 'calibrate') calibrate();
 else if (cmd === 'flow') flow(+args[1] || 30);
 else if (cmd === 'bait') bait(+args[1] || 16);
 else if (cmd === 'principles') principles(+args[1] || 6);
+else if (cmd === 'import') imported(+args[1] || 20);
 else console.log('usage: node tests/sim.js calibrate | flow [games] | bait [games] | principles [games]  [--maia] [--only=S,...]');

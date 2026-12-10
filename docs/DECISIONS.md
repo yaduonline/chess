@@ -613,3 +613,43 @@ tracks the target curve again (docs/SIMULATIONS.md).
 _Revisit_ if a larger network or more data (the database has 400 million
 positions) moves the benchmark further at an acceptable phone speed, or if
 Lichess changes the database licence.
+
+**D50. Import your games from other sites, and learn from them.**
+Yadnyesh, 2026-12-10: "import your games from other formats and learn from
+them in addition to existing games." Lichess (`/api/games/user`, PGN) and
+Chess.com (Published-Data API, monthly archives) by username, and any PGN
+pasted or chosen as a file. The browser asks the site directly with the
+username the player typed; nothing goes through our Worker, and the CSP
+gains `connect-src` for exactly `lichess.org` and `api.chess.com`.
+- *Judged on the device, like a game here.* Each of the player's moves goes
+  through the same search, chance detectors and principles as in play
+  (`web/import.js`, in its own worker `import-worker.js` so play is not
+  slowed; one move per frame on the main thread when opened from disk). The
+  budget is lower (80,000 nodes untimed, vs 200,000 in play) so 30 games
+  take minutes, not an hour. Alternative: trust the sites' own
+  annotations. Rejected: most games have none, and the coaching must speak
+  in one voice (D48).
+- *Records, not a side store.* An imported game becomes a v1 record (D28)
+  with an `external` object (site, game id, names, ratings, time control)
+  and its real end time, so the fold puts it in the player's history where
+  it happened, sync carries it with no server change, and a stable id
+  (`xli-<lichess id>`, `xcc-<chess.com id>`, else a hash of the moves,
+  names and date) makes the same game one record however often or wherever
+  it is imported.
+- *Weighted, and kept out of the flow dial.* Moves and chances count at
+  `learner.DEFAULTS.externalWeight` 0.5 of a game here (clocked play is
+  sloppier than our untimed games; `node tests/sim.js import`, in
+  docs/SIMULATIONS.md). Results, the edge, the losing streak and "last
+  focus" are untouched: they are about games against our opponent. Bullet
+  (under 180 s estimated, Lichess's line), variants and games under 16
+  plies are skipped. Newest 30 per site; newest 200 from a file.
+- *Who is "you"* in a PGN: the username typed for a site, the account
+  name, or the name present in every game; otherwise the player picks from
+  the names found.
+- Imported games do not use up the free first game (D44): the gate counts
+  games played here.
+_Revisit_ if players import thousands of games (then judge a sample, or at
+a smaller budget), if Chess.com's CORS proves unreliable from browsers
+(then a thin proxy in the Worker), or once real records show how blitz
+accuracy maps to our untimed accuracy (then weight by time control, not
+one number).

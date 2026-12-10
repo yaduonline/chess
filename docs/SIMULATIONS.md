@@ -152,3 +152,27 @@ Flow, 24 games per player, target 0.55 (`node tests/sim.js flow 24 --only=S`):
 Estimates land within 40 points of the true strength and the edge stays
 small, closer than the M1 run (where the opponent played far above its
 nominal rating at 1500).
+
+## 2026-12-10 — imported games (D50): `externalWeight`
+
+`node tests/sim.js import 20`: a synthetic player imports 20 games played
+at one strength elsewhere, then plays 8 games here at 1200. Estimates
+(learner strength) by weight:
+
+| elsewhere → here | weight | after 20 imported | +2 here | +8 here |
+|---|---|---|---|---|
+| 900 → 1200 | 0.25 | 796 | 1326 | 1352 |
+| 900 → 1200 | 0.5 | 797 | 1327 | 1352 |
+| 900 → 1200 | 1 | 738 | 1314 | 1352 |
+| 1200 → 1200 | 0.25 | 1158 | 1345 | 1352 |
+| 1200 → 1200 | 0.5 | 1163 | 1346 | 1352 |
+| 1200 → 1200 | 1 | 1201 | 1350 | 1352 |
+
+Twenty imported games are enough for the estimate to settle at any weight
+(the warm-up weight is large), so imports give a new player a real
+starting level. Games here take over within two games whatever the weight,
+so a player who is weaker on the clock elsewhere is not held down. The
+weight mostly sets how hard each imported chance moves a pattern's rating;
+0.5 keeps imports from outvoting the chances Guava sets up. Kept at 0.5.
+(The 1352 end point for a true 1200 is the estimator's known bias with
+these synthetic players, unchanged by imports.)

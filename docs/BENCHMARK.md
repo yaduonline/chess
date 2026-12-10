@@ -24,12 +24,18 @@ margins: even a ~2500-strength engine disagrees with depth 14 that often.
 | Blunder recall, 2000+ games | 28% | 44% | 52% | |
 | "You missed it" confirmed | 64% | 73% | 68% | |
 | Named chances confirmed | 80% | 82% | 81% | |
+| Puzzle first move found, all / 2000-2399 / 2400+ | 93% / 74% / 56% | | 99% / 96% / 88% | |
 
 
 Engine against engine (`tools/bench/match.js`, 60 openings from these
 games, both colours, 60,000 nodes a move): the new engine scored 105 of
 120 against the old one (94 wins, 22 draws, 4 losses), about +340 Elo
 (95% range roughly +270 to +450).
+
+Pattern names on the puzzles are unchanged (fork 81%, skewer 95%,
+discovered 90% precision; pin recall still 16%): they depend on the
+detectors in `concepts.js`, not on the engine. Numbers in
+`tools/bench/results.json` (the first run's are in `results-d48.json`).
 
 Every "checkmate was there" is a real mate: the 6 of 281 that depth-14
 Stockfish did not confirm are mates in 5 to 9 that Stockfish finds at
@@ -47,7 +53,7 @@ Run 2026-12-10 with `tools/bench/` (see its README to rerun): Guava's
 review engine at the game's budget (120,000 nodes, depth 4) against
 Stockfish 16 at depth 14 on 200 Lichess games from 2026-11, and Guava's
 pattern detectors against 2,807 Lichess puzzles (CC0). Numbers in
-`tools/bench/results.json`. The plain-language write-up is the
+`tools/bench/results-d48.json`. The plain-language write-up is the
 "Guava Chess coaching benchmark" doc in the project.
 
 ## Summary

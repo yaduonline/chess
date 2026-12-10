@@ -84,6 +84,13 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
   `ChessCurriculum.live()`. Order: opening principles, defence, split
   tactics, basic endings, strategy terms.
 
+## Engine strength (D49, 2026-12-10)
+- [x] Modern search: transposition table, PVS, null move, LMR, SEE, multi-PV.
+- [x] Our own trained evaluation network (Lichess CC0 evaluations).
+- [x] Separate, deeper budget for judging moves; benchmark rerun.
+- Next, if wanted: a bigger network on more of the 400 M positions, measured
+  against phone speed.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.
 - [x] Findable (D44): static pages for search and AI assistants, Open Graph

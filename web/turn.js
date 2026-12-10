@@ -43,9 +43,11 @@
   function budget() { return { nodes: M.DEFAULTS.searchNodes, depth: M.DEFAULTS.searchDepth }; }
   // Judging moves gets a deeper search than choosing the opponent's (D49).
   // timeMs false: a fixed node budget, the same answer on every device.
+  // timed: false (untimed), 'review' (the longer review cap) or anything else.
   function analysisBudget(timed) {
     var D = M.DEFAULTS;
-    return { nodes: D.analysisNodes, depth: D.analysisDepth, multiPV: D.analysisMultiPV, timeMs: timed === false ? 0 : D.analysisMs };
+    return { nodes: D.analysisNodes, depth: D.analysisDepth, multiPV: D.analysisMultiPV,
+      timeMs: timed === false ? 0 : timed === 'review' ? D.analysisReviewMs : D.analysisMs };
   }
 
   // Maia-2's probabilities for the side to move, as { uci: p }, or null
@@ -89,7 +91,7 @@
 
   function handle(q, maia) {
     // Game review (D41): the engine's view of one position, off the main thread.
-    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget());
+    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget('review'));
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };

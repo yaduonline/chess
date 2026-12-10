@@ -250,7 +250,6 @@
   var ttLo = new Int32Array(TT_SIZE), ttHi = new Int32Array(TT_SIZE), ttMove = new Int32Array(TT_SIZE);
   var ttScore = new Int32Array(TT_SIZE), ttDepth = new Int8Array(TT_SIZE), ttFlag = new Int8Array(TT_SIZE);
   var EXACT = 1, LOWER = 2, UPPER = 3;
-  var ttEvalVersion = 0;   // bumped when the evaluation changes, to empty the table
 
   function ttClear() { ttFlag.fill(0); }
   function encode(m) { return m.from | (m.to << 7) | (m.promo << 14); }
@@ -258,11 +257,12 @@
   function fromTT(s, ply) { return s > MATE_BOUND ? s - ply : s < -MATE_BOUND ? s + ply : s; }
 
   function ttStore(lo, hi, depth, flag, score, move, ply) {
-    var i = lo & TT_MASK;
-    if (ttFlag[i] && ttLo[i] === lo && ttHi[i] === hi && ttDepth[i] > depth && flag !== EXACT) return;
+    var i = lo & TT_MASK, same = ttFlag[i] && ttLo[i] === lo && ttHi[i] === hi;
+    if (same && ttDepth[i] > depth && flag !== EXACT) return;
+    // Keep the old best move of the same position when this search found none.
+    if (move || !same) ttMove[i] = move;
     ttLo[i] = lo; ttHi[i] = hi; ttDepth[i] = depth; ttFlag[i] = flag;
     ttScore[i] = toTT(score, ply);
-    if (move || !(ttFlag[i] && ttLo[i] === lo)) ttMove[i] = move;
   }
 
   // Static exchange evaluation: what the side making capture m nets on its

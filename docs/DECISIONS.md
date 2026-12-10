@@ -605,6 +605,11 @@ precision 66% → 71%; any-error recall 42% → 67%; inaccuracy precision
 For scale, Stockfish itself at depth 8 scores 42% and 32% on inaccuracy
 and mistake precision against depth 14: the single-tier labels sit on fine
 margins that no phone-sized search will match exactly.
+The site pages that say what the AI is (D47) now also say the search
+judges positions with a small network we trained on Lichess's public
+evaluations. The adaptive opponent's human-prior temperature `tempA` went
+600 → 450 so synthetic players' loss, now measured by a sharper judge,
+tracks the target curve again (docs/SIMULATIONS.md).
 _Revisit_ if a larger network or more data (the database has 400 million
 positions) moves the benchmark further at an acceptable phone speed, or if
 Lichess changes the database licence.

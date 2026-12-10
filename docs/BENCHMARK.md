@@ -1,4 +1,47 @@
-# Coaching benchmark results (D48)
+# Coaching benchmark results (D48, D49)
+
+## 2026-12-10 rerun after the stronger engine (D49)
+
+Same 200 Lichess games and Stockfish 16 depth-14 verdicts as the first run
+below (the baseline reproduced exactly). Guava at the new judging budget
+(`mentor.js` `analysisNodes`: 200,000 nodes, best 4 moves exact, untimed).
+"Stockfish d8" is Stockfish itself at depth 8 put in Guava's place
+(`tools/bench/ceiling.js`), to show how much of the gap is just fine label
+margins: even a ~2500-strength engine disagrees with depth 14 that often.
+
+| Measure | Before | Step 1: search | Step 2: + trained eval | Stockfish d8 |
+|---|---|---|---|---|
+| Inaccuracy precision / recall | 22% / 17% | 28% / 20% | 30% / 32% | 42% / 49% |
+| Mistake precision / recall | 16% / 8% | 17% / 10% | 21% / 20% | 32% / 38% |
+| Blunder precision / recall | 66% / 44% | 70% / 55% | 71% / 62% | 80% / 77% |
+| Any error precision / recall | 62% / 42% | 71% / 50% | 67% / 67% | 72% / 80% |
+| Mistake or blunder precision / recall | 67% / 40% | 71% / 51% | 69% / 62% | 74% / 78% |
+| Missed chance precision / recall | 35% / 16% | 40% / 24% | 40% / 36% | 53% / 59% |
+| Costly move (150 cp) precision / recall | 67% / 44% | 68% / 58% | 63% / 66% | 73% / 74% |
+| Blunders Stockfish calls fine | 12% | 10% | 7% | 4% |
+| Best move = Stockfish's best | 41% | 50% | 54% | 59% |
+| Best move in Stockfish's top 4 | 74% | 82% | 87% | 92% |
+| Blunder recall, 2000+ games | 28% | 44% | 52% | |
+| "You missed it" confirmed | 64% | 73% | 68% | |
+| Named chances confirmed | 80% | 82% | 81% | |
+
+
+Engine against engine (`tools/bench/match.js`, 60 openings from these
+games, both colours, 60,000 nodes a move): the new engine scored 105 of
+120 against the old one (94 wins, 22 draws, 4 losses), about +340 Elo
+(95% range roughly +270 to +450).
+
+Every "checkmate was there" is a real mate: the 6 of 281 that depth-14
+Stockfish did not confirm are mates in 5 to 9 that Stockfish finds at
+depth 30.
+
+What this means: blunder labels and "you missed it" are now usable at every
+level; inaccuracy and mistake labels remain the weakest, but the ceiling
+shows no phone-sized engine will match depth-14 Stockfish on those 5-10
+point margins. A next step that would move them: a larger network on more
+of the database's 400 million positions (D49 _Revisit_).
+
+## First run (D48)
 
 Run 2026-12-10 with `tools/bench/` (see its README to rerun): Guava's
 review engine at the game's budget (120,000 nodes, depth 4) against

@@ -207,3 +207,25 @@ imported chance moves a pattern's rating; 0.5 keeps imports from
 outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
 a true 1200 is the estimator's bias with these synthetic players,
 unchanged by imports.)
+
+## 2026-12-10 — learning gain, steered vs plain bot (D54), baseline before stronger baiting
+
+`node tests/gain.js 40 --only=S` (one process per strength). A synthetic
+student with its own weak and strong patterns, 40 games per arm, same
+seeds; the plain arm is the same opponent with `wBait` 0. "Weakest 3" are
+the student's three lowest find chances at the start. Gain = rise in the
+student's hidden find chance, under the assumed 30 Elo per chance met.
+
+| true | arm | shortlist chances/game | weakest-3 chances/game | bait picks | gain on weakest 3 | gain all | score |
+|---|---|---|---|---|---|---|---|
+| 800 | plain | 1.07 | 0.25 | 0 | +5 pts | +20 | 0.55 |
+| 800 | steered | 1.38 | 0.40 | 13 | +9 pts | +18 | 0.55 |
+| 1200 | plain | 0.47 | 0.07 | 0 | +4 pts | +5 | 0.54 |
+| 1200 | steered | 0.75 | 0.40 | 9 | +20 pts | +11 | 0.59 |
+| 1600 | plain | 0.60 | 0.42 | 0 | +6 pts | +3 | 0.49 |
+| 1600 | steered | 0.60 | 0.40 | 10 | +7 pts | +3 | 0.55 |
+
+Today's bait fires about once every four games and gives the weakest
+patterns more practice at 800 and 1200 but not at 1600. One seed per row,
+so differences under ~0.2 chances a game are noise. Not yet good enough to
+publish; rerun when stronger baiting lands.

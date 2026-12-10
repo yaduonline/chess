@@ -741,3 +741,18 @@ and we can't keep them current). _Revisit_ with Search Console data after a
 month: if the new pages get no impressions, try other phrasings; when
 stronger baiting lands, update the chance wording; when the apps ship, add
 pay once.
+
+**D54. Measure the steering against a plain bot before claiming it helps.**
+The competitor review's third recommendation was to prove the steering
+with a number; no competitor publishes a learning result. `tests/gain.js`
+plays a synthetic student with its own weak patterns against the same
+opponent with bait on and off (same seeds, same adaptive strength). The
+headline measure, chances a game on the student's weakest patterns, needs
+no learning model; the "find-chance gain" assumes each chance met teaches
+30 Elo (a guess, shown as such wherever it is quoted). We publish on the
+site only the steered-vs-plain ratio on practice, with the method linked,
+and only once it is clearly above noise across strengths. _Alternatives:_
+a learning curve from real players (needs months of records and a control
+group we don't have); quoting the modelled gain alone (it just restates
+the assumption). _Revisit_ when real records allow a before/after on
+patterns players were steered toward vs not.

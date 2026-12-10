@@ -17,7 +17,7 @@
  * 6. Teaching term (M2): U += wBait when, after the move, the player has a
  *    chance whose idea is on this game's shortlist (D31), worth baitMin..baitMax
  *    cp. Checked only for the top baitCandidates moves, within baitMs (each
- *    needs a small search, supplied by turn.js as ctx.bait; D52). The gift bound still applies,
+ *    needs a small search, supplied by turn.js as ctx.bait; D54). The gift bound still applies,
  *    so a bait never gives away more than the opponent's strength allows.
  *
  * Every number lives in DEFAULTS with where it came from. Change one only
@@ -95,7 +95,7 @@
     // enough to matter, small enough not to end the game if missed (PLAN).
     // wBait in log-probability units: 1.2 makes a bait move ~3× as likely
     // as an equally human non-bait move. Tuned in tests/sim.js bait.
-    // D52: 3 (was 1.2): bait moves ~20× as likely as an equally human
+    // D54: 3 (was 1.2): bait moves ~20× as likely as an equally human
     // non-bait move. With the wider, deeper check below, shortlist chances
     // a game rose 36 → 59 (1200) and 52 → 74 (800) over 24 games in
     // tests/sim.js bait (docs/SIMULATIONS.md).
@@ -103,11 +103,11 @@
     baitMin: 80,
     baitMax: 350,
     // How many of the most natural moves get a bait check. Was 6 (D26);
-    // 24 found the most chances in sim (D52).
+    // 24 found the most chances in sim (D54).
     baitCandidates: 24,
     // Search for each bait check (turn.js baitFor): the player's best reply
     // after the candidate move. Was 6,000 nodes, depth 2, which misjudged
-    // most chances (audit, D50); 30,000 at depth 3 (D52).
+    // most chances (audit, D50); 30,000 at depth 3 (D54).
     baitNodes: 30000,
     baitDepth: 3,
     // Stop checking further candidates after this long (ms), so a slow

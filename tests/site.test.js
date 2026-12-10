@@ -115,6 +115,17 @@ module.exports = {
       assert.ok(!/(each|every) of (the )?74/.test(all) && !/for 74 skills/.test(all), p.slug + ': does not claim all 74 skills are tracked');
     });
   },
+  'pages stay true to what ships (D50, D51, D53)': function () {
+    C.PAGES.forEach(function (p) {
+      var all = p.body.join(' ') + JSON.stringify(p.faq);
+      // D50 measured about one shortlist chance a game: never promise more.
+      assert.ok(!/two or three times a game/.test(all), p.slug + ': no promise of 2-3 chances a game');
+      // Import exists (D51).
+      assert.ok(!/import games from other sites yet|Not yet\. Guava coaches the games you play/.test(all), p.slug + ': import is not "not yet"');
+    });
+    assert.ok(read('index.html').indexOf('href="chess-bot-that-plays-your-weaknesses"') > 0, 'homepage links the steering page');
+    assert.ok(/weak spots/.test((read('index.html').match(/<title>([^<]*)<\/title>/) || [])[1]), 'homepage title leads with the steering');
+  },
 
   'every answer has its own anchor, and the questions page answers every question in place': function () {
     var h = read('faq.html');

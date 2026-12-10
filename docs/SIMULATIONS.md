@@ -208,7 +208,7 @@ outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
 a true 1200 is the estimator's bias with these synthetic players,
 unchanged by imports.)
 
-## 2026-12-10 — stronger baiting (D52)
+## 2026-12-10 — stronger baiting (D54)
 
 `node tests/sim.js bait 24 --only=S --bait-on --mset=...` (new `--mset`
 overrides mentor DEFAULTS; new `--bait-on` skips the bait-off pass; the run

@@ -35,6 +35,7 @@ no ratings to chase.
 - Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
 
 - Import your games (D51): menu → Import your games. Lichess or Chess.com username (the browser asks the site directly), or a PGN pasted or chosen as a file. Your moves are judged on the device like a game here, in a background worker; the games join your records marked as imported, teach your profile at half weight, never change how hard Guava plays, show in Your progress with the opponent's name and site, and sync. Bullet, variants and very short games are skipped; the same game is never added twice.
+- The plan (D52): a muted line under the board names the game's shortlist ("This game, Guava steers toward a fork, a pin or a skewer. Watch for them."). The end card lists each pattern: did not come up, came up on move N, or Guava set it up on move N, and found or missed; a line opens the review at that move.
 - Share (D45): the end card and the review offer Share. It draws a 1080×1350 picture (board from your side, the result, your moves by rating, guavachess.com) and makes a link, guavachess.com/replay#…, that holds the whole game in the part after `#`, so nothing is uploaded; the replay page (`replay.html`, `viewer.js`) steps through it with the ratings. Share uses the device's share sheet where there is one; Copy link and Save picture everywhere.
 
 ## Controls
@@ -51,7 +52,7 @@ no ratings to chase.
 
 ## Structure
 - `share.js`: the link code for a shared game (no DOM). `replay.html` + `viewer.js`: the page a shared link opens.
-- Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
+- Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, `chess-bot-that-plays-your-weaknesses.html` and `learn-chess-without-puzzles.html` (D53), styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `search.js` is PVS alpha-beta with a hash table, null move, LMR and SEE; it evaluates with `nnue.js`, a small network we trained on Lichess's CC0 evaluations (weights in `nnue-weights.js`), and falls back to piece-square tables (D49). `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.

@@ -191,7 +191,7 @@
       assert.ok(damp.b < head.b, 'met last game is damped');
     },
 
-    'bait: checks stop after baitMs so a slow phone keeps its pace (D52)': function () {
+    'bait: checks stop after baitMs so a slow phone keeps its pace (D54)': function () {
       var pos = E.fromFEN('r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1');
       var scored = S.scoreMoves(pos, { nodes: 20000, depth: 3 });
       var calls = 0;

@@ -687,7 +687,61 @@ a smaller budget), if Chess.com's CORS proves unreliable from browsers
 accuracy maps to our untimed accuracy (then weight by time control, not
 one number).
 
-**D52. Stronger baiting: a wider, deeper check and a bigger pull (amends
+**D52. Show the plan: name the game's patterns while it is played, and
+recap where each came up.** Yadnyesh, 2026-12-10, after a competitor
+review (https://claude.ai/artifact/LWRsj28vpqBLpfrdHfaX6F): about 20 apps
+already sell a human-like bot, a live coach, game review and a weakness
+report; none has an opponent that steers whole games into the player's
+weak patterns. That is our one real difference, and it was invisible: a
+game against Guava felt like a game against any human-like bot. So:
+- *Before and during the game,* one muted line under the board:
+  "This game, Guava steers toward a fork, a pin or a skewer. Watch for
+  them." (`report.js planLine`). "Steers toward", not "will test": the
+  opponent prefers such moves but cannot promise one, and above the
+  beginner band never gives material away to make one (D31, CLAUDE.md).
+- *After the game,* the end card lists each shortlist pattern: did not
+  come up / came up on move N / Guava set it up on move N (the opponent's
+  move just before was a bait pick, D26), and found or missed
+  (`report.js recap`). A line with a chance opens the review at that move.
+Naming the patterns primes the player to look for them, so find rates
+from now on are "with a heads-up". That is how a coach works ("today we
+work on forks") and it is still the player's own eyes on a real game, so
+we accept it; records from here on are comparable with each other, and
+the learner's ratings adjust within a few games.
+_Alternatives:_ keep it hidden (the review found that hides our edge);
+announce it only after the game (players can't tell steering happened
+until they read it); a per-move hint (a puzzle in disguise, against
+PLAN's "no hints"). _Revisit_ if real records show find rates jump and
+then fall away when the line is gone, or players ask to hide it.
+
+**D53. Lead the site with the steering, not with "AI chess coach".**
+Yadnyesh, 2026-12-10, after the competitor review
+(https://claude.ai/artifact/LWRsj28vpqBLpfrdHfaX6F): "free AI chess coach"
+is the phrase every competitor uses, and human-like bots, game review and
+weakness reports are table stakes. The one thing nobody else does is an
+opponent that steers real games toward the player's weak patterns, so:
+- The homepage title, description and link card now say "a chess bot that
+  plays into your weak spots"; FACTS.oneLine, the JSON-LD description,
+  keywords and feature list lead with the steering, the recap (D52) and
+  "no puzzles, no subscription". Game review, the human-like bot and the
+  report card stay, listed after.
+- Two pages for less crowded searches: `chess-bot-that-plays-your-weaknesses`
+  (how the steering works, with honest limits) and
+  `learn-chess-without-puzzles` (for people who quit puzzle apps). The first
+  leads the site nav.
+- Price: the review suggested "pay once". The web is free with no
+  subscription, and the apps (paid once) are not out, so the pages say
+  "free, no subscription" against "often a monthly subscription"; pay once
+  goes on the pages when the apps ship.
+- Claims made true on the way: "two or three chances a game" became "up to
+  three, when a natural move allows it" (D50 measured about one); "can't
+  import games yet" answers now describe import (D51).
+Competitors are not named on our pages (their features and prices change
+and we can't keep them current). _Revisit_ with Search Console data after a
+month: if the new pages get no impressions, try other phrasings; when
+stronger baiting lands, update the chance wording; when the apps ship, add
+pay once.
+**D54. Stronger baiting: a wider, deeper check and a bigger pull (amends
 D26).** After D50 counted chances honestly, bait added little: about one
 shortlist chance a game with bait on or off. The bait check now looks at
 the 24 most natural moves (was 6) with a 30,000-node, depth-3 search of the

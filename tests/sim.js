@@ -21,7 +21,7 @@ var args = process.argv.slice(2);
 args.filter(function (a) { return a.indexOf('--set=') === 0; }).forEach(function (a) {
   a.slice(6).split(',').forEach(function (kv) { var p = kv.split(':'); L.DEFAULTS[p[0]] = Number(p[1]); });
 });
-// --mset=key:value,... does the same for mentor DEFAULTS (bait tuning, D52).
+// --mset=key:value,... does the same for mentor DEFAULTS (bait tuning, D54).
 args.filter(function (a) { return a.indexOf('--mset=') === 0; }).forEach(function (a) {
   a.slice(7).split(',').forEach(function (kv) { var p = kv.split(':'); M.DEFAULTS[p[0]] = Number(p[1]); });
 });

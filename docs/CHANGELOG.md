@@ -42,4 +42,10 @@
 - Import your games (D51, PR 38): Lichess or Chess.com by username, or PGN
   pasted or from a file; judged on the device, half weight, out of the flow
   dial, deduplicated and synced.
-- 2026-12-10: stronger baiting (D52): the opponent checks more of its natural moves, more deeply, for ones that set up your focus patterns, and prefers them more; about 2.5–3 focus chances a game in simulation, up from 1.5–2.
+- The plan, visible (D52, PR 40): a line under the board names the patterns
+  this game steers toward; the end card shows where each came up, whether
+  Guava set it up, and whether you found it.
+- Site leads with the steering (D53): new homepage title and card, pages
+  "A chess bot that plays into your weak spots" and "Learn chess without
+  puzzles", import and chance-count claims corrected.
+- 2026-12-10: stronger baiting (D54): the opponent checks more of its natural moves, more deeply, for ones that set up your focus patterns, and prefers them more; about 2.5–3 focus chances a game in simulation, up from 1.5–2.

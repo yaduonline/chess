@@ -39,6 +39,10 @@ no ratings to chase.
 ## Controls
 - Tap a piece, tap a square; or drag. Keyboard: arrows move a cursor, Enter
   picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
+- Game review: four equal buttons, first, previous, next, last. On All moves they
+  step through moves; on Key moments, through moments. Keys: left/right a move,
+  up/down a moment, Home/End first and last (moment on the Key moments tab).
+  A button fades only when it can't go further.
 
 ## Visual design
 - Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Players and account, How to play, Theme.

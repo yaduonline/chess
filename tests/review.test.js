@@ -21,6 +21,26 @@
   };
 
   var tests = {
+    'step buttons: moves on All moves, moments on Key moments, off at the ends': function () {
+      var n = Rv.nav(0, 11, [6, 8], false);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([null, null, 1, 10]));
+      n = Rv.nav(10, 11, [6, 8], false);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([0, 9, null, null]));
+      // On the first moment: back is off (the bug a player saw was a button
+      // that only looked off), forward goes to the next and the last moment.
+      n = Rv.nav(6, 11, [6, 8], true);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([null, null, 8, 8]));
+      n = Rv.nav(8, 11, [3, 6, 8], true);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([3, 6, null, null]));
+      // Between moments, or before the first, every button still has a place to go.
+      n = Rv.nav(0, 11, [6, 8], true);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([6, null, 6, 8]));
+      n = Rv.nav(7, 11, [6, 8], true);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([6, 6, 8, 8]));
+      // No moments: the Key moments tab steps through moves.
+      n = Rv.nav(4, 11, [], true);
+      assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([0, 3, 5, 10]));
+    },
     'moments: a missed chance and a costly move, with arrows': function () {
       var list = Rv.moments(rec);
       assert.equal(list.length, 2, JSON.stringify(list.map(function (m) { return m.kind; })));

@@ -1,5 +1,5 @@
 /*
- * Guava Chess — importing games played elsewhere (D50). No DOM.
+ * Guava Chess — importing games played elsewhere (D51). No DOM.
  *
  * A player's games from Lichess, Chess.com or any PGN become game records
  * (records.js) marked `external`, judged move by move on this device by the

@@ -614,7 +614,7 @@ _Revisit_ if a larger network or more data (the database has 400 million
 positions) moves the benchmark further at an acceptable phone speed, or if
 Lichess changes the database licence.
 
-**D50. Import your games from other sites, and learn from them.**
+**D51. Import your games from other sites, and learn from them.**
 Yadnyesh, 2026-12-10: "import your games from other formats and learn from
 them in addition to existing games." Lichess (`/api/games/user`, PGN) and
 Chess.com (Published-Data API, monthly archives) by username, and any PGN

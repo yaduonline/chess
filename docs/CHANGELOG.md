@@ -38,6 +38,6 @@
 - 2026-12-10: stronger engine (D49): modern search (hash table, PVS, null move, LMR, SEE, multi-PV) and our own small neural evaluation trained on Lichess CC0 evaluations; deeper budget for judging moves; about +340 Elo over the old engine; blunder recall 44% → 62%, error recall 42% → 67% against Stockfish (`docs/BENCHMARK.md`); opponent temperature recalibrated.
 
 ## 2026-12-10
-- Import your games (D50, PR 38): Lichess or Chess.com by username, or PGN
+- Import your games (D51, PR 38): Lichess or Chess.com by username, or PGN
   pasted or from a file; judged on the device, half weight, out of the flow
   dial, deduplicated and synced.

@@ -18,7 +18,7 @@
  *     plies: [{ i, loss, best, of, opp? }]  // the player's scored moves
  *     bait: [ply index...],                 // opponent moves chosen as bait
  *     external: { site, gid, url, white, black, whiteElo, blackElo,
- *                 timeControl, imported } }   // only for imported games (D50)
+ *                 timeControl, imported } }   // only for imported games (D51)
  *
  * Profiles made before records existed keep their old totals as `base`, and
  * the fold starts from there.
@@ -101,7 +101,7 @@
     return p;
   }
 
-  // A game played elsewhere (D50): its moves and chances teach the profile
+  // A game played elsewhere (D51): its moves and chances teach the profile
   // at a lower weight; its result and the focus stay out, because the flow
   // dial and the shortlist are about games against our opponent.
   function applyExternal(profile, rec) {

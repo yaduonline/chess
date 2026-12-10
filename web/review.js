@@ -42,7 +42,7 @@
     return { name: PIECE[t], value: v };
   }
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  // Who the player faced: Guava, or the person in an imported game (D50).
+  // Who the player faced: Guava, or the person in an imported game (D51).
   function them(rec) {
     var x = rec && rec.external;
     return x ? ((rec.player === E.WHITE ? x.black : x.white) || 'Your opponent') : 'Guava';

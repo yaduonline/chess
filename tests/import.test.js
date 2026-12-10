@@ -1,4 +1,4 @@
-// Importing games from other sites (D50): PGN reading, who is "you",
+// Importing games from other sites (D51): PGN reading, who is "you",
 // filters and ids, judging into records, and how the profile learns.
 (function (root) {
   'use strict';

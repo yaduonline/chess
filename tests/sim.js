@@ -197,7 +197,7 @@ function principles(games) {
   });
 }
 
-// Imported games (D50): how much the profile moves on games played
+// Imported games (D51): how much the profile moves on games played
 // elsewhere, by externalWeight. A player who is `blitz` strong on the
 // clock elsewhere and `own` strong here imports N games, then plays 8 here.
 function imported(n) {

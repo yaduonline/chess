@@ -1,4 +1,4 @@
-// QA for importing games (D50) in headless Chromium: Lichess and Chess.com
+// QA for importing games (D51) in headless Chromium: Lichess and Chess.com
 // by username (their APIs mocked), PGN paste with "which player is you",
 // a failed lookup, resume after reload, and the main-thread fallback from
 // file://. Phone 360 px dark and desktop light screenshots in /tmp/qa/.

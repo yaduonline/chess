@@ -153,7 +153,7 @@ Estimates land within 40 points of the true strength and the edge stays
 small, closer than the M1 run (where the opponent played far above its
 nominal rating at 1500).
 
-## 2026-12-10 — imported games (D50): `externalWeight`
+## 2026-12-10 — imported games (D51): `externalWeight`
 
 `node tests/sim.js import 20`: a synthetic player imports 20 games played
 at one strength elsewhere, then plays 8 games here at 1200. Estimates

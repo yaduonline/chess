@@ -91,7 +91,7 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Next, if wanted: a bigger network on more of the 400 M positions, measured
   against phone speed.
 
-## Import games from other sites (D50, 2026-12-10)
+## Import games from other sites (D51, 2026-12-10)
 - [x] Lichess and Chess.com by username, PGN paste or file; judged on the
   device in a worker; records marked external, half weight, out of the
   flow dial; deduplicated by site id; synced like other records.

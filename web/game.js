@@ -834,7 +834,7 @@
     if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
   });
 
-  // ---------- importing games from other sites (D50, import.js) ----------
+  // ---------- importing games from other sites (D51, import.js) ----------
 
   // store.imports: { queue: [items], done, failed, total, names: { lichess, chesscom } }.
   // The queue survives a reload; judging resumes where it stopped.
@@ -1541,7 +1541,7 @@
   function needsAccount() {
     if (!canAccount) return false;
     if (store.account) return !store.account.username;
-    // Imported games (D50) are not games played here.
+    // Imported games (D51) are not games played here.
     return !!store.guestDone || (store.records || []).some(function (r) { return !r.external; });
   }
   var welcomeMode = 'create', welcomeMsg = '', checkTimer = 0, checkSeq = 0;

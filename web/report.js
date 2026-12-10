@@ -13,7 +13,7 @@
  *     skills: [{ id, name, family, seen, found, recentSeen, recentFound,
  *                rating, difficulty, status, note }],
  *     working: [{ id, name, sentence }],   what the brain is aiming at
- *     imported,                          games among them from other sites (D50)
+ *     imported,                          games among them from other sites (D51)
  *     evidence: [{ id, when, result, moves, device, external, moments: [...] }]
  *   }
  *
@@ -100,7 +100,7 @@
       if (losses.length >= 5) perGame.push(mean(losses));
       return {
         id: rec.id, when: rec.ended, result: rec.result, score: rec.score, reason: rec.reason, device: rec.device,
-        external: rec.external || null,   // imported from another site (D50)
+        external: rec.external || null,   // imported from another site (D51)
         moves: Math.ceil((rec.moves || []).length / 2), acpl: losses.length ? Math.round(mean(losses)) : null,
         bait: (rec.bait || []).map(moveNo), moments: moments, record: rec,
         // Where a replay starts: the first tactic chance, else the first moment.

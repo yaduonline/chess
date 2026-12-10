@@ -1,5 +1,5 @@
 /*
- * Guava Chess — import worker (D50). Judges imported games one at a time
+ * Guava Chess — import worker (D51). Judges imported games one at a time
  * off the main thread, with the same files as play and the tests, so the
  * board stays free while a batch of games is read. No Maia-2 here: judging
  * needs only the search, the detectors and the principles.

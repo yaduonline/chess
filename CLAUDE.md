@@ -28,7 +28,7 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   problems are found without anyone reporting them (D37, D39; the player
   can stop it). When the player asks to import their games, the browser
   asks Lichess or Chess.com for that username's public games directly
-  (D50). Nothing else leaves the device. On guavachess.com every player has an
+  (D51). Nothing else leaves the device. On guavachess.com every player has an
   account with a unique username after one free game (D42, D44); copies opened from disk or on
   another site still play without one.
 - **Site look and feel.** Three-state theme tokens (`:root`, the dark media

@@ -51,7 +51,7 @@
     shortlistSize: 10,
     focusRepeat: 0.3,
     focusFloor: 0.02,         // every concept keeps a small chance
-    // Games imported from other sites (D50) count at this fraction of a
+    // Games imported from other sites (D51) count at this fraction of a
     // game played here: mostly timed (blitz moves are sloppier than
     // untimed ones), judged at a smaller budget, and against people the
     // flow dial never saw. Guess; tests/sim.js import shows the effect.

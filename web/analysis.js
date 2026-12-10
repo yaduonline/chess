@@ -89,7 +89,10 @@
       var mated = st.reason === 'checkmate';
       return { bu: null, best: mated ? -S.MATE : 0, score: null, second: null, sac: false, n: 0, over: true };
     }
-    var scored = S.scoreMoves(pos, budget || { nodes: 120000, depth: 4 });
+    // Exact scores for the best few moves and the move played; the rest
+    // only need to be known as worse (D49).
+    var b = budget || { nodes: 300000, depth: 24 };
+    var scored = S.scoreMoves(pos, { nodes: b.nodes, depth: b.depth, timeMs: b.timeMs, multiPV: b.multiPV || 4, exact: [uci] });
     var out = { bu: scored[0].uci, best: scored[0].score, score: null, second: scored.length > 1 ? scored[1].score : null, sac: false, n: scored.length, over: false };
     if (uci) {
       var hit = scored.filter(function (x) { return x.uci === uci; })[0];

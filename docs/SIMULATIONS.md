@@ -231,3 +231,49 @@ the deeper check mattered most; wBait 5 and baitMax 500 did not help.
 Single runs vary a lot; the chosen row is best or near best at both
 strengths. Distinct patterns stay near 1.2 a game: one-move baits mostly
 re-offer the pattern already met.
+## 2026-12-10 — learning gain, steered vs plain bot (D56), baseline before stronger baiting
+
+`node tests/gain.js 40 --only=S` (one process per strength). A synthetic
+student with its own weak and strong patterns, 40 games per arm, same
+seeds; the plain arm is the same opponent with `wBait` 0. "Weakest 3" are
+the student's three lowest find chances at the start. Gain = rise in the
+student's hidden find chance, under the assumed 30 Elo per chance met.
+
+| true | arm | shortlist chances/game | weakest-3 chances/game | bait picks | gain on weakest 3 | gain all | score |
+|---|---|---|---|---|---|---|---|
+| 800 | plain | 1.07 | 0.25 | 0 | +5 pts | +20 | 0.55 |
+| 800 | steered | 1.38 | 0.40 | 13 | +9 pts | +18 | 0.55 |
+| 1200 | plain | 0.47 | 0.07 | 0 | +4 pts | +5 | 0.54 |
+| 1200 | steered | 0.75 | 0.40 | 9 | +20 pts | +11 | 0.59 |
+| 1600 | plain | 0.60 | 0.42 | 0 | +6 pts | +3 | 0.49 |
+| 1600 | steered | 0.60 | 0.40 | 10 | +7 pts | +3 | 0.55 |
+
+Today's bait fires about once every four games and gives the weakest
+patterns more practice at 800 and 1200 but not at 1600. One seed per row,
+so differences under ~0.2 chances a game are noise. Not yet good enough to
+publish; rerun when stronger baiting lands.
+
+## 2026-12-10 — learning gain after stronger baiting (D54, D56)
+
+`node tests/gain.js 30 --only=S --seeds=4` (one process per strength,
+baitMs 500 as in the game). Four synthetic students per strength, each
+with its own weak patterns, 30 games per arm, paired by seed. Mean ± sd
+across students.
+
+| true | arm | weakest-3 chances/game | shortlist chances/game | all chances/game | found | bait picks (30 games) | gain on weakest 3 | score |
+|---|---|---|---|---|---|---|---|---|
+| 800 | plain | 0.22±0.15 | 0.96±0.35 | 3.04±0.47 | 80% | 0 | +2±2 pts | 0.52 |
+| 800 | steered | 0.41±0.20 | 1.58±0.35 | 4.05±0.30 | 80% | 26±4 | +5±3 pts | 0.55 |
+| 1200 | plain | 0.22±0.17 | 0.54±0.16 | 2.21±0.54 | 94% | 0 | +8±5 pts | 0.55 |
+| 1200 | steered | 0.47±0.16 | 1.19±0.46 | 2.97±0.46 | 90% | 25±8 | +17±6 pts | 0.54 |
+| 1600 | plain | 0.30±0.19 | 0.58±0.18 | 2.06±0.32 | 99% | 0 | +5±2 pts | 0.53 |
+| 1600 | steered | 0.48±0.19 | 1.13±0.16 | 2.63±0.38 | 98% | 24±4 | +6±1 pts | 0.55 |
+
+Paired difference in weakest-3 chances a game (steered − plain): 800
++0.19±0.07 (se 0.03), 1200 +0.24±0.17 (se 0.08), 1600 +0.18±0.04 (se 0.02).
+Steered beat plain for all 12 students (4 per strength), so the
+steering gives the weakest patterns about 1.6–2.1× the practice of the
+same bot without it, and about twice the chances on the game's shortlist,
+with scores unchanged (0.52–0.55). In absolute terms that is still about
+one chance on the weakest three every two games. The "gain" column rests
+on the assumed 30 Elo per chance and is not quoted on the site.

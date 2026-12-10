@@ -788,3 +788,21 @@ _Revisit_ when there are enough players that the admin query (subqueries
 per account over record JSON) gets slow: then add counts to `accounts` on
 sync. When the Maia-match rating method lands (D36), graph both.
 
+**D56. Measure the steering against a plain bot before claiming it helps.**
+The competitor review's third recommendation was to prove the steering
+with a number; no competitor publishes a learning result. `tests/gain.js`
+plays a synthetic student with its own weak patterns against the same
+opponent with bait on and off (same seeds, same adaptive strength). The
+headline measure, chances a game on the student's weakest patterns, needs
+no learning model; the "find-chance gain" assumes each chance met teaches
+30 Elo (a guess, shown as such wherever it is quoted). We publish on the
+site only the steered-vs-plain ratio on practice, with the method linked,
+and only once it is clearly above noise across strengths. _Alternatives:_
+a learning curve from real players (needs months of records and a control
+group we don't have); quoting the modelled gain alone (it just restates
+the assumption). _Revisit_ when real records allow a before/after on
+patterns players were steered toward vs not.
+Result after D54 (docs/SIMULATIONS.md): weakest-pattern chances 1.6–2.1×
+plain at 800/1200/1600, all 12 paired students positive, scores
+unchanged. Published on `chess-bot-that-plays-your-weaknesses` as "about
+1.6 to 2 times as often", labelled as simulation, with the method linked.

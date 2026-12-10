@@ -367,11 +367,34 @@
     $('endText').textContent = (why ? capital(why) + '. ' : '') + (tp ? tp.teaser : 'A clean game: no single moment stood out.');
     var rec = store.records[store.records.length - 1];
     endRec = rec;
+    showRecap(rec);
     endArt(score, g.player);
     $('replayBtn').style.display = '';
     $('endShare').style.display = '';
     $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
     setTimeout(function () { openCard('endCard'); }, 500);
+  }
+
+  // Where each planned pattern came up, who set it up, and whether you
+  // found it (D52). Tapping a line opens the review at that move.
+  function showRecap(rec) {
+    var ul = $('endRecapList');
+    ul.innerHTML = '';
+    var list = Rep.recap(rec);
+    if (list.length > 1 && list.every(function (r) { return !r.chances; })) {
+      ul.appendChild(el('li', 'none', 'None of ' + list.map(function (r) { return r.name; }).join(', ') + ' came up this game.'));
+      return;
+    }
+    list.forEach(function (r) {
+      var li = el('li', r.chances ? (r.found ? 'found' : 'missed') : 'none');
+      if (r.first != null) {
+        var b = el('button', 'link', r.sentence);
+        b.type = 'button';
+        b.onclick = function () { openReview(rec, { at: r.first, done: function () { openCard('endCard'); } }); };
+        li.appendChild(b);
+      } else li.textContent = r.sentence;
+      ul.appendChild(li);
+    });
   }
 
   // A small picture of the result that plays once: your king rising in a
@@ -1224,6 +1247,8 @@
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
     $('status').textContent = status;
+    // The plan (D52): which patterns this game steers toward, while it is on.
+    $('planLine').textContent = g.over || replay ? '' : Rep.planLine(g.shortlist || []);
     $('oppNote').textContent = busy && !g.over ? 'thinking' : '';
     $('oppNote').className = 'note' + (busy && !g.over ? ' thinking' : '');
     $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
@@ -1875,6 +1900,7 @@
       var lastRec = store.records.filter(function (r) { return !r.external; }).pop();
       endRec = lastRec && lastRec.moves && lastRec.moves.length ? lastRec : null;
       $('endShare').style.display = endRec ? '' : 'none';
+      showRecap(lastRec);
       if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { openReview(lastRec, { at: 'key', done: function () { openCard('endCard'); } }); };
       else $('replayBtn').style.display = 'none';
       openCard('endCard');

@@ -686,3 +686,30 @@ a smaller budget), if Chess.com's CORS proves unreliable from browsers
 (then a thin proxy in the Worker), or once real records show how blitz
 accuracy maps to our untimed accuracy (then weight by time control, not
 one number).
+
+**D52. Show the plan: name the game's patterns while it is played, and
+recap where each came up.** Yadnyesh, 2026-12-10, after a competitor
+review (https://claude.ai/artifact/LWRsj28vpqBLpfrdHfaX6F): about 20 apps
+already sell a human-like bot, a live coach, game review and a weakness
+report; none has an opponent that steers whole games into the player's
+weak patterns. That is our one real difference, and it was invisible: a
+game against Guava felt like a game against any human-like bot. So:
+- *Before and during the game,* one muted line under the board:
+  "This game, Guava steers toward a fork, a pin or a skewer. Watch for
+  them." (`report.js planLine`). "Steers toward", not "will test": the
+  opponent prefers such moves but cannot promise one, and above the
+  beginner band never gives material away to make one (D31, CLAUDE.md).
+- *After the game,* the end card lists each shortlist pattern: did not
+  come up / came up on move N / Guava set it up on move N (the opponent's
+  move just before was a bait pick, D26), and found or missed
+  (`report.js recap`). A line with a chance opens the review at that move.
+Naming the patterns primes the player to look for them, so find rates
+from now on are "with a heads-up". That is how a coach works ("today we
+work on forks") and it is still the player's own eyes on a real game, so
+we accept it; records from here on are comparable with each other, and
+the learner's ratings adjust within a few games.
+_Alternatives:_ keep it hidden (the review found that hides our edge);
+announce it only after the game (players can't tell steering happened
+until they read it); a per-move hint (a puzzle in disguise, against
+PLAN's "no hints"). _Revisit_ if real records show find rates jump and
+then fall away when the line is gone, or players ask to hide it.

@@ -36,6 +36,7 @@
 - 2026-12-09: first game without an account, then sign up (D44).
 - 2026-12-10: coaching benchmark (D48): `tools/bench/` checks move ratings against Stockfish on Lichess games and pattern names against Lichess puzzle themes; results in `docs/BENCHMARK.md`.
 - 2026-12-10: stronger engine (D49): modern search (hash table, PVS, null move, LMR, SEE, multi-PV) and our own small neural evaluation trained on Lichess CC0 evaluations; deeper budget for judging moves; about +340 Elo over the old engine; blunder recall 44% → 62%, error recall 42% → 67% against Stockfish (`docs/BENCHMARK.md`); opponent temperature recalibrated.
+- 2026-12-10: honest coaching counts (D50): chances in decided positions and plain recaptures no longer count, each game focuses on 3 patterns, new patterns start between your strength and their difficulty, and one game moves your strength estimate at most 150.
 
 ## 2026-12-10
 - Import your games (D51, PR 38): Lichess or Chess.com by username, or PGN

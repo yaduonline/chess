@@ -139,7 +139,7 @@
       var p = L.newProfile('Ana');
       p.edge = 120; p.results = [1, 0]; p.games = 2;
       var plies = [];
-      for (var i = 0; i < 20; i++) plies.push({ i: i * 2, loss: 200, best: 30, of: 20, opp: i === 3 ? { concept: 'fork', difficulty: 900, found: true, gain: 300 } : undefined });
+      for (var i = 0; i < 6; i++) plies.push({ i: i * 2, loss: 120, best: 30, of: 20, opp: i === 3 ? { concept: 'fork', difficulty: 900, found: true, gain: 300 } : undefined });
       var ext = { v: 1, id: 'xli-1', profile: p.id, ended: 1000, plies: plies, score: 0, abandoned: false, external: { site: 'lichess' }, met: [], shortlist: [] };
       var own = JSON.parse(JSON.stringify(ext)); delete own.external; own.id = 'g1';
       var a = R.apply(p, ext), b = R.apply(p, own);
@@ -154,6 +154,15 @@
       var ka = R.apply(p, e2).concepts.fork.r - p.strength, kb = R.apply(p, o2).concepts.fork.r - p.strength;
       assert.ok(ka > 0 && ka < kb, 'pattern rating moves, by less: ' + ka + ' vs ' + kb);
       assert.equal(p.imported, undefined, 'input not changed');
+    },
+    'an imported game obeys the same per-game strength cap and chance filter as a game here': function () {
+      var p = L.newProfile('Ana'), plies = [];
+      for (var i = 0; i < 30; i++) plies.push({ i: i * 2, loss: 600, best: 30, of: 20 });
+      // A chance in a lost position (best far below zero) does not count.
+      plies.push({ i: 60, loss: 0, best: -2000, of: 20, bu: 'a2a3', opp: { concept: 'fork', difficulty: 900, found: true, gain: 300 } });
+      var a = R.apply(p, { v: 1, id: 'xli-9', profile: p.id, ended: 1, plies: plies, external: { site: 'lichess' } });
+      assert.ok(p.strength - a.strength <= L.DEFAULTS.gameStrengthCap, 'capped: ' + (p.strength - a.strength));
+      assert.ok(!a.concepts.fork, 'a chance in a lost game is not counted');
     },
     'rebuild folds imported and own games in time order, the same in any order': function () {
       var p = L.newProfile('Ana'), recs = [];

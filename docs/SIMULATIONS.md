@@ -153,26 +153,57 @@ Estimates land within 40 points of the true strength and the edge stays
 small, closer than the M1 run (where the opponent played far above its
 nominal rating at 1500).
 
+## 2026-12-10 — honest chance counting, 3-pattern shortlist, steadier strength (D50)
+
+Flow, 48 games per player, `node tests/sim.js flow 48 --only=S --set=...`
+(`--set` overrides learner DEFAULTS; flow now applies the per-game cap as
+`records.apply` does). Old = cap off, first-move weight 0.15, decided 700.
+
+| true strength | old: estimate, edge, score | new: estimate, edge, score |
+|---|---|---|
+| 500 | 449, −148, 0.53 | 408, −83, 0.54 |
+| 1000 | 657, +199, 0.57 | 1136, −39, 0.54 |
+| 1500 | 1433, −50, 0.54 | 1431, +44, 0.54 |
+
+The new rules land as close or closer to the true strength, with a smaller
+edge, and by construction no game moves the estimate more than 150. The
+first-move weight made no difference once the cap is on (24-game runs at
+1500 were identical for 0.05 and 0.15). Single runs vary by ±150.
+
+Bait, 16 games (`node tests/sim.js bait 16 --only=S`, now passing the
+recapture square as the game does):
+
+| true strength | old: shortlist patterns met a game, games with 2+, bait picks | new (wBait 1.2) |
+|---|---|---|
+| 800 | 3.44, 15/16, 21 | 0.94, 4/16, 3 |
+| 1200 | 3.63, 16/16, 22 | 0.56, 3/16, 5 |
+
+The old numbers counted every chance, including recaptures and decided
+positions, against a shortlist that was the whole catalogue. Counted
+honestly, a game meets about one shortlist pattern, and bait adds little:
+the next lever is stronger baiting (a bigger bait search and weight),
+tuned against this run.
+
 ## 2026-12-10 — imported games (D51): `externalWeight`
 
-`node tests/sim.js import 20`: a synthetic player imports 20 games played
-at one strength elsewhere, then plays 8 games here at 1200. Estimates
-(learner strength) by weight:
+`node tests/sim.js import 20` (after D50's per-game cap and chance filter):
+a synthetic player imports 20 games played at one strength elsewhere, then
+plays 8 games here at 1200. Estimates (learner strength) by weight:
 
 | elsewhere → here | weight | after 20 imported | +2 here | +8 here |
 |---|---|---|---|---|
-| 900 → 1200 | 0.25 | 796 | 1326 | 1352 |
-| 900 → 1200 | 0.5 | 797 | 1327 | 1352 |
-| 900 → 1200 | 1 | 738 | 1314 | 1352 |
-| 1200 → 1200 | 0.25 | 1158 | 1345 | 1352 |
-| 1200 → 1200 | 0.5 | 1163 | 1346 | 1352 |
-| 1200 → 1200 | 1 | 1201 | 1350 | 1352 |
+| 900 → 1200 | 0.25 | 841 | 1106 | 1299 |
+| 900 → 1200 | 0.5 | 845 | 1109 | 1299 |
+| 900 → 1200 | 1 | 929 | 1160 | 1300 |
+| 1200 → 1200 | 0.25 | 1222 | 1261 | 1301 |
+| 1200 → 1200 | 0.5 | 1287 | 1276 | 1301 |
+| 1200 → 1200 | 1 | 1306 | 1280 | 1301 |
 
-Twenty imported games are enough for the estimate to settle at any weight
-(the warm-up weight is large), so imports give a new player a real
-starting level. Games here take over within two games whatever the weight,
-so a player who is weaker on the clock elsewhere is not held down. The
-weight mostly sets how hard each imported chance moves a pattern's rating;
-0.5 keeps imports from outvoting the chances Guava sets up. Kept at 0.5.
-(The 1352 end point for a true 1200 is the estimator's known bias with
-these synthetic players, unchanged by imports.)
+Twenty imported games give a new player a real starting level at any
+weight. With the per-game cap (150), games here take over in about eight
+games whatever the weight, so a player who is weaker on the clock
+elsewhere is not held down for long. The weight mostly sets how hard each
+imported chance moves a pattern's rating; 0.5 keeps imports from
+outvoting the chances Guava sets up. Kept at 0.5. (The ~1300 end point for
+a true 1200 is the estimator's bias with these synthetic players,
+unchanged by imports.)

@@ -17,6 +17,10 @@ var T = require('../web/turn.js');
 var MA = require('../web/maia.js');
 
 var args = process.argv.slice(2);
+// --set=key:value,... overrides learner DEFAULTS for one run (comparing tunables).
+args.filter(function (a) { return a.indexOf('--set=') === 0; }).forEach(function (a) {
+  a.slice(6).split(',').forEach(function (kv) { var p = kv.split(':'); L.DEFAULTS[p[0]] = Number(p[1]); });
+});
 var MAIA = null;
 if (args.indexOf('--maia') >= 0) {
   var b = require('fs').readFileSync(require('path').join(__dirname, '../web/maia/maia2-rapid.q8.bin'));
@@ -97,12 +101,14 @@ function flow(games) {
         return M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored, prior: prior(pos, oppStrength, profile.strength) }).uci;
       };
       var playerColour = playerWhite ? E.WHITE : E.BLACK;
+      var start = profile.strength;
       var r = playGame(playerWhite ? player : mentor, playerWhite ? mentor : player, function (c, pos, scored, uci) {
         if (c !== playerColour) return;
         var q = L.moveQuality(scored, uci);
         profile = L.recordMove(profile, q);
         if (q) frustration = M.updateFrustration(frustration, q.loss);
       });
+      profile = L.capGame(profile, start);   // as records.apply does (D50)
       var s = playerWhite ? r : 1 - r;
       scores.push(s);
       profile = L.recordResult(profile, s);
@@ -141,12 +147,15 @@ function bait(games) {
           return r.uci;
         };
         var playerColour = playerWhite ? E.WHITE : E.BLACK;
+        var lastCap = null;
         var r = playGame(playerWhite ? player : mentor, playerWhite ? mentor : player, function (c, pos, scored, uci) {
+          var cap = lastCap;
+          lastCap = T.captureSquare(pos, uci);
           if (c !== playerColour) return;
           var q = L.moveQuality(scored, uci);
           profile = L.recordMove(profile, q);
           if (q) frustration = M.updateFrustration(frustration, q.loss);
-          var o = T.opportunity(pos, scored, uci);
+          var o = T.opportunity(pos, scored, uci, cap);
           if (o) {
             chances++; if (o.found) found++;
             profile = L.recordOpportunity(profile, o.concept, o.difficulty, o.found);

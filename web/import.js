@@ -243,7 +243,7 @@
   // worker (opened from disk): step() judges one ply and says when done.
   function analyser(item, profileId, budget) {
     var cfg = merge(CFG, budget);
-    var pos = E.fromFEN(item.start), plies = [], i = 0;
+    var pos = E.fromFEN(item.start), plies = [], i = 0, lastCap = null;
     function step() {
       if (i >= item.moves.length) return true;
       var uci = item.moves[i];
@@ -253,7 +253,7 @@
         if (q) {
           var r = { i: i, loss: q.loss, best: q.best, of: q.of };
           if (scored[0]) r.bu = scored[0].uci;
-          var opp = T.opportunity(pos, scored, uci);
+          var opp = T.opportunity(pos, scored, uci, lastCap);
           if (opp) r.opp = { concept: opp.concept, difficulty: opp.difficulty, found: !!opp.found, gain: opp.gain, detail: opp.detail || null };
           var next = E.play(pos, uci), reply = null;
           if (!E.status(next).over) reply = S.scoreMoves(next, { nodes: cfg.replyNodes, depth: cfg.replyDepth, timeMs: 0 })[0] || null;
@@ -262,6 +262,7 @@
           plies.push(r);
         }
       }
+      lastCap = T.captureSquare(pos, uci);   // a recapture is not a chance (D50)
       pos = E.play(pos, uci);
       i++;
       return i >= item.moves.length;

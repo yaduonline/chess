@@ -179,7 +179,7 @@
       var cat = { a: { rating: 200 }, b: { rating: 800 }, c: { rating: 850 }, d: { rating: 2400 } };
       var p = L.newProfile('x'), rand = M.rng(3), head = { a: 0, b: 0, c: 0, d: 0 };
       for (var i = 0; i < 200; i++) {
-        var s = L.shortlist(p, cat, rand, null);
+        var s = L.shortlist(p, cat, rand, null, { shortlistSize: 10 });
         assert.equal(s.length, 4);
         assert.equal(s.slice().sort().join(''), 'abcd', 'each once');
         head[s[0]]++;
@@ -187,7 +187,7 @@
       assert.ok(head.b + head.c > 3 * (head.a + head.d), JSON.stringify(head));
       assert.equal(L.shortlist(p, cat, rand, null, { shortlistSize: 2 }).length, 2);
       var damp = { b: 0 };
-      for (i = 0; i < 200; i++) if (L.shortlist(p, cat, rand, ['b', 'c'])[0] === 'b') damp.b++;
+      for (i = 0; i < 200; i++) if (L.shortlist(p, cat, rand, ['b', 'c'], { shortlistSize: 10 })[0] === 'b') damp.b++;
       assert.ok(damp.b < head.b, 'met last game is damped');
     },
 
@@ -198,6 +198,68 @@
       assert.ok(T.baitFor(pos, ['pin', 'hanging'])(a4) >= 150);
       assert.equal(T.baitFor(pos, ['pin', 'fork'])(a4), 0);
       assert.equal(T.baitFor(pos, []), null);
+    },
+
+    'learner: a game is a pick of 3 patterns, not the whole catalogue (D50)': function () {
+      var C = req ? require('../web/concepts.js') : root.ChessConcepts;
+      var s = L.shortlist(L.newProfile('x'), C.CONCEPTS, M.rng(4), null);
+      assert.equal(s.length, 3);
+      assert.ok(Object.keys(C.CONCEPTS).length > 3);
+    },
+
+    'learner: unseen patterns start between strength and difficulty, so they differ (D50)': function () {
+      var p = L.newProfile('x'); p.strength = 1500;
+      var easy = L.findChance(p, 'hanging', 500), hard = L.findChance(p, 'discovered', 1300);
+      assert.ok(easy > 0.85 && easy < 0.97, 'easy ' + easy);
+      assert.ok(hard > 0.5 && hard < 0.7, 'hard ' + hard);
+      // Early sightings move a rating faster than later ones.
+      var q = L.recordOpportunity(p, 'fork', 900, false);
+      var first = L.findChance(p, 'fork', 900) - L.findChance(q, 'fork', 900);
+      for (var i = 0; i < 6; i++) q = L.recordOpportunity(q, 'fork', 900, false);
+      var later = L.findChance(q, 'fork', 900) - L.findChance(L.recordOpportunity(q, 'fork', 900, false), 'fork', 900);
+      assert.ok(first > later, first + ' vs ' + later);
+      // Missing a pattern three times in a row moves it toward a coin flip,
+      // where the shortlist weight chance·(1 − chance) is highest.
+      var r = p;
+      for (i = 0; i < 3; i++) r = L.recordOpportunity(r, 'fork', 900, false);
+      var c0 = L.findChance(p, 'fork', 900), c3 = L.findChance(r, 'fork', 900);
+      assert.ok(c3 < 0.7, 'three misses: ' + c3);
+      assert.ok(c3 * (1 - c3) > 1.4 * c0 * (1 - c0), 'now more likely to be picked');
+    },
+
+    'learner: one game moves the strength estimate at most gameStrengthCap (D50)': function () {
+      var p = L.newProfile('x'), start = p.strength;
+      for (var i = 0; i < 60; i++) p = L.recordMove(p, { best: 50, loss: 0, of: 30 });
+      assert.ok(p.strength - start > L.DEFAULTS.gameStrengthCap, 'uncapped it runs away');
+      var c = L.capGame(p, start);
+      assert.equal(c.strength, start + L.DEFAULTS.gameStrengthCap);
+      assert.ok(Math.abs(L.strengthFor(c.acpl) - c.strength) < 1, 'acpl follows the cap');
+      assert.equal(L.capGame(p, p.strength), p, 'inside the cap: unchanged');
+      // Moves in a decided game do not count.
+      var q = L.recordMove(L.newProfile('y'), { best: 450, loss: 0, of: 30 });
+      assert.equal(q.movesCounted, 0);
+    },
+
+    'turn: a recapture or an already-decided position is not a chance (D50)': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      var pos = E.fromFEN('6k1/5ppp/8/3r4/4P3/8/5PPP/6K1 w - - 0 1');
+      var scored = S.scoreMoves(pos, { depth: 3 });
+      var o = T.opportunity(pos, scored, 'g1h1', null);
+      assert.ok(o && o.concept === 'hanging', 'a loose rook to take');
+      assert.equal(T.opportunity(pos, scored, 'g1h1', 'd5'), null, 'but not when it just captured there');
+      assert.ok(T.opportunity(pos, scored, 'g1h1', 'e5'), 'a capture elsewhere does not matter');
+      var won = E.fromFEN('6k1/5pp1/7p/3r4/4P3/8/Q4PPP/R5K1 w - - 0 1');
+      assert.equal(T.opportunity(won, S.scoreMoves(won, { depth: 3 }), 'g1h1', null), null, 'already a queen and rook up');
+      assert.equal(T.captureSquare(E.fromFEN('6k1/8/8/3p4/4P3/8/8/6K1 w - - 0 1'), 'e4d5'), 'd5');
+      assert.equal(T.captureSquare(E.newGame(), 'e2e4'), null);
+    },
+
+    'bait: taking a piece the player simply takes back is not a bait (D50)': function () {
+      var T = req ? require('../web/turn.js') : root.GuavaTurn;
+      // Black's Rxd5 is answered by exd5: a trade, not a chance to spot.
+      var pos = E.fromFEN('3r2k1/5ppp/8/3N4/4P3/8/5PPP/6K1 b - - 0 1');
+      var take = E.fromUCI(pos, 'd8d5');
+      assert.equal(T.baitFor(pos, ['hanging', 'trade'])(take), 0);
     },
 
     'learner: strength mapping round-trips': function () {

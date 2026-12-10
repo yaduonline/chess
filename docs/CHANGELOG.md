@@ -34,3 +34,4 @@
 - 2026-12-09: guavachess.com is findable (D44): six static pages (humanlike bot, free game review, learn by playing, beginners, rating estimate, about), link-preview cards, structured data, sitemap, robots.txt, llms.txt, icons.
 - 2026-12-09: share a game (D45): Share on the end card and in review makes a picture (board, result, your move ratings) and a link that replays the game on guavachess.com/replay; the game is in the link, not on a server.
 - 2026-12-09: first game without an account, then sign up (D44).
+- 2026-12-10: coaching benchmark (D48): `tools/bench/` checks move ratings against Stockfish on Lichess games and pattern names against Lichess puzzle themes; results in `docs/BENCHMARK.md`.

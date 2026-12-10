@@ -542,3 +542,18 @@ search checks moves and rates them in review, pattern detectors name what
 happened, and there is no large language model and no Stockfish. No page
 claims a strength for our engine (a test checks). _Revisit_ if the opponent
 or the review engine changes.
+
+**D48. Check the coaching against outside graders before launch.**
+Yadnyesh, 2026-12-09, wanted a trusted third party to confirm the coaching
+is right before sharing the app widely. Two free, repeatable checks in
+`tools/bench/`: Guava's move ratings against Stockfish 16 at depth 14 on
+200 public Lichess games (four rating bands), and Guava's pattern names
+against the themes Lichess tags its CC0 puzzles with (2,807 puzzles).
+Stockfish is GPL, so it runs only as a separate grader program on a
+developer machine; nothing of it is in the repo, `web/` or the apps (D3,
+D20 still hold). Data is fetched, not committed. Results and fixes:
+`docs/BENCHMARK.md`. _Alternatives:_ paid review by titled coaches and a
+rated private beta (both still planned, and better at judging whether the
+explanations help); Lichess's own `%eval` comments (too few games carry
+them). _Revisit_ after any change to `web/analysis.js`, `web/concepts.js`
+or the search budget: rerun and update the numbers.

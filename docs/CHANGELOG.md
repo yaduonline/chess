@@ -42,3 +42,6 @@
 - Import your games (D51, PR 38): Lichess or Chess.com by username, or PGN
   pasted or from a file; judged on the device, half weight, out of the flow
   dial, deduplicated and synced.
+- The plan, visible (D52, PR 40): a line under the board names the patterns
+  this game steers toward; the end card shows where each came up, whether
+  Guava set it up, and whether you found it.

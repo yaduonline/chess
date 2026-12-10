@@ -531,20 +531,14 @@
   }
 
   function stepTo(k) { if (!replay) return; replay.i = Math.max(0, Math.min(replay.frames.length - 1, k)); showFrame(); }
+  function navNow() { var onKey = replay.tab === 'key'; return window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, onKey); }
   function stepMoment(dir) {
     if (!replay || !replay.marks.length) return;
-    var cur = replay.i, list = replay.marks, next = null;
-    if (dir > 0) next = list.filter(function (k) { return k > cur; })[0];
-    else next = list.filter(function (k) { return k < cur; }).pop();
-    if (next != null) stepTo(next);
+    var t = window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, true)[dir > 0 ? 'next' : 'prev'];
+    if (t != null) stepTo(t);
   }
-  // First or last position, or first or last key moment on that tab.
-  function jump(dir) {
-    if (!replay) return;
-    if (replay.tab === 'key' && replay.marks.length) stepTo(dir > 0 ? replay.marks[replay.marks.length - 1] : replay.marks[0]);
-    else stepTo(dir > 0 ? replay.frames.length - 1 : 0);
-  }
-  function step(dir) { if (!replay) return; if (replay.tab === 'key' && replay.marks.length) stepMoment(dir); else stepTo(replay.i + dir); }
+  // Each step button: first, prev, next, last, on the tab in view.
+  function go(which) { if (!replay) return; var t = navNow()[which]; if (t != null) stepTo(t); }
   function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
 
   // ---------- move ratings and the eval bar (D41) ----------
@@ -933,12 +927,9 @@
     replay.view = v;
     $('replayMsg').textContent = v.msg;
     $('replayMsg').className = v.cls;
-    var onKey = replay.tab === 'key' && replay.marks.length;
-    var M = replay.marks;
-    $('rPrev').disabled = onKey ? !M.some(function (k) { return k < replay.i; }) : replay.i === 0;
-    $('rNext').disabled = onKey ? !M.some(function (k) { return k > replay.i; }) : replay.i === replay.frames.length - 1;
-    $('rFirst').disabled = onKey ? replay.i === M[0] : replay.i === 0;
-    $('rLast').disabled = onKey ? replay.i === M[M.length - 1] : replay.i === replay.frames.length - 1;
+    var onKey = replay.tab === 'key' && replay.marks.length, n = navNow();
+    $('rFirst').disabled = n.first == null; $('rPrev').disabled = n.prev == null;
+    $('rNext').disabled = n.next == null; $('rLast').disabled = n.last == null;
     $('rPrev').setAttribute('aria-label', onKey ? 'Previous moment' : 'Previous move');
     $('rNext').setAttribute('aria-label', onKey ? 'Next moment' : 'Next move');
     $('rFirst').setAttribute('aria-label', onKey ? 'First moment' : 'First move');
@@ -1232,8 +1223,8 @@
       if (k === 'ArrowRight') stepTo(replay.i + 1);
       if (k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); stepMoment(-1); }
       if (k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); stepMoment(1); }
-      if (k === 'Home') { e.preventDefault(); jump(-1); }
-      if (k === 'End') { e.preventDefault(); jump(1); }
+      if (k === 'Home') { e.preventDefault(); go('first'); }
+      if (k === 'End') { e.preventDefault(); go('last'); }
       if (k === 'Escape') closeReview();
       return;
     }
@@ -1624,10 +1615,10 @@
   $('progressBtn').onclick = openProgress;
   $('endProgress').onclick = openProgress;
   $('closeProgress').onclick = closeCards;
-  $('rPrev').onclick = function () { step(-1); };
-  $('rNext').onclick = function () { step(1); };
-  $('rFirst').onclick = function () { jump(-1); };
-  $('rLast').onclick = function () { jump(1); };
+  $('rFirst').onclick = function () { go('first'); };
+  $('rPrev').onclick = function () { go('prev'); };
+  $('rNext').onclick = function () { go('next'); };
+  $('rLast').onclick = function () { go('last'); };
   $('undoBtn').onclick = takeBack;
   $('flipBtn').onclick = function () { flipped = !flipped; render(); };
   $('resignBtn').onclick = function () {

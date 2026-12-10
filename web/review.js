@@ -130,7 +130,21 @@
     return out;
   }
 
-  var api = { moments: moments, frames: frames, positions: positions, worth: worth, MISTAKE: MISTAKE };
+  // Where the review's four step buttons go from frame i (D38). On the Key
+  // moments tab (marks non-empty) they move between moments; otherwise
+  // between moves. null means the button is off.
+  function nav(i, count, marks, onKey) {
+    var last = count - 1;
+    if (onKey && marks.length) {
+      var before = marks.filter(function (k) { return k < i; }), after = marks.filter(function (k) { return k > i; });
+      var a = marks[0], z = marks[marks.length - 1];
+      return { first: i === a ? null : a, prev: before.length ? before.pop() : null,
+        next: after.length ? after[0] : null, last: i === z ? null : z };
+    }
+    return { first: i === 0 ? null : 0, prev: i > 0 ? i - 1 : null, next: i < last ? i + 1 : null, last: i === last ? null : last };
+  }
+
+  var api = { nav: nav, moments: moments, frames: frames, positions: positions, worth: worth, MISTAKE: MISTAKE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReview = api;
 })(typeof self !== 'undefined' ? self : this);

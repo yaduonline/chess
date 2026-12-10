@@ -557,3 +557,25 @@ rated private beta (both still planned, and better at judging whether the
 explanations help); Lichess's own `%eval` comments (too few games carry
 them). _Revisit_ after any change to `web/analysis.js`, `web/concepts.js`
 or the search budget: rerun and update the numbers.
+
+**D49. The coaching model is learned parts under a planner, not one net
+trained on Elo gain.** Yadnyesh, 2026-12-10, proposed a neural net that takes
+a player's history, level, weaknesses and coaching direction and chooses
+moves to raise their rating, validated by a simulated ~400 student that
+learns through Guava. Rating gain is too slow and noisy to train move
+choices (about 2 to 3.5 points per serious game, Gaschler et al. 2014; one
+result tells little), and a policy optimised against a simulated student
+learns the simulator. So: a player model (Maia-2 with a personal embedding,
+after Maia4All), a chance model (probability this player finds this chance;
+30 to 70% is their edge) and a focus chooser feed the existing mentor as a
+planner; guardrails stay hard. The simulated student is Maia-2 plus explicit
+per-pattern learning rules calibrated on Lichess players, used to compare
+coaches, never to promise real gains. Staged plan, compute and sources:
+https://claude.ai/artifact/1sEdAxUwpsA9mgmxvTn94S. Stage 0 (does meeting a
+pattern in real Lichess games predict finding it later?) runs on his Mac
+for about a day and gates the rest. No Maia retraining from scratch (2 A100s
+for 13 days buys nothing Maia-2, MIT, lacks). _Alternatives:_ end-to-end
+reinforcement learning on Elo gain (rejected above); a neural student that
+learns by gradient descent (not human-like; a curiosity at most).
+_Revisit_ if stage 0 shows exposure does not predict finding, or once real
+players' records are numerous enough to learn the coach's choices directly.

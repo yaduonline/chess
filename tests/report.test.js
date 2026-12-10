@@ -83,6 +83,30 @@
       var p = L.newProfile('A');
       var other = record('someone-else', 1), gone = record(p.id, 2); gone.abandoned = true;
       assert.equal(Rep.build(p, [other, gone]).games, 0);
+    },
+    'level history: one point per finished game once there are enough moves, the last equals the card (D55)': function () {
+      var p = L.newProfile('A'); p.id = 'pA';
+      var recs = [];
+      for (var n = 1; n <= 40; n++) recs.push(record(p.id, n, { midLoss: n < 20 ? 150 : 40 }));
+      var gone = record(p.id, 99); gone.abandoned = true; recs.push(gone);
+      var h = Rep.history(p, recs);
+      // 20 counted moves a game, 30 needed: the first estimate is after game 2.
+      assert.equal(h[0].n, 2);
+      assert.equal(h.length, 39);
+      var last = h[h.length - 1], card = Rep.build(p, recs).rating;
+      assert.equal(last.value, card.value); assert.equal(last.low, card.low); assert.equal(last.high, card.high);
+      assert.ok(last.value > h[10].value, 'fewer losses later: the level rises (' + h[10].value + ' → ' + last.value + ')');
+      h.forEach(function (x) { assert.ok(x.low <= x.value && x.value <= x.high, 'range holds the value'); });
+    },
+    'level graph is SVG with a band, a line and the range, and nothing for one point (D55)': function () {
+      var pts = [{ n: 2, value: 800, low: 700, high: 900 }, { n: 3, value: 850, low: 760, high: 940 }, { n: 4, value: 900, low: 820, high: 980 }];
+      var svg = Rep.chart(pts);
+      assert.ok(/^<svg class="elo-chart"/.test(svg) && /<\/svg>$/.test(svg));
+      assert.ok(svg.indexOf('elo-band') > 0 && svg.indexOf('elo-line') > 0 && svg.indexOf('elo-dot') > 0);
+      assert.ok(svg.indexOf('game 2') > 0 && svg.indexOf('game 4') > 0, 'x axis labelled by game number');
+      assert.ok(!/NaN|undefined/.test(svg), 'no NaN');
+      assert.equal(Rep.chart(pts.slice(0, 1)), '');
+      assert.ok(!/NaN/.test(Rep.chart([{ n: 1, value: 800, low: 800, high: 800 }, { n: 2, value: 800, low: 800, high: 800 }])), 'flat line');
     }
   };
 

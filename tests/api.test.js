@@ -246,6 +246,31 @@
       e.DB.raw.prepare('UPDATE accounts SET handle = NULL WHERE id = ?').run(a.account.id);
       assert.equal((await call(e, 'GET', '/api/me', null, a.token)).body.account.username, null);
       assert.equal((await call(e, 'POST', '/api/name', { name: 'Magnus' }, a.token)).body.account.username, 'Magnus');
+    },
+    'api: admin is for the ADMINS account only, with games and the latest stamped level (D55)': async function () {
+      var e = env(), mod = await worker();
+      var owner = await signUp(e, mod, 'Owner'), other = await signUp(e, mod, 'Bea');
+      e.ADMINS = owner.account.id;
+      var now = Date.now();
+      function rec(id, extra) { return Object.assign({ v: 1, id: id, profile: 'pA', ended: now - 1000 + id.length, plies: [] }, extra || {}); }
+      var r = await call(e, 'POST', '/api/sync', { cursor: 0, records: [rec('g0', { elo: { value: 850, low: 700, high: 1000 } }), rec('g11', { elo: { value: 900, low: 800, high: 1000 } }), rec('g22', { abandoned: true }), rec('g333', { external: { site: 'lichess' } })] }, other.token);
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal((await call(e, 'GET', '/api/admin', null, other.token)).status, 403);
+      assert.equal((await call(e, 'GET', '/api/admin')).status, 401);
+      var a = await call(e, 'GET', '/api/admin', null, owner.token);
+      assert.equal(a.status, 200, JSON.stringify(a.body));
+      assert.equal(a.body.totals.players, 2);
+      var bea = a.body.players.filter(function (p) { return p.username === 'Bea'; })[0];
+      assert.equal(bea.played, 2); assert.equal(bea.imported, 1); assert.equal(bea.abandoned, 1);
+      assert.equal(JSON.stringify(bea.elo), JSON.stringify({ value: 900, low: 800, high: 1000 }), 'the latest stamped level');
+      assert.ok(a.body.players.some(function (p) { return p.you && p.username === 'Owner'; }));
+      var pl = await call(e, 'GET', '/api/admin/player?u=bea', null, owner.token);
+      assert.equal(pl.status, 200); assert.equal(pl.body.records.length, 4); assert.equal(pl.body.identity.id, 'pA');
+      assert.equal((await call(e, 'GET', '/api/admin/player?u=bea', null, other.token)).status, 403);
+      assert.equal((await call(e, 'GET', '/api/admin/player?u=nobody', null, owner.token)).status, 404);
+      // No ADMINS set: nobody is admin.
+      delete e.ADMINS;
+      assert.equal((await call(e, 'GET', '/api/admin', null, owner.token)).status, 403);
     }
   };
 })();

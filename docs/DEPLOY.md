@@ -24,6 +24,9 @@ Cloudflare Workers static assets, same as strawberryguavalabs.com.
   `SELECT install, game, flags, json_extract(body,'$.ua') ua FROM diag WHERE flags != '' AND at > (strftime('%s','now')-86400)*1000;`
   Table added by `api/migrations/002-diag.sql`.
   Local two-device check: `node tools/qa-sync.js`.
+  Admin page (D55): guavachess.com/admin.html, for the account ids in
+  `ADMINS` (wrangler.jsonc vars) only. No schema change: levels come
+  from the records. QA: `node tools/qa-admin.js`.
 - One-time setup (Yadnyesh, in the Cloudflare dashboard): Workers & Pages →
   Create → Import a repository → `yaduonline/chess`, build command empty,
   deploy command `npx wrangler deploy`, production branch `main`. After that

@@ -58,7 +58,7 @@ no ratings to chase.
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `principles.js`: judges each player move on opening principles and defence (threats, walking into tactics) against the engine's scores, for the per-concept ratings (D34; no DOM).
-- `report.js`: the Your progress report card computed from game records: rating with a range, phase scores, patterns and principles, the brain's reasons, past games (D36; no DOM).
+- `report.js`: the Your progress report card computed from game records: rating with a range, a graph of the level after each game, phase scores, patterns and principles, the brain's reasons, past games (D36, D55; no DOM).
 - `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows (D38; no DOM).
 - `analysis.js`: move ratings for game review (brilliant to blunder, by the drop in winning chances) and the eval bar's numbers (D41; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM), and posts each game's anonymous technical log to /api/diag (D39).
@@ -66,5 +66,6 @@ no ratings to chase.
 - `import.js`: reads PGN (Lichess, Chess.com, hand-written), picks your side, skips bullet/variants/duplicates, and judges a game into an `external` record (D51; no DOM). `import-worker.js` runs it off the main thread.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
+- `admin.js` + `admin.html`: the owner's admin page (players, games per player, each player's level and level graph); the API answers only for the account in `ADMINS` (D55).
 - `pieces/`: the twelve piece SVGs and their MIT licence.
 - `tests/run.js` in Node; `tests/index.html` in a browser.

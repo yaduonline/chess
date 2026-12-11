@@ -48,3 +48,11 @@ Things only you can do, batched. Each has a recommendation; newest last.
    "Block AI bots" is off and search and agent crawlers are allowed;
    training too if you want models to learn about the game (I'd allow it:
    the pages are made to be quoted). Our `robots.txt` already says yes.
+9. **Turn on "Buy us a coffee"** (about 15 minutes, once). In Stripe
+   (stripe.com, sign up as Strawberry Guava Labs LLC with its EIN, and add
+   the business bank account under Settings → Payouts): Product catalog →
+   Add product "Coffee for Guava Chess", one-off price, pricing model
+   "Customers choose what to pay" (suggested $5, minimum $1). Then Payment
+   Links → New → that product; under After payment, a confirmation page
+   saying thanks. Copy the link (`https://buy.stripe.com/...`) and send it
+   to Claude. Until then the button stays hidden.

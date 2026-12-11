@@ -52,3 +52,4 @@
 - 2026-12-10: Your progress has a graph of your level after each game, rebuilt from all your past games (D56). New owner-only admin page (guavachess.com/admin.html): players, games per player, each player's level and their level graph.
 - Steering measured (D56): tests/gain.js, steered vs plain bot; weakest
   patterns come up 1.6-2x as often in simulation; stated on the steering page.
+- 2026-12-11: optional tips (D57): "Buy us a coffee" in the menu, on the About page and rarely on the end card, linking to a Stripe Payment Link. Hidden until the link is set, and never in the apps.

@@ -9,6 +9,8 @@ var SITE = 'https://guavachess.com';
 // How many of the curriculum's skills the game can spot in play today:
 // tactics with a live detector plus the principles judged on every move.
 // Counted from the game's own files so the pages never overstate it.
+// The optional tip link (D57): mentioned only once the owner has set it.
+var TIP = require('../../web/tip.js');
 var TRACKED = Object.keys(require('../../web/curriculum.js').live()).length + require('../../web/principles.js').IDS.length;
 
 // Facts every page and llms.txt can rely on. One place, so they agree.
@@ -438,7 +440,7 @@ var PAGES = [
       '<h2>At a glance</h2>',
       '<dl class="facts">',
       '<dt>What</dt><dd>Chess against a humanlike computer opponent that adapts to your level, with free game review and a progress report.</dd>',
-      '<dt>Price</dt><dd>Free on the web. No ads, no subscription.</dd>',
+      '<dt>Price</dt><dd>Free on the web. No ads, no subscription.' + (TIP.shown() ? ' If you enjoy it, you can <a href="' + TIP.URL + '">buy us a coffee</a>; it is optional and changes nothing in the game.' : '') + '</dd>',
       '<dt>Account</dt><dd>Your first game needs none. After that, a free account with a unique username and a passkey. No email or password needed.</dd>',
       '<dt>Plays on</dt><dd>Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.</dd>',
       '<dt>Opponent</dt><dd>Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava\'s own small search engine with a small evaluation network we trained on Lichess\'s public position evaluations, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.</dd>',

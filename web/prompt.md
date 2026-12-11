@@ -47,7 +47,7 @@ no ratings to chase.
   A button fades only when it can't go further.
 
 ## Visual design
-- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Import your games (a full page), Players and account, How to play, Theme.
+- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Import your games (a full page), Players and account, How to play, Buy us a coffee (D57, only once the tip link is set, never in the apps), Theme.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
@@ -65,6 +65,7 @@ no ratings to chase.
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
 - `import.js`: reads PGN (Lichess, Chess.com, hand-written), picks your side, skips bullet/variants/duplicates, and judges a game into an `external` record (D51; no DOM). `import-worker.js` runs it off the main thread.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
+- `tip.js`: the optional tip link (a Stripe Payment Link URL) and when to show it: menu, About page, a quiet line on the 3rd end card and every 5th after, never in the apps (D57; no DOM).
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `admin.js` + `admin.html`: the owner's admin page (players, games per player, each player's level and level graph); the API answers only for the account in `ADMINS` (D55).
 - `pieces/`: the twelve piece SVGs and their MIT licence.

@@ -368,11 +368,29 @@
     var rec = store.records[store.records.length - 1];
     endRec = rec;
     showRecap(rec);
+    showTip();
     endArt(score, g.player);
     $('replayBtn').style.display = '';
     $('endShare').style.display = '';
     $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
     setTimeout(function () { openCard('endCard'); }, 500);
+  }
+
+  // "Buy us a coffee" (D57, tip.js): a plain link, hidden until the owner
+  // sets the Stripe link, never in the apps, rare on the end card and gone
+  // from it once tapped. The menu keeps it.
+  var TIP = window.GuavaTip, TIP_KEY = 'guavachess.tipped';
+  function tipped() { try { return localStorage.getItem(TIP_KEY) === '1'; } catch (e) { return false; } }
+  function markTipped() { try { localStorage.setItem(TIP_KEY, '1'); } catch (e) { /* private mode */ } }
+  function setupTip() {
+    if (!TIP || !TIP.shown({ inApp: inAppShell() || inApp })) return;
+    $('mTip').href = TIP.URL; $('endTipLink').href = TIP.URL;
+    $('mTip').onclick = markTipped; $('endTipLink').onclick = markTipped;
+    $('mTipItem').hidden = false;
+  }
+  function showTip() {
+    var p = profile();
+    $('endTip').hidden = !(TIP && TIP.onEndCard({ inApp: inAppShell() || inApp, games: p ? p.games : 0, tipped: tipped() }));
   }
 
   // Where each planned pattern came up, who set it up, and whether you
@@ -1928,6 +1946,7 @@
   var inApp = /[?&]app=/.test(location.search) ||
     !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) || !!window.AndroidBridge;
   if (inApp) document.documentElement.classList.add('in-app');
+  setupTip();
 
   buildBoard();
   ensureProfile();

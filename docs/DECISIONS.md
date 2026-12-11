@@ -806,3 +806,30 @@ Result after D54 (docs/SIMULATIONS.md): weakest-pattern chances 1.6–2.1×
 plain at 800/1200/1600, all 12 paired students positive, scores
 unchanged. Published on `chess-bot-that-plays-your-weaknesses` as "about
 1.6 to 2 times as often", labelled as simulation, with the method linked.
+
+**D57. Tips: a plain link to a Stripe Payment Link.**
+Yadnyesh asked for a "buy me a coffee" button paying into the Strawberry
+Guava Labs business bank account (2026-12-11).
+- Stripe Payment Link with "customers choose what to pay", made by him in
+  the Stripe dashboard, paying out to the LLC's bank account. The game
+  holds only the `https://buy.stripe.com/...` URL (`web/tip.js` `URL`). No
+  Stripe script, no widget, no backend, no webhook: nothing leaves the
+  device until a player taps the link, and then the player is on Stripe's
+  own page, which fits "no ads, no tracking, no analytics". Fees are
+  Stripe's card fees only. _Alternatives:_ Buy Me a Coffee (adds its own
+  5% and its branding, and its embed is a third-party script); Ko-fi (no
+  fee on one-off tips but pays out through PayPal or Stripe and puts its
+  brand between us and the player). A Stripe link also keeps one payments
+  account for later paid features.
+- Quiet by design: a "Buy us a coffee" item in the menu, a sentence on
+  the About page, and one muted line on the end card on the 3rd finished
+  game and every 5th after (`tip.js` `CFG`, guesses), gone from the end
+  card for good once tapped. Never during a game, never a pop-up.
+- While `URL` is empty every spot is hidden (tests/tip.test.js checks the
+  shipped value is empty or a Stripe link), so the site never shows a link
+  that goes nowhere.
+- Hidden inside the iOS and Android shells: App Store guideline 3.1.1 and
+  Google Play payments policy require in-app purchase for tips to the
+  developer. In-app tips, if wanted, are a separate StoreKit item.
+_Revisit_ if tips need a thank-you screen or receipts by email (Stripe
+Payment Link settings, still no code), or if the apps should take tips.

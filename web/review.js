@@ -18,6 +18,7 @@
   var E = req ? require('./engine.js') : root.ChessEngine;
   var K = req ? require('./curriculum.js') : root.ChessCurriculum;
   var KY = req ? require('./keys.js') : root.ChessKeys;
+  var C = req ? require('./concepts.js') : root.ChessConcepts;
 
   var MISTAKE = 150;   // cp: a move that gave this much away is a moment
   var PUNISHED = 60;   // cp: after a slip, a reply this close to best punished it
@@ -75,6 +76,9 @@
       if (!pos || x.i >= (rec.moves || []).length) return;
       var played = rec.moves[x.i];
       var best = x.bu || null;
+      // A pattern older detectors named wrongly (a pin that was already
+      // there, 2026-12-16) is not shown as a chance.
+      if (x.opp && C && C.stillHolds && !C.stillHolds(pos, best, x.opp.concept, x.best)) { x = Object.assign({}, x); delete x.opp; }
       var need = x.opp || x.loss >= MISTAKE || (x.prin || []).some(function (o) { return !o.found; }) || slipAt[x.i];
       if (!need) return;
       if (!best && analyse) best = analyse(pos);
@@ -88,6 +92,9 @@
         var what = name(x.opp.concept), detail = x.opp.detail ? ': ' + x.opp.detail : '';
         m.kind = 'chance'; m.good = !!x.opp.found; m.concept = x.opp.concept;
         m.title = (m.good ? 'You found ' : 'Missed: ') + what;
+        // A key moment the game flagged while it was played (D58) is marked
+        // apart from the review's own highlights (2026-12-16).
+        if (x.key && !x.key.retry) { m.key = true; m.title = '✦ Key moment: ' + (m.good ? 'you found ' + what : what); }
         m.text = m.good ? capital(ps) + ' was ' + what + detail + '.'
           : capital(what) + ' was there: ' + bs + ' (green)' + (x.opp.detail ? ', ' + x.opp.detail : '') + '. You played ' + ps + ' (orange)' +
             // Missing the pattern is not the same as a bad move (D58).

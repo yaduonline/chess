@@ -1000,3 +1000,25 @@ over two sine notes); off by default (he asked for a cue, and an
 opt-in cue is one few would find); a full-screen flash (too loud for a
 calm game). _Revisit_ if players turn sound off often (logs can't tell;
 ask), or if move sounds are wanted too (then Sound gets levels).
+
+**D63. A pin that was already there is not a chance; review "Highlights"
+are not coaching "Key moments" (2026-12-16).** Yadnyesh, from a review
+screenshot: "Missed: a pin" at 30…Ra2, where Black's rook already pinned
+the e2 bishop and Ra2 only slid along the same rank; and the review's
+"Key moments" tab was easy to confuse with the coaching key moments (D58).
+- *Pins and skewers:* `concepts.js` no longer names a pin or skewer when
+  the same front and back pieces were already lined up against one of the
+  mover's sliders before the move. Old records are corrected on read:
+  `concepts.stillHolds` re-checks recorded pin and skewer chances, so the
+  review drops them and `records.apply` leaves them out of the profile on
+  the next rebuild (the ratings fix themselves; nothing is rewritten).
+- *Names:* the review tab is now "Highlights" (chances, slips, costly
+  moves, principles: the game's notable moves, found after it). "Key
+  moment" means only the coaching cue during play; when a highlight was
+  also a key moment the review marks it "✦ Key moment: …", the same ✦ as
+  the alert. Site pages say "highlights" for the review.
+_Alternatives:_ keep "Key moments" for the review and rename the coaching
+cue (he asked for the cue by that name, and it is the newer, rarer
+thing); rewrite old records (records are immutable, D28). _Revisit_ if
+other detectors show the same "already there" mistake (discovered
+attacks are the next candidate).

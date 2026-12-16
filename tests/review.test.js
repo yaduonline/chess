@@ -21,7 +21,7 @@
   };
 
   var tests = {
-    'step buttons: moves on All moves, moments on Key moments, off at the ends': function () {
+    'step buttons: moves on All moves, moments on Highlights, off at the ends': function () {
       var n = Rv.nav(0, 11, [6, 8], false);
       assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([null, null, 1, 10]));
       n = Rv.nav(10, 11, [6, 8], false);
@@ -37,7 +37,7 @@
       assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([6, null, 6, 8]));
       n = Rv.nav(7, 11, [6, 8], true);
       assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([6, 6, 8, 8]));
-      // No moments: the Key moments tab steps through moves.
+      // No moments: the Highlights tab steps through moves.
       n = Rv.nav(4, 11, [], true);
       assert.equal(JSON.stringify([n.first, n.prev, n.next, n.last]), JSON.stringify([0, 3, 5, 10]));
     },

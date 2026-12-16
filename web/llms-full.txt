@@ -26,7 +26,7 @@ knows your levelestimates your rating, with a range, from the quality of every m
 spots your weak pointskeeps a separate rating for each skill it tracks (forks, pins, loose pieces, back-rank mates, developing and castling, spotting threats and more: 18 today, from a curriculum of 74) and notices which ones you find and which you miss.
 chooses what to work onkeeps a short list of the skills you are nearly ready for, and tells you why it picked each one.
 gives you practice at the right levelplays like a person at your level (Maia-2) and, up to three times a game, when a natural move allows it, prefers one that leaves one of those chances on the board for you to find.
-goes over your gamesrates every move from brilliant to blunder, draws the better move as an arrow, and explains the key moments in plain words.
+goes over your gamesrates every move from brilliant to blunder, draws the better move as an arrow, and explains the highlights in plain words.
 
 What it learns from your games
 
@@ -207,7 +207,7 @@ What the review shows
 
 - An eval bar showing who is better at every point of the game.
 
-- Key moments: the few moves that turned the game, with a sentence on what happened, saying which pattern was there, what it would have won, and the move that did it.
+- Highlights: the few moves that turned the game, with a sentence on what happened, saying which pattern was there, what it would have won, and the move that did it.
 
 - A summary of your moves by rating, so you can see at a glance how the game went.
 
@@ -498,7 +498,7 @@ What it does
 
 - Learning by playing: it is built on a curriculum of 74 skills (tactics, opening principles, defence, endings, strategy) and steers toward positions with the ones you are nearly ready for.
 
-- Free game review with every move rated, an eval bar, best-move arrows and plain-language key moments.
+- Free game review with every move rated, an eval bar, best-move arrows and the highlights in plain words.
 
 - Your progress: an estimated rating with a range, opening, middlegame and endgame scores, and the patterns you find and miss.
 

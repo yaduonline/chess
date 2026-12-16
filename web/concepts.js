@@ -134,6 +134,7 @@
       if (r[0] < 0 || r[1] < 0) continue;
       var a = next.board[r[0]], b = next.board[r[1]];
       if ((a & 8) !== them || (b & 8) !== them) continue;
+      if (lined(pos, r[0], r[1], dirs[i], us)) continue;
       var va = VALUE[a & 7], vb = VALUE[b & 7];
       if (va < vb && (a & 7) !== E.PAWN && vb > VALUE[t]) {
         return { concept: 'pin', salience: (b & 7) === E.KING ? 1 : 0.7, detail: NAMES[a & 7] + ' pinned to the ' + NAMES[b & 7] };
@@ -143,6 +144,18 @@
       }
     }
     return null;
+  }
+
+  // Was the piece on `front` already pinned or skewered to `back` along
+  // `d` before the move, by one of our sliders? Then the move made nothing
+  // new (2026-12-16: a rook sliding along the rank it already pinned on was
+  // called "a pin was there").
+  function lined(pos, front, back, d, us) {
+    if (!pos.board[front] || !pos.board[back]) return false;
+    var r = ray(pos, back, -d);
+    if (r[0] !== front || r[1] < 0) return false;
+    var p = pos.board[r[1]];
+    return !!p && (p & 8) === us && sliderDirs(p & 7).indexOf(d) >= 0;
   }
 
   function detectDiscovered(pos, m, next) {
@@ -216,7 +229,21 @@
     return best;
   }
 
-  var api = { CONCEPTS: CONCEPTS, explain: explain, attacksFrom: attacksFrom };
+  // Does a chance recorded as `concept` (best move `uci` in `pos`) still
+  // read that way with today's detectors? Older records keep the pattern
+  // named when they were played; a detector fix (e.g. pins that were already
+  // there) should correct them on the next rebuild. Only pin and skewer have
+  // been tightened, so only they are re-checked.
+  var RECHECK = { pin: 1, skewer: 1 };
+  function stillHolds(pos, uci, concept, score) {
+    if (!RECHECK[concept] || !pos || !uci) return true;
+    var m = E.fromUCI(pos, uci);
+    if (!m) return true;
+    var x = explain(pos, m, score);
+    return !!x && x.concept === concept;
+  }
+
+  var api = { CONCEPTS: CONCEPTS, explain: explain, attacksFrom: attacksFrom, stillHolds: stillHolds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessConcepts = api;
 })(typeof self !== 'undefined' ? self : this);

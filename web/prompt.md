@@ -32,7 +32,7 @@ no ratings to chase.
 - At the end: one turning point, replayable on the board in a few seconds,
   named when a pattern explains it ("a fork was waiting for you").
 - Quietly tracks, per player, which patterns they find and which they miss.
-- Game saved after every move and restored on launch. Every finished game is kept as a record with its key moments, the game's focus pattern and why it was chosen.
+- Game saved after every move and restored on launch. Every finished game is kept as a record with its highlights and key moments, the game's focus pattern and why it was chosen.
 
 - Import your games (D51): menu → Import your games. Lichess or Chess.com username (the browser asks the site directly), or a PGN pasted or chosen as a file. Your moves are judged on the device like a game here, in a background worker; the games join your records marked as imported, teach your profile at half weight, never change how hard Guava plays, show in Your progress with the opponent's name and site, and sync. Bullet, variants and very short games are skipped; the same game is never added twice.
 - The plan (D52): a muted line under the board names the game's shortlist ("This game, Guava steers toward a fork, a pin or a skewer. Watch for them."). The end card lists each pattern: did not come up, came up on move N, or Guava set it up on move N, and found or missed; a line opens the review at that move.
@@ -43,8 +43,8 @@ no ratings to chase.
 - Tap a piece, tap a square; or drag. Keyboard: arrows move a cursor, Enter
   picks up and drops, Esc cancels, U takes back, N new game (twice), F flips.
 - Game review: four equal buttons, first, previous, next, last. On All moves they
-  step through moves; on Key moments, through moments. Keys: left/right a move,
-  up/down a moment, Home/End first and last (moment on the Key moments tab).
+  step through moves; on Highlights, through the game's notable moves (chances, slips, costly moves). A coaching key moment (D58) is marked ✦ there. Keys: left/right a move,
+  up/down a moment, Home/End first and last (highlight on the Highlights tab).
   A button fades only when it can't go further.
 
 ## Visual design

@@ -32,6 +32,11 @@
       var x = explainMove('4k3/3n4/8/8/8/8/8/4KB2 w - - 0 1', 'f1b5');
       assert.equal(x && x.concept, 'pin', JSON.stringify(x));
     },
+    'a pin that was already there is not a new pin (Yadnyesh, 2026-12-16)': function () {
+      // Black's rook already pins the e2 bishop to the f2 king; Rd2-a2 slides along the same rank.
+      var x = explainMove('6k1/1p3ppp/4bn2/1P2N3/8/PrB2P1P/3rBKP1/2R5 b - - 0 30', 'd2a2');
+      assert.ok(!x || x.concept !== 'pin', JSON.stringify(x));
+    },
     'skewer of king and queen': function () {
       var x = explainMove('8/8/3k4/8/8/8/8/R2qK3 w - - 0 1', 'a1d1');
       // Capturing the queen outright is not a skewer.

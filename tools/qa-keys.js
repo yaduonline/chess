@@ -43,6 +43,7 @@ function check(ok, what) { if (!ok) { failures.push(what); console.log('  FAIL '
 
 async function run(browser, base, label, ctxOpts, scheme) {
   var ctx = await browser.newContext(Object.assign({ colorScheme: scheme }, ctxOpts));
+  await ctx.addInitScript(function () { window.__chimes = []; });
   await ctx.addInitScript(function (x) { if (!sessionStorage.getItem('qa')) { sessionStorage.setItem('qa', '1'); localStorage.setItem('guavachess.v1', x); } }, store());
   var page = await ctx.newPage(), errors = [];
   page.on('pageerror', function (e) { errors.push(e.message); });
@@ -56,6 +57,13 @@ async function run(browser, base, label, ctxOpts, scheme) {
   await page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); });
   var a = await line(), w0 = await boardBox();
   check(/alert/.test(a.cls) && /Key moment/.test(a.text) && !/loose|hanging|rook|a4/i.test(a.text), label + ': alert shown, names nothing (' + a.text + ')');
+  var vis = await page.evaluate(function () {
+    var e = document.getElementById('planLine'), cs = getComputedStyle(e);
+    return { ring: document.getElementById('board').classList.contains('keyed'), status: document.getElementById('status').textContent,
+      bg: cs.backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() };
+  });
+  check(vis.ring && /key moment/.test(vis.status), label + ': board ring and status say key moment (' + vis.status + ')');
+  check(vis.bg !== 'rgba(0, 0, 0, 0)', label + ': alert is a filled banner (' + vis.bg + ')');
   await page.screenshot({ path: OUT + '/' + label + '-1-alert.png' });
 
   // 2. Found: Nxa4.
@@ -63,6 +71,8 @@ async function run(browser, base, label, ctxOpts, scheme) {
   await page.waitForFunction(function () { return /found/.test(document.getElementById('planLine').className); }, null, { timeout: 20000 });
   var f = await line();
   check(/You found it: a loose piece/.test(f.text), label + ': found (' + f.text + ')');
+  check((await page.evaluate(function () { return window.__chimes.join(','); })) === 'found', label + ': found chime played');
+  check(!(await page.evaluate(function () { return document.getElementById('board').classList.contains('keyed'); })), label + ': ring gone after the move');
   await page.waitForFunction(function () { return /Your move|Check/.test(document.getElementById('status').textContent); }, null, { timeout: 20000 });
   check(/found/.test((await line()).cls), label + ': the congratulation stays after Guava replies');
   check(Math.abs((await boardBox()) - w0) <= 1, label + ': board did not change size');
@@ -92,6 +102,13 @@ async function run(browser, base, label, ctxOpts, scheme) {
   check(/See it again/.test(back.text), label + ': back in the game, the line offers it again (' + back.text + ')');
   var saved = await page.evaluate(function () { var g = JSON.parse(localStorage.getItem('guavachess.v1')).game; return g.plies[1].key; });
   check(saved && saved.revealed === true && saved.kind === 'missed', label + ': the reveal is logged on the move');
+  // Sound off in the menu: no chime; On plays a preview.
+  await page.click('#menuBtn'); await page.click('#sndOff');
+  check(await page.evaluate(function () { return localStorage.getItem('guavachess.sound') === 'off'; }), label + ': sound off is kept');
+  await page.evaluate(function () { window.__chimes = []; });
+  await page.click('#sndOn');
+  check((await page.evaluate(function () { return window.__chimes.join(','); })) === 'key', label + ': sound on plays a preview chime');
+  await page.click('#closeMenu');
   check(!errors.length, label + ': no page errors ' + JSON.stringify(errors));
   await ctx.close();
 }

@@ -226,8 +226,14 @@
     /* Key moments (D58): the same line, as a soft callout. Two lines held on
        a phone so the board does not jump when the words change. */
     .plan.key { color: var(--ink); background: var(--chip); border-radius: 8px; padding: 4px 10px; box-sizing: border-box; }
-    .plan.key.alert { box-shadow: inset 3px 0 0 var(--accent); }
-    .plan.key.alert b { color: var(--accent); }
+    /* D62: the alert is a filled accent banner with a soft pulse, and the
+       board wears an accent ring, so it is seen at a glance. */
+    .plan.key.alert { background: var(--accent); color: var(--accent-ink); font-weight: 550; padding: 7px 12px; animation: keypulse 1.6s ease-out 2; }
+    .plan.key.alert b { color: inherit; font-weight: 800; }
+    .plan.key .kicon { display: inline-block; margin-right: 6px; }
+    #board.keyed { box-shadow: 0 0 0 3px var(--accent); }
+    #board.keyed { box-shadow: 0 0 0 3px var(--accent), 0 0 22px 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+    @keyframes keypulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
     .plan.key.found { box-shadow: inset 3px 0 0 var(--c-best); }
     .plan.key.pending { color: var(--muted); }
     .plan.key button.link { font-weight: 650; }
@@ -391,7 +397,7 @@
       .btn.tool { padding: 6px 7px; }
       .btn.tool .opt { display: none; }
     }
-    @media (prefers-reduced-motion: reduce) { .thinking::after, .card .box { animation: none; } .btn { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .thinking::after, .card .box, .plan.key.alert { animation: none; } .btn { transition: none; } }
   </style>
 </head>
 <body>
@@ -435,6 +441,8 @@
           <li><button class="item" id="mPlayers"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>Your account</button></li>
           <li><button class="item" id="mHelp"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 014.8.9c0 1.7-2.4 2.1-2.4 3.8M12 17h.01"/></svg>How to play</button></li>
           <li id="mTipItem" hidden><a class="item" id="mTip" target="_blank" rel="noopener noreferrer"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9h12v5a5 5 0 01-5 5H9a5 5 0 01-5-5zM16 10h1.5a2.5 2.5 0 010 5H16M8 3v3M12 3v3"/></svg>Buy us a coffee</a></li>
+          <li class="theme"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 010 6M19 6.5a7.5 7.5 0 010 11"/></svg><span class="grow">Sound</span>
+            <span class="segctl" role="group" aria-label="Sound"><button id="sndOn" title="A soft chime at key moments">On</button><button id="sndOff">Off</button></span></li>
           <li class="theme"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="grow">Theme</span>
             <span class="segctl" role="group" aria-label="Theme"><button id="thSystem" data-theme-choice="system" title="Follow this device's setting">Auto</button><button id="thLight" data-theme-choice="light">Light</button><button id="thDark" data-theme-choice="dark">Dark</button></span></li>
         </ul>
@@ -453,7 +461,7 @@
         <p><b>Your opponent adapts to you.</b> It plays like a person near your level and keeps games close: a little tougher when you are winning easily, a little gentler after a rough patch. It never breaks the rules and never sees anything you can't.</p>
         <p>It doesn't hand you pieces. When a game goes badly it plays more openly, so you have chances to fight back.</p>
         <p><b>It also steers toward what you are nearly ready to learn.</b> Each game it picks up to five patterns (a fork, a pin, a loose piece…) from your own games and, up to three times, prefers moves that let one appear. The line under the board names them, and when the game ends you see where each came up and whether you found it.</p>
-        <p><b>Key moments.</b> When one of them is on the board, the line says your next move matters, never which move. After you play, it tells you if you found it. If you didn't, it says how good your own move was (a fine move can still miss a stronger idea) and offers <b>Reveal</b>, which shows the idea on the board.</p>
+        <p><b>Key moments.</b> When one of them is on the board, the board glows, a soft chime plays (Sound in the menu turns it off) and the line says your next move matters, never which move. After you play, it tells you if you found it. If you didn't, it says how good your own move was (a fine move can still miss a stronger idea) and offers <b>Reveal</b>, which shows the idea on the board.</p>
         <p>After each game you get one moment worth a second look. No lessons. If you want to know how you are doing, <b>Progress</b> shows your level, your phases, the patterns you find and miss, and why the game gives you the chances it does.</p>
         <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
         <p class="muted">You play with your own account, so your games and progress follow you to every device. The account keeps your username, your passkey's public key, your finished games and the game you are playing: no email, no tracking, no ads. All the chess runs on your device. You can delete the account and everything in it under Your account.</p>

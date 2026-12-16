@@ -52,7 +52,8 @@ struct GameView: UIViewRepresentable {
         private let medium = UIImpactFeedbackGenerator(style: .medium)
         private let notify = UINotificationFeedbackGenerator()
 
-        // Kinds sent by web/game.js haptic(): move, capture, win, end.
+        // Kinds sent by web/game.js haptic(): move, capture, win, end,
+        // key (a key moment, D58), found (the player found it).
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let kind = message.body as? String else { return }
             switch kind {
@@ -60,6 +61,8 @@ struct GameView: UIViewRepresentable {
             case "capture": medium.impactOccurred()
             case "win": notify.notificationOccurred(.success)
             case "end": notify.notificationOccurred(.warning)
+            case "key": medium.impactOccurred()
+            case "found": notify.notificationOccurred(.success)
             default: break
             }
         }

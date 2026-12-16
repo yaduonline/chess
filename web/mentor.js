@@ -116,6 +116,15 @@
     // Node (opponent move 84 → 430 ms with it); 500 lets desktops finish
     // and caps phones. Guess for phones.
     baitMs: 500,
+    // D60: with the chance model (web/chance.js) loaded, a bait's pull is
+    // scaled by how close the player's predicted find chance is to their
+    // edge: full inside baitEdgeLo..baitEdgeHi, falling linearly to
+    // baitEdgeFloor at 0 or 1. A chance they'd find 95% of the time, or 3%,
+    // teaches less than one they find about half the time (PLAN §1, the
+    // shortlist's chance·(1 − chance) weight). Guesses; sim bait checks.
+    baitEdgeLo: 0.3,
+    baitEdgeHi: 0.7,
+    baitEdgeFloor: 0.35,
     // Stop baiting once the player has met this many shortlist chances in
     // the game (D31; Yadnyesh asked for 2-3). Guess, checked in sim bait.
     chancesPerGame: 3,
@@ -288,7 +297,7 @@
       pool.slice().sort(function (a, b) { return b.u - a.u; }).slice(0, cfg.baitCandidates).forEach(function (x) {
         if (Date.now() > until) return;
         var g = ctx.bait(x.move);
-        if (g >= cfg.baitMin && g <= cfg.baitMax) { x.bait = 1; x.u += cfg.wBait; baited++; }
+        if (g >= cfg.baitMin && g <= cfg.baitMax) { x.bait = 1; x.u += cfg.wBait * (ctx.bait.edge ? ctx.bait.edge(x.move) : 1); baited++; }
       });
     }
     var maxU = Math.max.apply(null, pool.map(function (x) { return x.u; }));
@@ -304,8 +313,19 @@
     return Math.max(0, Math.min(1, f));
   }
 
+  // D60: bait pull multiplier for a chance the player finds with
+  // probability p (chance model). 1 at their edge, baitEdgeFloor at 0 or 1.
+  function edgeWeight(p, opts) {
+    var cfg = merge(DEFAULTS, opts);
+    if (p == null || isNaN(p)) return 1;
+    if (p >= cfg.baitEdgeLo && p <= cfg.baitEdgeHi) return 1;
+    var t = p < cfg.baitEdgeLo ? p / cfg.baitEdgeLo : (1 - p) / (1 - cfg.baitEdgeHi);
+    return cfg.baitEdgeFloor + (1 - cfg.baitEdgeFloor) * Math.max(0, Math.min(1, t));
+  }
+
   var api = {
     DEFAULTS: DEFAULTS,
+    edgeWeight: edgeWeight,
     rng: rng,
     interp: interp,
     temperatureFor: function (s, opts) { return temperatureFor(s, merge(DEFAULTS, opts)); },

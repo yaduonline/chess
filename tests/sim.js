@@ -141,7 +141,7 @@ function bait(games) {
       for (var g = 0; g < games; g++) {
         var playerWhite = g % 2 === 0;
         var oppStrength = L.opponentStrength(profile);
-        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet);
+        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet, process.env.SIM_REACH === '0' ? { reachGames: 0 } : null);
         var met = [];
         var frustration = 0;
         var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
@@ -176,6 +176,7 @@ function bait(games) {
           }
         });
         distinct += met.length;
+        if (process.env.SIM_DEBUG) console.error('game ' + g + ' list ' + list.join(',') + ' met ' + met.join(','));
         if (met.length >= 2) games2++;
         lastMet = met.length ? met.slice() : null;
         var sc = playerWhite ? r : 1 - r;

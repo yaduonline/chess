@@ -839,7 +839,7 @@ reveal (amends D52's "no per-move hint").** Yadnyesh, 2026-12-16: when the
 opponent sets up a pattern, tell the player the next move is critical for
 their progress; after it, congratulate a find, or replace the alert with a
 button that reveals the idea; and be careful, because a move that misses
-the pattern can still be a good move. The stage-0 Lichess study (D49 doc)
+the pattern can still be a good move. The stage-0 Lichess study (D59)
 found that meeting a pattern with no feedback barely teaches (+1.5 points
 of find rate), so feedback right after the chance is the lever to test.
 - *When:* turn.js checks the opponent's chosen move with the same quick
@@ -878,3 +878,64 @@ alert only on bait picks (a natural move that sets a chance up matters
 just as much). _Revisit_ when stats show reveals do not beat misses left
 alone after ~50 revealed chances, or players say the alerts feel like
 being nagged (then fewer alerts, or a setting).
+
+**D59. The coaching model is learned parts under a planner, not one net
+trained on Elo gain.** Yadnyesh, 2026-12-10, proposed a neural net that takes
+a player's history, level, weaknesses and coaching direction and chooses
+moves to raise their rating, validated by a simulated ~400 student that
+learns through Guava. Rating gain is too slow and noisy to train move
+choices (about 2 to 3.5 points per serious game, Gaschler et al. 2014; one
+result tells little), and a policy optimised against a simulated student
+learns the simulator. So: a player model (Maia-2 with a personal embedding,
+after Maia4All), a chance model (probability this player finds this chance;
+30 to 70% is their edge) and a focus chooser feed the existing mentor as a
+planner; guardrails stay hard. The simulated student is Maia-2 plus explicit
+per-pattern learning rules calibrated on Lichess players, used to compare
+coaches, never to promise real gains. Staged plan, compute and sources:
+https://claude.ai/artifact/1sEdAxUwpsA9mgmxvTn94S. Stage 0 (does meeting a
+pattern in real Lichess games predict finding it later?) runs on his Mac
+for about a day and gates the rest. No Maia retraining from scratch (2 A100s
+for 13 days buys nothing Maia-2, MIT, lacks). _Alternatives:_ end-to-end
+reinforcement learning on Elo gain (rejected above); a neural student that
+learns by gradient descent (not human-like; a curiosity at most).
+_Revisit_ if stage 0 shows exposure does not predict finding, or once real
+players' records are numerous enough to learn the coach's choices directly.
+
+_Stage 0 result, 2026-12-15:_ in 300 Lichess rapid players who started under
+1200 (348k Stockfish-confirmed chances), the found rate rose only 1.5 points
+(95% range 0.8 to 2.1) from the first to the second half of each player's
+chances, about equally for every pattern: general improvement, not learning
+from meeting a pattern. Exposure alone is not the lever. The plan keeps the
+learned parts but makes feedback after a miss plus a quick return of the
+same pattern the bet; the +1.5 points is the baseline real Guava players
+must beat (stage 4 moves up). Details in tools/study/README.md and the
+design doc.
+
+**D60. A better bait engine: reachable patterns, and baits at the player's
+edge (stage 1 of D59).** Yadnyesh, 2026-12-15: "Keep building on better bait
+engine in parallel" with the key-moments feedback (D58). D54 left two gaps:
+about 1.2 distinct shortlist patterns a game against the 2-3 he asked for,
+and a bait window (0.8-3.5 points) that ignores whether this player would
+find the chance at all.
+- *Reachable shortlist.* In sim, games whose list held back rank, skewer
+  and discovered attack met no pattern: they arise a few times in a hundred
+  games, and no one-move bait can make them. The shortlist weight
+  chance·(1 − chance) is now also × (1 − exp(−rate · 3)), with rate = how
+  often each pattern comes up a game in the stage-0 study (`learner.js`
+  DEFAULTS.patternRate). A weak rare pattern still gets picked, just less
+  often. Result: SIM_RESULT_PLACEHOLDER
+- *Chance model* (`web/chance.js`): logistic regression on 26 features of
+  the position and its best move (pattern, rating, size, only-move gap,
+  quiet or forcing, piece, distance, backward, material) learned from the
+  stage-0 chances, labelled by Stockfish. Held-out players: MODEL_RESULT_PLACEHOLDER
+- *Edge-weighted bait.* With the model loaded, a bait's pull (wBait) is
+  scaled by how close the player's predicted find chance is to their edge:
+  full at 30-70%, falling to 0.35 at 0% or 100% (`mentor.js` baitEdge*,
+  guesses). The player's overall strength is the rating input; their
+  per-pattern rating could refine it later.
+_Alternatives:_ two-move bait planning (three plies of search per
+candidate, too slow for a phone at our 500 ms budget); rotating targets
+(already done: met patterns leave the wanted list). _Revisit_ when real
+records show find rates on edge-weighted baits (D58's key-moment stats), or
+if the model's calibration drifts for players above 1500 (the study was
+under 1200 at the start).

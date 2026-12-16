@@ -1,4 +1,4 @@
-// Stage 0, step 2 (D49): download each candidate's rated rapid games from
+// Stage 0, step 2 (D59): download each candidate's rated rapid games from
 // the Lichess API, oldest first, starting at the seed month. Keeps players
 // with at least --min games since then (default 200) and stops at --players
 // (default 300). One request at a time; waits a minute on HTTP 429, as the

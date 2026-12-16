@@ -1,4 +1,4 @@
-# Stage 0: do players learn a pattern by meeting it? (D49)
+# Stage 0: do players learn a pattern by meeting it? (D59)
 
 The first experiment of the learned-coaching plan
 (https://claude.ai/artifact/1sEdAxUwpsA9mgmxvTn94S). Guava's bait bets that
@@ -56,4 +56,4 @@ loose piece 79/79/79/80%, mate 60/60/60/59%. The regression's same-pattern
 coefficient flips sign between Stockfish's and Guava's chance rules (+0.13,
 -0.10): exposure and games played rise together within a player, so it is
 not identified; trust the halves check. Reading: ordinary exposure without
-feedback teaches little; see D49.
+feedback teaches little; see D59.

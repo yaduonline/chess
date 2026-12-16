@@ -1,4 +1,4 @@
-// Stage 0, step 1 (D49): candidate players from a slice of a monthly
+// Stage 0, step 1 (D59): candidate players from a slice of a monthly
 // database.lichess.org dump. Reads PGN on stdin, writes one username per
 // line: players who played rated rapid at under 1200 in that slice.
 //

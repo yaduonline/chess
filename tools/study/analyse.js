@@ -1,4 +1,4 @@
-// Stage 0, step 4 (D49): does meeting a pattern make a player find it more
+// Stage 0, step 4 (D59): does meeting a pattern make a player find it more
 // often later, beyond getting better in general?
 //
 //   node tools/study/analyse.js out/chances out/results.json [--sf]

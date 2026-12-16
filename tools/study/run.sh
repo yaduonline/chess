@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stage 0 of the learned-coaching plan (D49), end to end, on a developer Mac.
+# Stage 0 of the learned-coaching plan (D59), end to end, on a developer Mac.
 # Needs node 18+, stockfish and zstd (brew install stockfish zstd).
 # Data goes to $OUT (default ~/chess-study), never into the repo.
 # Every step resumes where it stopped; rerun the script after a restart.

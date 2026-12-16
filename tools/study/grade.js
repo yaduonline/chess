@@ -1,4 +1,4 @@
-// Stage 0, step 3 (D49): find every chance each studied player had, with
+// Stage 0, step 3 (D59): find every chance each studied player had, with
 // the game's own rule (GuavaTurn.opportunity: best move beats the fourth
 // best by 150 cp and a detector can name why; found = played it or lost
 // under 60 cp), and whether they took it. With --sf, Stockfish (offline

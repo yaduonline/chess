@@ -23,6 +23,7 @@
   var L = req ? require('./learner.js') : root.ChessLearner;
   var M = req ? require('./mentor.js') : root.ChessMentor;
   var C = req ? require('./concepts.js') : root.ChessConcepts;
+  var CH = req ? require('./chance.js') : root.ChessChance;
   var MA = req ? require('./maia.js') : root.ChessMaia;
   var P = req ? require('./principles.js') : root.ChessPrinciples;
   var A = req ? require('./analysis.js') : root.ChessAnalysis;
@@ -107,15 +108,20 @@
       if (!countable(best, typical, m.captured ? uci.slice(2, 4) : null)) return null;
       var x = C.explain(next, best.move, best.score);
       if (!x || wanted.indexOf(x.concept) < 0) return null;
-      return (seen[uci] = { concept: x.concept, gain: best.score - typical.score });
+      var gain = best.score - typical.score, out = { concept: x.concept, gain: gain };
+      // D60: how likely this player is to find it, when the chance model
+      // is loaded and the player's strength is known.
+      if (CH && CH.model && opts && opts.rating) out.p = CH.predict(CH.features(next, scored, x.concept, gain, opts.rating, uci));
+      return (seen[uci] = out);
     }
     var f = function (m) { var c = chance(m); return c ? c.gain : 0; };
     f.chance = chance;
+    f.edge = function (m) { var c = chance(m); return c && c.p != null ? M.edgeWeight(c.p) : 1; };
     return f;
   }
 
   function opponent(pos, ctx, rand, lastMove, maia) {
-    var bait = baitFor(pos, ctx.focus);
+    var bait = baitFor(pos, ctx.focus, { rating: ctx.playerStrength || ctx.strength });
     var r = M.chooseMove(pos, {
       strength: ctx.strength, frustration: ctx.frustration, cruising: ctx.cruising,
       rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia), bait: bait

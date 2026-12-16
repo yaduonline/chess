@@ -98,6 +98,17 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - Next, if wanted: import more than the newest 30 (paging), weight by time
   control from real records, Lichess OAuth for private games.
 
+## M10 — Learned coaching (D59, D60)
+- [x] Stage 0: Lichess study, does meeting a pattern predict finding it
+  later? Result (2026-12-15): barely (+1.5 points), so feedback after a miss
+  (D58) is the lever.
+- [ ] Stage 1: chance model (will this player find this chance) weights the
+  bait toward the player's edge; shortlist weighs how often a pattern can
+  arise (D60).
+- [ ] Stage 2: simulated-student bench comparing coaches.
+- [ ] Stage 3 (optional): learned focus choice; distil planner to one net.
+- [ ] Stage 4: real-player check against matched Lichess players.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.
 - [x] Findable (D44): static pages for search and AI assistants, Open Graph

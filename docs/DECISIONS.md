@@ -833,3 +833,48 @@ Guava Labs business bank account (2026-12-11).
   developer. In-app tips, if wanted, are a separate StoreKit item.
 _Revisit_ if tips need a thank-you screen or receipts by email (Stripe
 Payment Link settings, still no code), or if the apps should take tips.
+
+**D58. Key moments: say when a move matters, then congratulate or offer a
+reveal (amends D52's "no per-move hint").** Yadnyesh, 2026-12-16: when the
+opponent sets up a pattern, tell the player the next move is critical for
+their progress; after it, congratulate a find, or replace the alert with a
+button that reveals the idea; and be careful, because a move that misses
+the pattern can still be a good move. The stage-0 Lichess study (D49 doc)
+found that meeting a pattern with no feedback barely teaches (+1.5 points
+of find rate), so feedback right after the chance is the lever to test.
+- *When:* turn.js checks the opponent's chosen move with the same quick
+  bait check (30k nodes, real-chance rule, shortlist only). The check is
+  cached, so a bait pick costs nothing extra; a natural move that happens
+  to set a chance up costs one more small search. Only while the game
+  still wants shortlist chances (D31) and at most 4 alerts a game (guess).
+- *Before the move:* "Key moment. Your next move matters for your
+  progress. Take your time." in place of the plan line. No pattern name,
+  no square, no arrow: the player still has to see it, so it is a cue to
+  look, not the answer. The opponent still sees nothing the player can't.
+- *After:* the deeper per-move analysis decides. Found: "You found it: a
+  fork. Well spotted!" Missed: the move is graded first on the review's
+  own scale (keys.js uses analysis.js's win-chance curve and thresholds),
+  so a good move is called good: "Good move. There was an even stronger
+  idea here, though." then Reveal. Reveal opens the review of the game so
+  far at that move (green arrow for the idea, orange for the move
+  played); positions after it are left out so it shows nothing about the
+  board now. The review's missed-chance text also says "a good move too,
+  just not the strongest" when it was. If the deep check finds no chance
+  after all, it says only how the move was ("Good move.", or "There was a
+  better move here." with Reveal), never "you missed it".
+- *Measure:* each record's key move keeps { concept, kind, revealed,
+  retry } (retry = played again after a take-back, left out of the
+  stats). `keys.js stats` buckets the next chance of the same pattern
+  (alerted or not) by what happened at the key moment: found, missed and
+  revealed, missed and left alone. The admin page shows it per player and
+  over all players. No schema change: it rides in the record JSON.
+- Finds at key moments are "with a cue" and the learner counts them like
+  any find (as D52 accepted for the plan line), so per-pattern ratings may
+  rise faster; the stats keep alerted chances apart so this can be judged.
+_Alternatives:_ name the pattern in the alert (a puzzle in disguise, and
+the coordinator asked not to give the answer away); show the idea
+automatically after a miss (no choice; the user asked for a button);
+alert only on bait picks (a natural move that sets a chance up matters
+just as much). _Revisit_ when stats show reveals do not beat misses left
+alone after ~50 revealed chances, or players say the alerts feel like
+being nagged (then fewer alerts, or a setting).

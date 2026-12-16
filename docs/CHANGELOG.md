@@ -53,3 +53,4 @@
 - Steering measured (D56): tests/gain.js, steered vs plain bot; weakest
   patterns come up 1.6-2x as often in simulation; stated on the steering page.
 - 2026-12-11: optional tips (D57): "Buy us a coffee" in the menu, on the About page and rarely on the end card, linking to a Stripe Payment Link. Hidden until the link is set, and never in the apps.
+- 2026-12-16: key moments (D58): when Guava's move leaves one of the game's patterns on the board, the line under the board says the next move matters (without saying where). After the move: "You found it", or an honest word on the move played and a Reveal button that shows the idea in the review. Records log the outcome so we can measure whether a reveal helps the next time.

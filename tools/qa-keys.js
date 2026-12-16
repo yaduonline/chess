@@ -1,0 +1,110 @@
+// QA for key moments (D58) in headless Chromium: the alert, a find, a miss
+// with Reveal into the review and back, at phone and desktop sizes, light
+// and dark. Dev tooling only. Run from the repo root: node tools/qa-keys.js
+// Screenshots go to /tmp/qa-keys/. Exits non-zero on any failure.
+'use strict';
+var path = require('path');
+var fs = require('fs');
+var http = require('http');
+var chromium = require('playwright').chromium;
+var L = require('../web/learner.js');
+
+var WEB = path.join(__dirname, '..', 'web');
+var OUT = '/tmp/qa-keys';
+var failures = [];
+
+function serve() {
+  var types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  return new Promise(function (resolve) {
+    var s = http.createServer(function (req, res) {
+      if (req.url.indexOf('/api/') === 0) { req.resume(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"cursor":0,"records":[],"ok":true}'); return; }
+      var f = path.join(WEB, decodeURIComponent(req.url.split('?')[0]));
+      if (f.endsWith('/')) f += 'index.html';
+      if (!f.startsWith(WEB) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(res);
+    }).listen(0, function () { resolve(s); });
+  });
+}
+
+// Guava (Black) has just played Ra4, leaving the rook to Nxa4: a key moment
+// for "a loose piece".
+function store() {
+  var p = L.newProfile('QA'); p.id = 'pqa';
+  var profiles = {}; profiles[p.id] = p;
+  return JSON.stringify({ v: 1, profiles: profiles, order: [p.id], current: p.id, seenHelp: true, records: [], guestDone: true,
+    account: { id: 'qa', name: 'QA', username: 'QA', profile: 'pqa', token: 'qa-token-qa-token-qa-token-qa', cursor: 0, sent: {}, at: 0, recovery: true },
+    game: { id: Date.now(), start: 'r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1', moves: ['a8a4'],
+      plies: [{ by: 'o', uci: 'a8a4', loss: 0, best: 0, key: 'hanging' }], player: 0, strength: 1000, playerStrength: 1000,
+      shortlist: ['hanging', 'fork', 'pin'], why: null, met: [], cruising: false, frustration: 0, seed: 7, takebacks: 0, over: null } });
+}
+
+function check(ok, what) { if (!ok) { failures.push(what); console.log('  FAIL ' + what); } else console.log('  ok   ' + what); }
+
+async function run(browser, base, label, ctxOpts, scheme) {
+  var ctx = await browser.newContext(Object.assign({ colorScheme: scheme }, ctxOpts));
+  await ctx.addInitScript(function (x) { if (!sessionStorage.getItem('qa')) { sessionStorage.setItem('qa', '1'); localStorage.setItem('guavachess.v1', x); } }, store());
+  var page = await ctx.newPage(), errors = [];
+  page.on('pageerror', function (e) { errors.push(e.message); });
+  page.on('console', function (m) { if (m.type() === 'error' && !/favicon|404|maia/i.test(m.text())) errors.push(m.text()); });
+  async function tap(sq) { await page.click('#board [aria-label^="' + sq + '"]'); }
+  async function line() { return page.evaluate(function () { var e = document.getElementById('planLine'); return { cls: e.className, text: e.textContent }; }); }
+  async function boardBox() { return page.evaluate(function () { var r = document.getElementById('board').getBoundingClientRect(); return Math.round(r.width); }); }
+
+  // 1. The alert, naming nothing.
+  await page.goto(base + '/');
+  await page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); });
+  var a = await line(), w0 = await boardBox();
+  check(/alert/.test(a.cls) && /Key moment/.test(a.text) && !/loose|hanging|rook|a4/i.test(a.text), label + ': alert shown, names nothing (' + a.text + ')');
+  await page.screenshot({ path: OUT + '/' + label + '-1-alert.png' });
+
+  // 2. Found: Nxa4.
+  await tap('c3'); await tap('a4');
+  await page.waitForFunction(function () { return /found/.test(document.getElementById('planLine').className); }, null, { timeout: 20000 });
+  var f = await line();
+  check(/You found it: a loose piece/.test(f.text), label + ': found (' + f.text + ')');
+  await page.waitForFunction(function () { return /Your move|Check/.test(document.getElementById('status').textContent); }, null, { timeout: 20000 });
+  check(/found/.test((await line()).cls), label + ': the congratulation stays after Guava replies');
+  check(Math.abs((await boardBox()) - w0) <= 1, label + ': board did not change size');
+  await page.screenshot({ path: OUT + '/' + label + '-2-found.png' });
+
+  // 3. Take back, play something else: a retry, so no "You found it" — use
+  // a fresh copy of the position instead for the miss.
+  await page.evaluate(function (x) { localStorage.setItem('guavachess.v1', x); }, store());
+  await page.reload();
+  await page.waitForFunction(function () { return /alert/.test(document.getElementById('planLine').className); });
+  await tap('g1'); await tap('h2');
+  await page.waitForFunction(function () { return /missed|better|fine/.test(document.getElementById('planLine').className); }, null, { timeout: 20000 });
+  var m = await line();
+  check(/missed/.test(m.cls) && /stronger idea/.test(m.text) && /Reveal/.test(m.text) && !/loose/.test(m.text), label + ': missed, honest, Reveal offered (' + m.text + ')');
+  await page.waitForFunction(function () { var b = document.querySelector('#planLine button'); return b && !b.disabled; }, null, { timeout: 20000 });
+  await page.screenshot({ path: OUT + '/' + label + '-3-missed.png' });
+  await page.click('#planLine button');
+  await page.waitForFunction(function () { return document.body.classList.contains('reviewing'); });
+  var msg = await page.textContent('#replayMsg');
+  check(/loose piece/i.test(msg) && /Nxa4/.test(msg), label + ': reveal opens the review at the idea (' + msg + ')');
+  var arrows = await page.evaluate(function () { return document.querySelectorAll('#board .arrows .arrow').length; });
+  check(arrows >= 1, label + ': reveal draws the idea on the board');
+  await page.screenshot({ path: OUT + '/' + label + '-4-reveal.png' });
+  await page.click('#rDone');
+  await page.waitForFunction(function () { return !document.body.classList.contains('reviewing'); });
+  var back = await line();
+  check(/See it again/.test(back.text), label + ': back in the game, the line offers it again (' + back.text + ')');
+  var saved = await page.evaluate(function () { var g = JSON.parse(localStorage.getItem('guavachess.v1')).game; return g.plies[1].key; });
+  check(saved && saved.revealed === true && saved.kind === 'missed', label + ': the reveal is logged on the move');
+  check(!errors.length, label + ': no page errors ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+(async function () {
+  fs.mkdirSync(OUT, { recursive: true });
+  var server = await serve(), base = 'http://localhost:' + server.address().port;
+  var browser = await chromium.launch();
+  try {
+    await run(browser, base, 'phone-light', { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, hasTouch: true }, 'light');
+    await run(browser, base, 'desktop-dark', { viewport: { width: 1280, height: 860 } }, 'dark');
+  } catch (e) { failures.push(String(e && e.stack || e)); console.log(e); }
+  await browser.close(); server.close();
+  console.log(failures.length ? '\n' + failures.length + ' failed' : '\nall passed');
+  process.exit(failures.length ? 1 : 0);
+})();

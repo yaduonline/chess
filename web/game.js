@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync, Rep = window.ChessReport;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync, Rep = window.ChessReport, Keys = window.ChessKeys;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -261,12 +261,81 @@
     if (g.met.indexOf(opp.concept) < 0) g.met.push(opp.concept);
   }
 
+  // ---------- key moments (D58, keys.js) ----------
+  // The opponent's move left a chance on the shortlist: say the next move
+  // matters (never which pattern). After the move: congratulate, or say how
+  // good the move was and offer to reveal the idea.
+  function alertsSoFar(g) { return g.plies.filter(function (x) { return x.by === 'o' && x.key; }).length; }
+  function keyResult(g, r) {
+    var n = g.plies.length, last = g.plies[n - 1], prev = g.plies[n - 2];
+    if (!prev || prev.by !== 'o' || !prev.key || !r.quality) return;
+    var retry = !!(g.keyTried && g.keyTried[n - 1]);
+    var o = Keys.outcome(r.opportunity || null, r.quality, { retry: retry });
+    last.key = { concept: prev.key, kind: o.kind, text: o.text, reveal: o.reveal, revealed: false, retry: retry };
+    diag('key', { k: o.kind });
+    if (o.kind === 'found') haptic('found');
+  }
+  // What the line under the board shows: the alert, the outcome of the last
+  // key move, or null.
+  function keyState(g) {
+    if (!g || g.over || replay) return null;
+    var n = g.plies.length, last = g.plies[n - 1];
+    if (!last) return null;
+    if (last.by === 'o' && last.key && pos.turn === g.player) return { alert: Keys.alert() };
+    if (last.by === 'p' && !last.key && g.plies[n - 2] && g.plies[n - 2].key && busy) return { pending: true };
+    var j = last.by === 'p' ? n - 1 : n - 2, p = g.plies[j];
+    return p && p.by === 'p' && p.key ? { out: p.key, i: j } : null;
+  }
+  function renderKey(g) {
+    var line = $('planLine'), k = keyState(g);
+    line.innerHTML = '';
+    if (!k) {
+      line.className = 'plan';
+      line.textContent = g.over || replay ? '' : Rep.planLine(g.shortlist || []);
+      return;
+    }
+    if (k.pending) {
+      line.className = 'plan key pending';
+      line.textContent = 'Checking your move…';
+      return;
+    }
+    if (k.alert) {
+      line.className = 'plan key alert';
+      line.appendChild(el('b', null, k.alert.title + '. '));
+      line.appendChild(document.createTextNode(k.alert.text));
+      return;
+    }
+    line.className = 'plan key ' + k.out.kind;
+    line.appendChild(document.createTextNode(k.out.text));
+    if (k.out.reveal) {
+      var b = el('button', 'link', k.out.revealed ? 'See it again' : 'Reveal');
+      b.type = 'button';
+      b.disabled = busy;
+      b.onclick = function () { revealKey(k.i); };
+      line.appendChild(document.createTextNode(' '));
+      line.appendChild(b);
+    }
+  }
+  // Open the review at the key move, on this game so far (up to and
+  // including that move: nothing about the position now is shown).
+  function revealKey(i) {
+    var g = store.game, p = g.plies[i];
+    if (!p || !p.key || busy) return;
+    p.key.revealed = true;
+    save();
+    var part = {};
+    Object.keys(g).forEach(function (k) { part[k] = g[k]; });
+    part.moves = g.moves.slice(0, i + 1); part.plies = g.plies.slice(0, i + 1); part.over = null;
+    var rec = R.fromGame(part, profile().id, { id: 'key' + g.id + '-' + i });
+    openReview(rec, { at: i, done: function () { render(); } });
+  }
+
   function askOpponent(kind, playerUci, posBefore) {
     var g = store.game, gameId = g.id, started = Date.now();
     busy = true; render();
     var id = runTurn({
       kind: kind, pos: posBefore || pos, playerUci: playerUci,
-      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: wanted(g), recapture: kind === 'reply' ? recaptureSquare(g) : null }
+      ctx: { strength: g.strength, playerStrength: g.playerStrength || g.strength, frustration: g.frustration, cruising: g.cruising, seed: g.seed, focus: wanted(g), keys: alertsSoFar(g) < Keys.CFG.maxAlerts, recapture: kind === 'reply' ? recaptureSquare(g) : null }
     }, function (r) {
       if (!store.game || store.game.id !== gameId || id !== requestId) return; // stale
       if (kind === 'reply') {
@@ -274,6 +343,8 @@
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; }
         last.bestUci = r.bestUci;
         if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
+        keyResult(g, r);
+        save(); render();
         if (r.principles && r.principles.length) last.prin = r.principles;
         g.frustration = r.frustration;
       }
@@ -285,9 +356,9 @@
         if (r.opp) {
           g.moves.push(r.opp.uci);
           var om = E.fromUCI(pos, r.opp.uci);
-          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined });
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined });
           pos = E.play(pos, r.opp.uci);
-          haptic('move');
+          haptic(r.opp.key ? 'key' : 'move');
         }
         afterMove();
       }, wait);
@@ -315,6 +386,7 @@
         var last = g.plies[g.plies.length - 1];
         if (r.quality) { last.loss = r.quality.loss; last.best = r.quality.best; last.of = r.quality.of; last.bestUci = r.bestUci; }
         if (r.opportunity) { last.opp = r.opportunity; noteChance(g, r.opportunity); }
+        keyResult(g, r);
         if (r.principles && r.principles.length) last.prin = r.principles;
         afterMove();
       });
@@ -338,6 +410,8 @@
     var k = g.plies.length - 1;
     while (k >= 0 && g.plies[k].by !== 'p') k--;
     if (k < 0) return;
+    // A key move taken back and played again is logged as a retry (D58).
+    if (g.plies[k].key || (g.plies[k - 1] && g.plies[k - 1].key)) { g.keyTried = g.keyTried || {}; g.keyTried[k] = 1; }
     g.moves.length = k; g.plies.length = k;
     g.takebacks++;
     selected = -1; rebuild(); save(); render();
@@ -1311,8 +1385,9 @@
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
     $('status').textContent = status;
-    // The plan (D52): which patterns this game steers toward, while it is on.
-    $('planLine').textContent = g.over || replay ? '' : Rep.planLine(g.shortlist || []);
+    // The plan (D52): which patterns this game steers toward, while it is on;
+    // at a key moment, the alert or how the key move went (D58).
+    renderKey(g);
     $('oppNote').textContent = busy && !g.over ? 'thinking' : '';
     $('oppNote').className = 'note' + (busy && !g.over ? ' thinking' : '');
     $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });

@@ -1,7 +1,8 @@
 /*
  * Guava Chess — the owner's admin page (admin.html, D55).
  *
- * Players, games per player and each player's level, from GET /api/admin.
+ * Players, games per player and each player's level, from GET /api/admin,
+ * and whether key moments help (D58), from each player's records.
  * Uses the session of the account signed in on this browser (the game's
  * localStorage); the Worker answers only for the owner's account (env
  * ADMINS). The second page besides game.js and viewer.js that touches the
@@ -9,7 +10,7 @@
  */
 (function () {
   'use strict';
-  var Rep = window.ChessReport;
+  var Rep = window.ChessReport, KY = window.ChessKeys;
   var $ = function (id) { return document.getElementById(id); };
   var token = null;
   try { var s = JSON.parse(localStorage.getItem('guavachess.v1')); token = s && s.account && s.account.token; } catch (e) { /* none */ }
@@ -36,6 +37,17 @@
      [d.week.installs, 'installs that played this week'], [d.week.games, 'games on any install this week']].forEach(function (x) {
       var c = el('div'); c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[1])); $('aStats').appendChild(c);
     });
+    // Key moments (D58): one line over every player's records, on demand
+    // (one request a player).
+    $('aKeysBtn').onclick = function () {
+      var b = $('aKeysBtn'), who = d.players.filter(function (p) { return p.username && p.played > 0; }), tot = KY.stats([]), i = 0;
+      b.disabled = true;
+      (function next() {
+        if (i >= who.length) { $('aKeys').textContent = 'All players (' + who.length + '): ' + KY.line(tot); return; }
+        b.textContent = 'Counting ' + (i + 1) + ' of ' + who.length + '…';
+        records(who[i++]).then(function (r) { KY.add(tot, KY.stats(r.records)); next(); }, next);
+      })();
+    };
     d.players.forEach(function (p) {
       var tr = el('tr');
       tr.appendChild(el('td', null, (p.username || p.name) + (p.you ? ' (you)' : '')));
@@ -86,6 +98,7 @@
         var a = pts[0], z = pts[pts.length - 1];
         td.appendChild(el('p', 'elo-read', 'Level after each game: about ' + a.value + ' after game ' + a.n + ', about ' + z.value + ' after game ' + z.n + ' (' + d.records.length + ' records).'));
       } else td.appendChild(el('p', 'muted', 'Not enough games for a level yet (' + pts.length + ' estimate' + (pts.length === 1 ? '' : 's') + ').'));
+      td.appendChild(el('p', 'muted', 'Key moments: ' + KY.line(KY.stats(d.records))));
       row.appendChild(td);
       tr.parentNode.insertBefore(row, tr.nextSibling);
     }, function (e) { b.textContent = 'Graph'; $('aMsg').textContent = 'Could not load that player (' + e.message + ').'; });

@@ -17,6 +17,7 @@
   var req = typeof require !== 'undefined';
   var E = req ? require('./engine.js') : root.ChessEngine;
   var K = req ? require('./curriculum.js') : root.ChessCurriculum;
+  var KY = req ? require('./keys.js') : root.ChessKeys;
 
   var MISTAKE = 150;   // cp: a move that gave this much away is a moment
   var PUNISHED = 60;   // cp: after a slip, a reply this close to best punished it
@@ -88,7 +89,9 @@
         m.kind = 'chance'; m.good = !!x.opp.found; m.concept = x.opp.concept;
         m.title = (m.good ? 'You found ' : 'Missed: ') + what;
         m.text = m.good ? capital(ps) + ' was ' + what + detail + '.'
-          : capital(what) + ' was there: ' + bs + ' (green)' + (x.opp.detail ? ', ' + x.opp.detail : '') + '. You played ' + ps + ' (orange).';
+          : capital(what) + ' was there: ' + bs + ' (green)' + (x.opp.detail ? ', ' + x.opp.detail : '') + '. You played ' + ps + ' (orange)' +
+            // Missing the pattern is not the same as a bad move (D58).
+            (/^(best|good)$/.test(KY.grade(x) || '') ? ', a good move too, just not the strongest.' : '.');
         if (!m.good) m.arrows = arrows; else m.arrows = arrows.slice(0, 1);
       } else if (slipAt[x.i]) {
         var gave = slipAt[x.i].loss;

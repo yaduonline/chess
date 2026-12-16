@@ -7,11 +7,12 @@
  *   ctx: { strength, playerStrength, frustration, cruising, seed, lastMove,
  *          recapture (square the opponent's last move captured on, or null),
  *          focus (patterns still wanted this game: array of names, or one
- *          name, or null) }
+ *          name, or null), keys (false: don't look for key moments) }
  * maia (optional): a loaded Maia-2 model (maia.js). When given, the
  *   opponent's human prior comes from Maia-2 from ply 10 on.
  * result: { quality, evalBefore, after: pos, oppUci, oppLoss, oppScored0,
- *           seed, frustration }
+ *           seed, frustration }; opp.key = { concept, gain } when the
+ *           opponent's move leaves the player a shortlist chance (D58)
  * request: { kind: 'opening', pos, ctx } — the opponent moves first.
  */
 (function (root) {
@@ -90,27 +91,46 @@
     var budget = { nodes: D.baitNodes, depth: D.baitDepth };
     var wanted = [].concat(focus || []).filter(function (k) { return C.CONCEPTS[k]; });
     if (!wanted.length) return null;
-    return function (m) {
+    // What each checked move allows, kept so the opponent's chosen move can
+    // be called a key moment (D58) without a second search.
+    var seen = {};
+    function chance(m) {
+      var uci = E.toUCI(m);
+      if (Object.prototype.hasOwnProperty.call(seen, uci)) return seen[uci];
+      seen[uci] = null;
       var next = E.play(pos, m);
-      if (E.status(next).over) return 0;
+      if (E.status(next).over) return null;
       var scored = S.scoreMoves(next, budget);
-      if (scored.length < 2) return 0;
+      if (scored.length < 2) return null;
       var best = scored[0], typical = scored[Math.min(3, scored.length - 1)];
-      if (S.isMateScore(best.score) || best.score - typical.score < CHANCE_MARGIN) return 0;
-      if (!countable(best, typical, m.captured ? E.toUCI(m).slice(2, 4) : null)) return 0;
+      if (S.isMateScore(best.score) || best.score - typical.score < CHANCE_MARGIN) return null;
+      if (!countable(best, typical, m.captured ? uci.slice(2, 4) : null)) return null;
       var x = C.explain(next, best.move, best.score);
-      return x && wanted.indexOf(x.concept) >= 0 ? best.score - typical.score : 0;
-    };
+      if (!x || wanted.indexOf(x.concept) < 0) return null;
+      return (seen[uci] = { concept: x.concept, gain: best.score - typical.score });
+    }
+    var f = function (m) { var c = chance(m); return c ? c.gain : 0; };
+    f.chance = chance;
+    return f;
   }
 
   function opponent(pos, ctx, rand, lastMove, maia) {
+    var bait = baitFor(pos, ctx.focus);
     var r = M.chooseMove(pos, {
       strength: ctx.strength, frustration: ctx.frustration, cruising: ctx.cruising,
-      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia), bait: baitFor(pos, ctx.focus)
+      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia), bait: bait
     });
     if (!r) return null;
     var chosen = r.scored.filter(function (x) { return x.uci === r.uci; })[0];
-    return { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait', top: r.scored[0] };
+    var out = { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait', top: r.scored[0] };
+    // Key moment (D58): the move played leaves the player a chance on this
+    // game's shortlist, whether or not the bait pull chose it. The pattern
+    // stays in the record; the game never names it before the player moves.
+    if (bait && ctx.keys !== false) {
+      var k = bait.chance(E.fromUCI(pos, r.uci));
+      if (k) out.key = k;
+    }
+    return out;
   }
 
   function handle(q, maia) {
@@ -133,7 +153,7 @@
     }
     var opp = null;
     if (!E.status(pos).over) {
-      var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising, focus: q.ctx.focus };
+      var ctx = { strength: q.ctx.strength, playerStrength: q.ctx.playerStrength, frustration: out.frustration, cruising: q.ctx.cruising, focus: q.ctx.focus, keys: q.ctx.keys };
       opp = opponent(pos, ctx, rand, lastMove, maia);
       if (opp) { out.opp = opp; delete opp.top; }
     }

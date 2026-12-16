@@ -40,7 +40,7 @@ What it learns from your games
 
 How it coaches while you play
 
-There are no hints during the game and no lessons between games, only one line under the board that names the patterns this game steers toward. The coaching is in the positions. The opponent's moves come from Maia-2, a model trained on millions of online games to play the move a person of a given rating would play. Among the moves a person might play, Guava leans toward ones that leave a chance from your short list on the board. The chance is real: above the beginner level it never gives a piece away for free, so you have to see it. More on learning by playing
+There are no lessons between games and no hints about which move to play. One line under the board names the patterns this game steers toward, and when one is on the board it says the next move matters, without saying where. After that move it tells you whether you found it, and if not, offers to reveal it. The coaching is in the positions. The opponent's moves come from Maia-2, a model trained on millions of online games to play the move a person of a given rating would play. Among the moves a person might play, Guava leans toward ones that leave a chance from your short list on the board. The chance is real: above the beginner level it never gives a piece away for free, so you have to see it. More on learning by playing
 
 After each game
 
@@ -392,7 +392,7 @@ Honest limits
 
 - It can't force a pattern into every game. Some games it doesn't come up, and the end of the game says so.
 
-- Knowing what to look for makes it easier to find. That is how a coach works too ("today we work on forks"); you still have to see it in a real position, with no arrow and no hint.
+- Knowing what to look for makes it easier to find. That is how a coach works too ("today we work on forks"); you still have to see it in a real position. At such a moment the game says the move matters, never which move or which pattern; if you miss it you can tap to see it, and your own move is judged on its merits.
 
 - It steers toward the 18 skills it can spot today. More of the 74 come as the game learns to see them.
 

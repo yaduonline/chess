@@ -15,7 +15,8 @@
  *     focus (= shortlist[0], older records), focusWhy (its why),
  *     met: [names]                         // shortlist patterns the player met
  *     result: '1-0'|'0-1'|'1/2-1/2'|null, reason, score (0..1), abandoned,
- *     plies: [{ i, loss, best, of, opp? }]  // the player's scored moves
+ *     plies: [{ i, loss, best, of, opp?, key? }]  // the player's scored moves;
+ *                                          // key: { concept, kind, revealed, retry } (D58)
  *     bait: [ply index...],                 // opponent moves chosen as bait
  *     external: { site, gid, url, white, black, whiteElo, blackElo,
  *                 timeControl, imported } }   // only for imported games (D51)
@@ -62,6 +63,8 @@
         if (x.bestUci) r.bu = x.bestUci;   // the engine's move, for review arrows
         if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain, detail: x.opp.detail || null };
         // Principles and defence (D34): what the move showed beyond tactics.
+        // Key moment (D58): the game flagged this move before it was made.
+        if (x.key) r.key = { concept: x.key.concept, kind: x.key.kind || null, revealed: !!x.key.revealed, retry: !!x.key.retry };
         if (x.prin && x.prin.length) r.prin = x.prin.map(function (o) { return { concept: o.concept, difficulty: o.difficulty, found: !!o.found, detail: o.detail }; });
         plies.push(r);
       }

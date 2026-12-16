@@ -1022,3 +1022,11 @@ cue (he asked for the cue by that name, and it is the newer, rarer
 thing); rewrite old records (records are immutable, D28). _Revisit_ if
 other detectors show the same "already there" mistake (discovered
 attacks are the next candidate).
+- *Discovered attacks, follow-up (2026-12-16):* "it's not clear how this
+  uncovers an attack on the knight" (16…d3). The detection was right
+  (the pawn leaving d4 opened the c5 bishop onto the undefended g1
+  knight) but the words named no squares. The detector now says "moving
+  the pawn off d4 opened the bishop on c5 onto the knight on g1" and
+  returns the opened line, which the review draws as a red arrow. Old
+  records get the new words and arrow on read when the detector still
+  agrees.

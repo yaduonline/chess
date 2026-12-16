@@ -89,6 +89,13 @@
       var m = { i: x.i, move: moveLabel(pos), side: 'you', arrows: arrows };
       var bs = san(pos, best), ps = san(pos, played);
       if (x.opp) {
+        // Today's detector words the idea with squares and may draw the line
+        // it opens (a discovered attack: the uncovered piece's target).
+        var bm = C && best && E.fromUCI(pos, best), now = bm ? C.explain(pos, bm, x.best) : null;
+        if (now && now.concept === x.opp.concept) {
+          x = Object.assign({}, x, { opp: Object.assign({}, x.opp, { detail: now.detail + (now.line ? ' (red)' : '') }) });
+          if (now.line) arrows.push({ from: now.line.from, to: now.line.to, kind: 'threat' });
+        }
         var what = name(x.opp.concept), detail = x.opp.detail ? ': ' + x.opp.detail : '';
         m.kind = 'chance'; m.good = !!x.opp.found; m.concept = x.opp.concept;
         m.title = (m.good ? 'You found ' : 'Missed: ') + what;
@@ -99,7 +106,7 @@
           : capital(what) + ' was there: ' + bs + ' (green)' + (x.opp.detail ? ', ' + x.opp.detail : '') + '. You played ' + ps + ' (orange)' +
             // Missing the pattern is not the same as a bad move (D58).
             (/^(best|good)$/.test(KY.grade(x) || '') ? ', a good move too, just not the strongest.' : '.');
-        if (!m.good) m.arrows = arrows; else m.arrows = arrows.slice(0, 1);
+        m.arrows = m.good ? arrows.filter(function (a) { return a.kind !== 'played'; }) : arrows;
       } else if (slipAt[x.i]) {
         var gave = slipAt[x.i].loss;
         m.kind = 'slip'; m.good = x.loss < PUNISHED;

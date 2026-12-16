@@ -7,7 +7,7 @@
  * in:  { id, item, profile }        out: { id, ply, of } while it works,
  *                                        then { id, record } or { id, error }
  */
-importScripts('engine.js', 'nnue-weights.js', 'nnue.js', 'search.js', 'learner.js', 'mentor.js', 'concepts.js', 'curriculum.js', 'principles.js', 'analysis.js', 'turn.js', 'import.js');
+importScripts('engine.js', 'nnue-weights.js', 'nnue.js', 'search.js', 'learner.js', 'mentor.js', 'concepts.js', 'chance.js', 'curriculum.js', 'principles.js', 'analysis.js', 'turn.js', 'import.js');
 
 self.onmessage = function (e) {
   var q = e.data, last = 0;

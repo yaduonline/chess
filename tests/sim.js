@@ -137,11 +137,11 @@ function bait(games) {
       var baitLoss = [], oppMs = 0, oppMoves = 0;
       var rand = M.rng(truth * 13 + 5);
       var profile = L.newProfile('sim-' + truth);
-      var lastMet = null, scores = [], listHits = 0, distinct = 0, games2 = 0, chances = 0, found = 0, baitPicks = 0;
+      var lastMet = null, scores = [], listFound = 0, listHits = 0, distinct = 0, games2 = 0, chances = 0, found = 0, baitPicks = 0;
       for (var g = 0; g < games; g++) {
         var playerWhite = g % 2 === 0;
         var oppStrength = L.opponentStrength(profile);
-        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet);
+        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet, process.env.SIM_REACH === '0' ? { reachGames: 0 } : null);
         var met = [];
         var frustration = 0;
         var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
@@ -150,7 +150,7 @@ function bait(games) {
           var want = met.length >= M.DEFAULTS.chancesPerGame ? null : list.filter(function (k) { return met.indexOf(k) < 0; });
           var t0 = Date.now();
           var r = M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored,
-            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want) }, { wBait: wBait });
+            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want, process.env.SIM_EDGE === '0' ? null : { rating: profile.strength }) }, { wBait: wBait });
           oppMs += Date.now() - t0; oppMoves++;
           if (r.why === 'bait') {
             baitPicks++;
@@ -172,10 +172,11 @@ function bait(games) {
           if (o) {
             chances++; if (o.found) found++;
             profile = L.recordOpportunity(profile, o.concept, o.difficulty, o.found);
-            if (list.indexOf(o.concept) >= 0) { listHits++; if (met.indexOf(o.concept) < 0) met.push(o.concept); }
+            if (list.indexOf(o.concept) >= 0) { listHits++; if (o.found) listFound++; if (met.indexOf(o.concept) < 0) met.push(o.concept); }
           }
         });
         distinct += met.length;
+        if (process.env.SIM_DEBUG) console.error('game ' + g + ' list ' + list.join(',') + ' met ' + met.join(','));
         if (met.length >= 2) games2++;
         lastMet = met.length ? met.slice() : null;
         var sc = playerWhite ? r : 1 - r;
@@ -183,7 +184,7 @@ function bait(games) {
         profile = L.recordResult(profile, sc);
       }
       var avg = scores.reduce(function (a, b) { return a + b; }, 0) / scores.length;
-      console.log('true ' + truth + ' wBait ' + wBait + ': shortlist chances ' + listHits + ', distinct patterns met ' + (distinct / games).toFixed(2) +
+      console.log('true ' + truth + ' wBait ' + wBait + ': shortlist chances ' + listHits + ' (found ' + listFound + '), distinct patterns met ' + (distinct / games).toFixed(2) +
         ' a game, games with 2+ ' + games2 + '/' + games + ', all chances ' + chances + ', found ' + found + ', bait picks ' + baitPicks +
         ', score ' + avg.toFixed(2) + ', edge ' + profile.edge +
         ', bait cost median ' + (baitLoss.length ? baitLoss.sort(function (a, b) { return a - b; })[baitLoss.length >> 1] : '-') +

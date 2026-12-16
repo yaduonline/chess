@@ -74,6 +74,16 @@
     shortlistSize: 3,
     focusRepeat: 0.3,
     focusFloor: 0.02,         // every concept keeps a small chance
+    // Reachability (D60): a pattern that seldom arises can't be practised
+    // however much the bait wants it. Games whose shortlist held back rank,
+    // skewer and discovered attack met no pattern at all in sim. Weight is
+    // also × (1 − exp(−patternRate · reachGames)). patternRate = chances a
+    // game per player, Stockfish-confirmed, in the stage 0 study (300
+    // Lichess rapid players who started under 1200; counts ÷ 111,952 games).
+    // reachGames ≈ how much the bait multiplies them (sim bait, D54: ~2-3×).
+    patternRate: { hanging: 1.76, trade: 0.37, fork: 0.35, mate: 0.34, discovered: 0.12, pin: 0.10, skewer: 0.050, backrank: 0.022 },
+    patternRateDefault: 0.2,  // guess for a pattern the study did not cover
+    reachGames: 3,
     // Games imported from other sites (D51) count at this fraction of a
     // game played here: mostly timed (blitz moves are sloppier than
     // untimed ones), judged at a smaller budget, and against people the
@@ -233,7 +243,9 @@
     var lastSet = [].concat(last || []);
     var pool = Object.keys(catalogue).map(function (k) {
       var c = findChance(profile, k, catalogue[k].rating);
-      return { k: k, w: Math.max(cfg.focusFloor, c * (1 - c)) * (lastSet.indexOf(k) >= 0 ? cfg.focusRepeat : 1) };
+      var rate = cfg.patternRate && k in cfg.patternRate ? cfg.patternRate[k] : cfg.patternRateDefault;
+      var reach = cfg.reachGames ? 1 - Math.exp(-rate * cfg.reachGames) : 1;
+      return { k: k, w: Math.max(cfg.focusFloor, c * (1 - c)) * reach * (lastSet.indexOf(k) >= 0 ? cfg.focusRepeat : 1) };
     });
     var out = [];
     while (pool.length && out.length < cfg.shortlistSize) {

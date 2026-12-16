@@ -277,3 +277,27 @@ same bot without it, and about twice the chances on the game's shortlist,
 with scores unchanged (0.52–0.55). In absolute terms that is still about
 one chance on the weakest three every two games. The "gain" column rests
 on the assumed 30 Elo per chance and is not quoted on the site.
+
+## Reachable shortlist and edge-weighted bait (D60, 2026-12-16)
+
+`tests/sim.js bait 96 --bait-on` at 800, 1200 and 1600, 96 games per cell,
+run on Yadnyesh's Mac mini. A = before D60, B = shortlist weighted by how
+often a pattern comes up in real games (`reachGames` 3, shipped), C = B plus
+bait pull scaled by the chance model's predicted find (floor 0.35, not
+shipped).
+
+| strength | arm | distinct patterns met a game | games meeting none (of 96) | found |
+|---|---|---|---|---|
+| 800 | A | 1.16 | 28 | — |
+| 800 | B | 1.65 | 5 | 32% |
+| 800 | C | 1.48 | 13 | 37% |
+| 1200 | A | 1.14 | 22 | — |
+| 1200 | B | 1.46 | 11 | 50% |
+| 1200 | C | 1.47 | 12 | 49% |
+| 1600 | A | 1.10 | 27 | — |
+| 1600 | B | 1.40 | 16 | 72% |
+| 1600 | C | 1.20 | 25 | 75% |
+
+Scores stayed 0.54–0.57 in every cell and B's median bait cost was 220 /
+182 / 101 cp. B ships; C weakened the bait without moving find rates, so
+`baitEdgeFloor` is 1.

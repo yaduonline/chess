@@ -579,3 +579,13 @@ reinforcement learning on Elo gain (rejected above); a neural student that
 learns by gradient descent (not human-like; a curiosity at most).
 _Revisit_ if stage 0 shows exposure does not predict finding, or once real
 players' records are numerous enough to learn the coach's choices directly.
+
+_Stage 0 result, 2026-12-15:_ in 300 Lichess rapid players who started under
+1200 (348k Stockfish-confirmed chances), the found rate rose only 1.5 points
+(95% range 0.8 to 2.1) from the first to the second half of each player's
+chances, about equally for every pattern: general improvement, not learning
+from meeting a pattern. Exposure alone is not the lever. The plan keeps the
+learned parts but makes feedback after a miss plus a quick return of the
+same pattern the bet; the +1.5 points is the baseline real Guava players
+must beat (stage 4 moves up). Details in tools/study/README.md and the
+design doc.

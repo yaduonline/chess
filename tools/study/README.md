@@ -44,3 +44,16 @@ rating and practice. Caveats: players who keep playing 200+ games are not
 everyone (survivors); Lichess players also learn off the board; and the
 encounters are not random, so this is evidence, not proof. Stage 4 (real
 Guava players, randomised) is the proof.
+
+## Result, 2026-12-15 (run on an M4 Mac mini, Dec 10; ~4.5 h fetch, ~16 h grading)
+
+300 players, 348,180 Stockfish-confirmed chances (448,164 by Guava's rule).
+Model-free check, found rate in the later half of a player's chances of a
+pattern minus the earlier half: **+1.5 points (0.8 to 2.1)**, similar for
+every pattern (fork +1.9, pin +2.8, loose piece +1.2, mate +0.2). Raw found
+rates by earlier encounters (1-3 / 4-10 / 11-30 / 31+): fork 54/57/57/57%,
+loose piece 79/79/79/80%, mate 60/60/60/59%. The regression's same-pattern
+coefficient flips sign between Stockfish's and Guava's chance rules (+0.13,
+-0.10): exposure and games played rise together within a player, so it is
+not identified; trust the halves check. Reading: ordinary exposure without
+feedback teaches little; see D49.

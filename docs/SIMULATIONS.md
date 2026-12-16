@@ -301,3 +301,17 @@ shipped).
 Scores stayed 0.54–0.57 in every cell and B's median bait cost was 220 /
 182 / 101 cp. B ships; C weakened the bait without moving find rates, so
 `baitEdgeFloor` is 1.
+
+## Shortlist size, bait pull and bait time (D61, 2026-12-16)
+
+`SIM_OPTS=... node tests/sim.js bait 96 --bait-on --only=S`, on the Mac mini.
+Distinct patterns met a game | games with 2+ (of 96) | score | median bait cost (cp) | opponent move (ms).
+
+| strength | shortlist 3 | shortlist 4 | shortlist 5 | wBait 4.5 | 3 s, 60 candidates |
+|---|---|---|---|---|---|
+| 800 | 1.55 · 48 · 0.56 · 183 · 311 | 1.91 · 67 · 0.56 · 195 · 295 | **2.23 · 71 · 0.56 · 205 · 259** | 1.57 · 52 · 0.55 · 233 · 308 | 1.68 · 56 · 0.55 · 238 · 475 |
+| 1200 | 1.40 · 49 · 0.54 · 182 · 310 | 1.75 · 61 · 0.55 · 146 · 276 | **2.08 · 69 · 0.55 · 170 · 261** | 1.55 · 54 · 0.57 · 197 · 291 | 1.67 · 59 · 0.58 · 226 · 463 |
+| 1600 | 1.22 · 37 · 0.55 · 119 · 291 | 1.63 · 53 · 0.55 · 105 · 262 | **1.98 · 65 · 0.55 · 99 · 253** | 1.45 · 44 · 0.55 · 116 · 262 | 1.39 · 43 · 0.53 · 155 · 408 |
+
+Shortlist chances (found) with 5: 490 (181), 361 (173), 294 (204), against
+336 (131), 235 (113), 179 (134) with 3. Shipped: 5 (D61).

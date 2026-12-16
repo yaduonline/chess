@@ -70,8 +70,12 @@
     // mentor aims for chancesPerGame of them during play. Guesses; Yadnyesh
     // asked for ~10 candidates and 2-3 chances a game (2026-12-08).
     // Was 10, but only 8 patterns are live, so every game's list was all of
-    // them in random order (D50). 3 matches chancesPerGame.
-    shortlistSize: 3,
+    // them in random order (D50). Was 3 (= chancesPerGame); 5 since D61:
+    // 96 sim games a strength met 2.23 / 2.08 / 1.98 distinct patterns a
+    // game at 800 / 1200 / 1600 against 1.55 / 1.40 / 1.22 with 3 (4 gave
+    // 1.91 / 1.75 / 1.63), same scores and bait cost. More targets means
+    // more natural moves that set one up; chancesPerGame still caps it at 3.
+    shortlistSize: 5,
     focusRepeat: 0.3,
     focusFloor: 0.02,         // every concept keeps a small chance
     // Reachability (D60): a pattern that seldom arises can't be practised

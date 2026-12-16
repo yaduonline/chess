@@ -951,3 +951,26 @@ candidate, too slow for a phone at our 500 ms budget); rotating targets
 records show find rates on edge-weighted baits (D58's key-moment stats), or
 if the model's calibration drifts for players above 1500 (the study was
 under 1200 at the start).
+
+**D61. Five patterns on a game's shortlist, not three (2026-12-16).**
+Yadnyesh asked for more than 1.4–1.65 distinct patterns a game (the aim is
+2–3). Four options were simulated on his Mac mini, 96 games per strength
+(`SIM_OPTS` in `tests/sim.js bait`): a shortlist of 4 or 5, a stronger bait
+pull (`wBait` 4.5) and a longer bait search (3 s and 60 candidates, a
+stand-in for baiting during the player's thinking time). Distinct patterns a
+game at 800 / 1200 / 1600: shortlist 3 1.55 / 1.40 / 1.22; 4 1.91 / 1.75 /
+1.63; **5 2.23 / 2.08 / 1.98**; wBait 4.5 1.57 / 1.55 / 1.45; long search
+1.68 / 1.67 / 1.39. Scores stayed 0.53–0.58 and the median bait cost with
+5 is the same or lower except at 800 (+22 cp). We chose 5. The bait mostly
+lacks targets, not time: with more patterns wanted, more natural moves set
+one up. `chancesPerGame` still stops baiting after 3 patterns are met, so
+"up to three a game" on the site stays true.
+_Cost:_ each pattern gets about the same practice per game as before
+(shortlist chances rose with the list), but a pattern now shares the list
+with four others, so the plan line is longer.
+_Alternatives:_ thinking-time baiting (the 3 s ceiling gained only
+0.1–0.3, so it isn't worth the work now); a stronger pull (softer play for
+little gain).
+_Revisit_ when more than ~10 patterns are live (5 of 8 is most of the
+catalogue; with more, recheck focus), or if real records show find rates
+dropping.

@@ -37,6 +37,13 @@
       var x = explainMove('6k1/1p3ppp/4bn2/1P2N3/8/PrB2P1P/3rBKP1/2R5 b - - 0 30', 'd2a2');
       assert.ok(!x || x.concept !== 'pin', JSON.stringify(x));
     },
+    'discovered attack names the uncovered piece, its target and the line (2026-12-16)': function () {
+      // 16...d3: the pawn leaves d4 and the c5 bishop now hits the g1 knight.
+      var x = explainMove('r3k2r/ppp1qppp/3p4/2b1n1PP/1P1p1B2/P7/2P1R3/RN2KBN1 b - - 0 16', 'd4d3');
+      assert.equal(x && x.concept, 'discovered', JSON.stringify(x));
+      assert.ok(/pawn off d4 opened the bishop on c5 onto the knight on g1/.test(x.detail), x.detail);
+      assert.equal(E.squareName(x.line.from) + E.squareName(x.line.to), 'c5g1');
+    },
     'skewer of king and queen': function () {
       var x = explainMove('8/8/3k4/8/8/8/8/R2qK3 w - - 0 1', 'a1d1');
       // Capturing the queen outright is not a skewer.

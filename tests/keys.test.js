@@ -137,6 +137,15 @@
       assert.ok(!(p.concepts || {}).pin, 'not counted: ' + JSON.stringify(p.concepts));
     },
 
+    'review: a discovered attack shows the opened line and names its squares': function () {
+      var rec = { start: 'r3k2r/ppp1qppp/3p4/2b1n1PP/1P1p1B2/P7/2P1R3/RN2KBN1 b - - 0 16', player: E.BLACK, moves: ['c5b6'],
+        plies: [{ i: 0, loss: 40, best: 300, bu: 'd4d3', opp: { concept: 'discovered', found: false, detail: 'moving the pawn uncovered an attack on the knight' } }] };
+      var m = RV.moments(rec)[0];
+      assert.ok(/bishop on c5 onto the knight on g1 \(red\)/.test(m.text), m.text);
+      var t = m.arrows.filter(function (a) { return a.kind === 'threat'; })[0];
+      assert.ok(t && E.squareName(t.from) === 'c5' && E.squareName(t.to) === 'g1', JSON.stringify(m.arrows));
+    },
+
     'review: a missed chance with a good move says the move was good': function () {
       var rec = { start: E.START_FEN, player: E.WHITE, moves: ['e2e4'],
         plies: [{ i: 0, loss: 20, best: 900, bu: 'd2d4', opp: { concept: 'fork', found: false } }] };

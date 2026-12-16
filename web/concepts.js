@@ -171,7 +171,12 @@
       if (front < 0 || front === m.to) continue;
       var q = next.board[front];
       if ((q & 8) === them && (q & 7) !== E.PAWN && vulnerable(next, front, p & 7)) {
-        return { concept: 'discovered', salience: (q & 7) === E.KING ? 1 : 0.8, detail: 'moving the ' + NAMES[m.piece & 7] + ' uncovered an attack on the ' + NAMES[q & 7] };
+        // Name the squares: which piece was uncovered and what it now hits
+        // ("not clear how this uncovers an attack on the knight", 2026-12-16).
+        return { concept: 'discovered', salience: (q & 7) === E.KING ? 1 : 0.8,
+          detail: 'moving the ' + NAMES[m.piece & 7] + ' off ' + E.squareName(m.from) + ' opened the ' + NAMES[p & 7] + ' on ' + E.squareName(back) +
+            ' onto the ' + NAMES[q & 7] + ' on ' + E.squareName(front),
+          line: { from: back, to: front } };
       }
     }
     return null;

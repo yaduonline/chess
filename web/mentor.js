@@ -121,10 +121,15 @@
     // edge: full inside baitEdgeLo..baitEdgeHi, falling linearly to
     // baitEdgeFloor at 0 or 1. A chance they'd find 95% of the time, or 3%,
     // teaches less than one they find about half the time (PLAN §1, the
-    // shortlist's chance·(1 − chance) weight). Guesses; sim bait checks.
+    // shortlist's chance·(1 − chance) weight). Off for now: with floor 0.35,
+    // 96 sim games a strength (tests/sim.js bait, docs/SIMULATIONS.md
+    // 2026-12-16) met fewer distinct patterns (1.48/1.47/1.20 vs 1.65/1.46/
+    // 1.40 at 800/1200/1600) and moved find rates no closer to 50%: most
+    // chances predict above 70%, so it mostly weakened the bait. Floor 1
+    // = no scaling; the predicted find chance still rides on key moments.
     baitEdgeLo: 0.3,
     baitEdgeHi: 0.7,
-    baitEdgeFloor: 0.35,
+    baitEdgeFloor: 1,
     // Stop baiting once the player has met this many shortlist chances in
     // the game (D31; Yadnyesh asked for 2-3). Guess, checked in sim bait.
     chancesPerGame: 3,

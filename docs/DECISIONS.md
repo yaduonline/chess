@@ -923,16 +923,28 @@ find the chance at all.
   chance·(1 − chance) is now also × (1 − exp(−rate · 3)), with rate = how
   often each pattern comes up a game in the stage-0 study (`learner.js`
   DEFAULTS.patternRate). A weak rare pattern still gets picked, just less
-  often. Result: SIM_RESULT_PLACEHOLDER
+  often. Over 96 sim games a strength (`tests/sim.js bait 96 --bait-on`, run
+  on Yadnyesh's Mac mini), distinct shortlist patterns met a game rose
+  1.16 → 1.65 at 800, 1.14 → 1.46 at 1200 and 1.10 → 1.40 at 1600; games
+  meeting none fell 28 → 5, 22 → 11 and 27 → 16; shortlist chances rose
+  from 1.6–2.3 to 2.4–4 a game; scores stayed 0.55–0.57 and the median
+  bait cost did not rise (101–220 cp).
 - *Chance model* (`web/chance.js`): logistic regression on 26 features of
   the position and its best move (pattern, rating, size, only-move gap,
   quiet or forcing, piece, distance, backward, material) learned from the
-  stage-0 chances, labelled by Stockfish. Held-out players: MODEL_RESULT_PLACEHOLDER
-- *Edge-weighted bait.* With the model loaded, a bait's pull (wBait) is
-  scaled by how close the player's predicted find chance is to their edge:
-  full at 30-70%, falling to 0.35 at 0% or 100% (`mentor.js` baitEdge*,
-  guesses). The player's overall strength is the rating input; their
-  per-pattern rating could refine it later.
+  stage-0 chances, labelled by Stockfish. On 60 held-out players its log
+  loss is 0.540, against 0.563 for pattern and rating alone and 0.592 for
+  the overall rate, calibrated within 2–4 points. Only 35% of real chances
+  are predicted 30–70%: most are easy (72% found).
+- *Edge-weighted bait: built, measured, switched off.* Scaling a bait's
+  pull by how close the predicted find chance is to 30–70% (floor 0.35 at
+  0 or 1) met fewer distinct patterns than reach alone (1.48 / 1.47 / 1.20)
+  and left find rates where they were (37% / 49% / 75% vs 32% / 50% / 72%):
+  most chances predict above 70%, so it mostly weakened the bait. Shipped
+  with `baitEdgeFloor` 1 (no scaling). The model still runs on each bait
+  check (`turn.js` puts the predicted find chance `p` on the chance), so a
+  later change can record it with key moments (D58) and test the model on
+  real players before it steers anything.
 _Alternatives:_ two-move bait planning (three plies of search per
 candidate, too slow for a phone at our 500 ms budget); rotating targets
 (already done: met patterns leave the wanted list). _Revisit_ when real

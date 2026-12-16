@@ -28,10 +28,13 @@
       if (!CH.model) assert.equal(CH.predict({ rating: 1 }), null);
     },
     'edge weight: 1 from 30% to 70%, floor at 0 and 1, 1 without a prediction': function () {
-      assert.equal(M.edgeWeight(0.5), 1); assert.equal(M.edgeWeight(0.3), 1); assert.equal(M.edgeWeight(0.7), 1);
-      assert.equal(M.edgeWeight(1), M.DEFAULTS.baitEdgeFloor); assert.equal(M.edgeWeight(0), M.DEFAULTS.baitEdgeFloor);
-      assert.ok(M.edgeWeight(0.9) < 1 && M.edgeWeight(0.9) > M.DEFAULTS.baitEdgeFloor);
-      assert.equal(M.edgeWeight(null), 1);
+      var o = { baitEdgeFloor: 0.35 };
+      assert.equal(M.edgeWeight(0.5, o), 1); assert.equal(M.edgeWeight(0.3, o), 1); assert.equal(M.edgeWeight(0.7, o), 1);
+      assert.equal(M.edgeWeight(1, o), 0.35); assert.equal(M.edgeWeight(0, o), 0.35);
+      assert.ok(M.edgeWeight(0.9, o) < 1 && M.edgeWeight(0.9, o) > 0.35);
+      assert.equal(M.edgeWeight(null, o), 1);
+      // Shipped off (D60): no scaling at any prediction.
+      assert.equal(M.edgeWeight(0.95), 1);
     },
     'reach: back rank is a rare shortlist pick, a loose piece a common one': function () {
       var prof = L.newProfile('t'), r = M.rng(3), on = { backrank: 0, hanging: 0 }, off = { backrank: 0, hanging: 0 }, i;

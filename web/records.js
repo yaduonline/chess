@@ -30,6 +30,8 @@
   'use strict';
   var L = typeof require !== 'undefined' ? require('./learner.js') : root.ChessLearner;
   var E = typeof require !== 'undefined' ? require('./engine.js') : root.ChessEngine;
+  // Optional: pages without the detectors (admin) skip the pattern re-check.
+  var C = typeof require !== 'undefined' ? require('./concepts.js') : root.ChessConcepts;
 
   var V = 1;
 
@@ -89,14 +91,18 @@
 
   // Squares each ply captured on ('d5'), or null: replayed from the moves,
   // so records made before D50 can be judged the same way as new ones.
+  // out.pos[i] is the position before ply i.
   function captureSquares(rec) {
-    if (!E || !rec.moves) return [];
-    var out = [], pos;
+    var out = [];
+    out.pos = [];
+    if (!E || !rec.moves) return out;
+    var pos;
     try {
       pos = E.fromFEN(rec.start || E.START_FEN);
       for (var i = 0; i < rec.moves.length; i++) {
         var m = E.fromUCI(pos, rec.moves[i]);
         if (!m) break;
+        out.pos.push(pos);
         out.push(m.captured ? rec.moves[i].slice(2, 4) : null);
         pos = E.play(pos, rec.moves[i]);
       }
@@ -110,7 +116,9 @@
   function counts(x, caps) {
     if (!L.realChance(x.best, x.best - (x.opp.gain || 0))) return false;
     var sq = caps[x.i - 1];
-    return !(sq && x.bu && x.bu.slice(2, 4) === sq);
+    if (sq && x.bu && x.bu.slice(2, 4) === sq) return false;
+    // The pattern still reads the same with today's detectors (2026-12-16).
+    return !C || !caps.pos || C.stillHolds(caps.pos[x.i], x.bu, x.opp.concept, x.best);
   }
 
   // Fold one record into a profile, exactly as game.js used to at the end
@@ -194,7 +202,7 @@
     return out.sort(byEnd);
   }
 
-  var api = { V: V, fromGame: fromGame, apply: apply, counts: counts, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy, whyAll: whyAll };
+  var api = { captureSquares: captureSquares, V: V, fromGame: fromGame, apply: apply, counts: counts, rebuild: rebuild, identityOf: identityOf, migrate: migrate, union: union, focusWhy: focusWhy, whyAll: whyAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessRecords = api;
 })(typeof window !== 'undefined' ? window : this);

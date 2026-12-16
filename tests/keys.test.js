@@ -115,6 +115,28 @@
       assert.equal(KY.line(KY.stats([])), 'No key moments yet.');
     },
 
+    'review: a coaching key moment is marked apart from the review highlights': function () {
+      var rec = { start: E.START_FEN, player: E.WHITE, moves: ['e2e4'],
+        plies: [{ i: 0, loss: 20, best: 900, bu: 'd2d4', opp: { concept: 'fork', found: false }, key: { concept: 'fork', kind: 'missed' } }] };
+      var m = RV.moments(rec)[0];
+      assert.ok(m.key && /^✦ Key moment: a fork$/.test(m.title), m.title);
+      delete rec.plies[0].key;
+      m = RV.moments(rec)[0];
+      assert.ok(!m.key && /^Missed: a fork/.test(m.title), m.title);
+    },
+
+    'old records: a pin that was already there is dropped from review and the profile': function () {
+      // Rd2-a2 slides along the rank it already pinned on (his game, 2026-12-16).
+      var start = '6k1/1p3ppp/4bn2/1P2N3/8/PrB2P1P/3rBKP1/2R5 b - - 0 30';
+      var rec = { v: 1, id: 'x', ended: 1, start: start, player: E.BLACK, moves: ['b3b2'], score: 0.5, result: '1/2-1/2', met: [],
+        plies: [{ i: 0, loss: 220, best: 269, of: 30, bu: 'd2a2', opp: { concept: 'pin', difficulty: 1100, found: false, gain: 200 } }] };
+      var mo = RV.moments(rec)[0];
+      assert.ok(!mo || mo.kind !== 'chance', JSON.stringify(mo));
+      var L = req ? require('../web/learner.js') : root.ChessLearner;
+      var p = R.apply(L.newProfile('t'), rec);
+      assert.ok(!(p.concepts || {}).pin, 'not counted: ' + JSON.stringify(p.concepts));
+    },
+
     'review: a missed chance with a good move says the move was good': function () {
       var rec = { start: E.START_FEN, player: E.WHITE, moves: ['e2e4'],
         plies: [{ i: 0, loss: 20, best: 900, bu: 'd2d4', opp: { concept: 'fork', found: false } }] };

@@ -78,7 +78,7 @@ function seed() {
     check(bent.every(function (n) { return n === 3; }), v.n + ': knight arrows bend at a right angle (' + bent.length + ' on screen)');
     var said = await page.textContent('#replayMsg');
     check(!/pawns/.test(said), v.n + ': material in points, not pawns');
-    check(/\(\d+\)/.test(await page.textContent('#mCount')) && (await page.getAttribute('#tabKey', 'aria-selected')) === 'true', v.n + ': opens on the Key moments tab, with a count');
+    check(/\(\d+\)/.test(await page.textContent('#mCount')) && (await page.getAttribute('#tabKey', 'aria-selected')) === 'true', v.n + ': opens on the Highlights tab, with a count');
     await page.click('#tabAll');
     await page.click('#rNext');
     check(/Move 13\. You played/.test(await page.textContent('#replayMsg')), v.n + ': All moves steps one move (' + await page.textContent('#replayMsg') + ')');

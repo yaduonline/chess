@@ -1022,3 +1022,45 @@ cue (he asked for the cue by that name, and it is the newer, rarer
 thing); rewrite old records (records are immutable, D28). _Revisit_ if
 other detectors show the same "already there" mistake (discovered
 attacks are the next candidate).
+
+**D64. Your games, and "what if" lines in game review (2026-12-16).**
+Yadnyesh asked for a way to go through all past games, and in review a
+"what if": play a different move and see how it would have gone, with the
+opponent's reply only shown, never played; the player makes it, or any
+other move.
+- *Your games:* a full page (menu → Your games, and "All your games" under
+  Your progress, which now lists only the last 5). Every game, newest
+  first: result and how it ended, opponent, date, length, colour, site for
+  imports, chances found; All / Played here / Imported when there are
+  imports; 40 at a time. Games left unfinished are listed when the player
+  made a move in them. A tap opens the review; Done comes back to the same
+  place in the list. `report.games()` builds the list (no DOM, tested).
+  Before, past games were reachable only from the 15 under Your progress.
+- *What if:* there is no button to enter it. Moving a piece on the review
+  board starts a line from the position in view (a one-time tip under the
+  move strip says so, until first used). The player moves for both sides.
+  When it is the other side's turn the engine's best reply is a green
+  arrow with "Guava's best reply is …; play it for Guava, or any other
+  move"; on the player's own turn nothing is suggested. Each move in the
+  line is rated like a game move (badge and colour), the eval bar follows,
+  the strip shows the line (dashed chips), the step buttons and arrow keys
+  move along it, a new move mid-line replaces what came after, and "Back to
+  game" (or Esc) returns to where the line left the game. Playing the
+  game's own move just steps on through the game. Lines are not saved.
+  Not in the review a key moment's Reveal opens during a game (D58): there
+  a line would let the engine judge moves from the position being played.
+- *Engine:* the line uses the in-play analysis budget (`analysisMs`,
+  1.5 s cap) rather than review's 4 s, since the player is waiting; the
+  game's own rating pass pauses while a line is open. No new tunables.
+- *Reply = engine's best, not Maia's likely move:* "how would it have
+  worked out" is best answered against the strongest reply (what a move
+  really allows), and it matches the eval bar beside it. Guava's real
+  replies were humanlike and steered, which cannot be replayed faithfully.
+_Alternatives:_ a "What if" button and mode (one more control on a full
+row at 360 px; moving a piece is what people try anyway, as on Lichess's
+analysis board); auto-playing the reply (he asked for it not to be);
+Maia's most likely reply (a second arrow would crowd the board; revisit if
+players ask "what would Guava have played"); saving lines in records
+(records are immutable, D28, and lines are exploration). _Revisit_ if
+players want saved lines or a human-reply arrow, or if long games make the
+list slow (then paginate the records read, not only the rows).

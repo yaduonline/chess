@@ -211,13 +211,15 @@ What the review shows
 
 - A summary of your moves by rating, so you can see at a glance how the game went.
 
+- What if: move any piece to try a different move and play the line on, for both sides. The other side's best reply is drawn as an arrow, never played for you, and the eval bar follows. Back to game returns.
+
 Explanations, not just numbers
 
 An engine score tells you that something went wrong. Guava tells you what: a piece left loose, a pin you walked into, a back rank with no escape square, a fork you missed. It names the pattern and the material at stake, in chess terms (a knight is 3 points, a rook 5), so you know what to look for next time.
 
 Past games too
 
-Every finished game is kept in your account. Open any of them from Your progress and review it again, on any of your devices.
+Every game is kept in your account. Your games, in the menu, lists them all, newest first, with the result and how many chances you found; tap one to review it again, on any of your devices.
 
 
 ### Is the game review really free?

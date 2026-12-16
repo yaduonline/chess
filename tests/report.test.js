@@ -107,6 +107,22 @@
       assert.ok(!/NaN|undefined/.test(svg), 'no NaN');
       assert.equal(Rep.chart(pts.slice(0, 1)), '');
       assert.ok(!/NaN/.test(Rep.chart([{ n: 1, value: 800, low: 800, high: 800 }, { n: 2, value: 800, low: 800, high: 800 }])), 'flat line');
+    },
+    'your games: every game newest first, unfinished ones the player moved in, imports apart': function () {
+      var a = record('p1', 1), b = record('p1', 2, { fork: true }), c = record('p1', 3), d = record('p1', 4), e = record('p2', 5);
+      c.abandoned = true; c.result = null; c.reason = 'abandoned'; c.score = null;
+      d.abandoned = true; d.moves = []; d.reason = 'abandoned';
+      b.result = '1-0'; b.score = 1; b.reason = 'checkmate';
+      a.external = { site: 'lichess', white: 'me', black: 'Magnus' };
+      var list = Rep.games({ id: 'p1' }, [a, b, c, d, e]);
+      assert.equal(list.map(function (g) { return g.id; }).join(' '), 'r3 r2 r1');
+      assert.equal(list[0].outcome, 'Unfinished'); assert.equal(list[0].how, '');
+      assert.equal(list[1].outcome, 'Won'); assert.equal(list[1].how, 'checkmate');
+      assert.equal(list[1].found, 1); assert.equal(list[1].missed, 0);
+      assert.equal(list[1].opponent, 'Guava'); assert.equal(list[2].opponent, 'Magnus');
+      assert.equal(list[2].site, 'lichess'); assert.equal(list[1].color, 'white'); assert.equal(list[1].moves, 20);
+      assert.equal(Rep.games({ id: 'p1' }, [a, b, c], 'imported').length, 1);
+      assert.equal(Rep.games({ id: 'p1' }, [a, b, c], 'here').length, 2);
     }
   };
 

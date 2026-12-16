@@ -46,9 +46,17 @@ no ratings to chase.
   step through moves; on Highlights, through the game's notable moves (chances, slips, costly moves). A coaching key moment (D58) is marked ✦ there. Keys: left/right a move,
   up/down a moment, Home/End first and last (highlight on the Highlights tab).
   A button fades only when it can't go further.
+- What if (D64): in review, move any piece to play your own line from that
+  position, for both sides. On the other side's turn its best reply is a
+  green arrow, never played for you; each move is rated and the eval bar
+  follows. The strip shows the line; steps and arrow keys move along it;
+  Back to game or Esc returns. With a board square focused, arrows and
+  Enter move pieces instead of stepping.
+- Your games (D64): menu → Your games, every past game newest first; a tap
+  opens its review and Done comes back to the list.
 
 ## Visual design
-- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Sound On/Off in the menu (D62). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Import your games (a full page), Players and account, How to play, Buy us a coffee (D57, only once the tip link is set, never in the apps), Theme.
+- Site theme tokens in the three-state shape; Theme in the menu: Auto (follows the device), Light, Dark (D40). Sound On/Off in the menu (D62). Text at the device's own size. No back link: the game stands alone. Full screen. Menu button top left: Your progress (a full page), Your games (a full page, D64), Import your games (a full page), Players and account, How to play, Buy us a coffee (D57, only once the tip link is set, never in the apps), Theme.
 - Board in muted sage and cream; pieces are the Celtic SVG set (Maurizio Monge, MIT) with a soft shadow for a slight 3D lift.
 
 ## Structure
@@ -60,8 +68,8 @@ no ratings to chase.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `keys.js`: key moments (D58): the alert, the honest outcome text, and the next-chance stats (no DOM).
 - `principles.js`: judges each player move on opening principles and defence (threats, walking into tactics) against the engine's scores, for the per-concept ratings (D34; no DOM).
-- `report.js`: the Your progress report card computed from game records: rating with a range, a graph of the level after each game, phase scores, patterns and principles, the brain's reasons, past games (D36, D55; no DOM).
-- `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows (D38; no DOM).
+- `report.js`: the Your progress report card computed from game records: rating with a range, a graph of the level after each game, phase scores, patterns and principles, the brain's reasons, past games, and the Your games list (D36, D55, D64; no DOM).
+- `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows, and what-if lines (D38, D64; no DOM).
 - `analysis.js`: move ratings for game review (brilliant to blunder, by the drop in winning chances) and the eval bar's numbers (D41; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM), and posts each game's anonymous technical log to /api/diag (D39).
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.

@@ -5,6 +5,7 @@
   var E = req ? require('../web/engine.js') : root.ChessEngine;
   var Rv = req ? require('../web/review.js') : root.ChessReview;
   var assert = req ? require('./assert.js') : root.assert;
+  var A = req ? require('../web/analysis.js') : root.ChessAnalysis;
 
   // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nd4?! 4.Nxe5? Qg5 5.Nxf7 Qxg2 6.Rf1 Qxe4+ ...
   var rec = {
@@ -74,6 +75,59 @@
       assert.ok(f[6].moment && f[6].arrows.length === 2);
       assert.equal(E.toFEN(f[6].pos).split(' ')[0], E.toFEN(Rv.positions(rec)[6]).split(' ')[0]);
       assert.ok(/Guava played Nd4/.test(f[6 - 0].msg) === false && /You played Bc4/.test(f[5].msg), f[5].msg);
+    },
+    'what if: a line from a reviewed position, either side moves, a new move drops the rest': function () {
+      var P = Rv.positions(rec), v = Rv.line(P[6]);   // White to move after 3...Nd4
+      assert.equal(Rv.extend(v, 'e1e2'), false, 'an illegal move is refused');
+      assert.ok(Rv.extend(v, 'f3d4'));   // White: 4.Nxd4
+      assert.ok(Rv.extend(v, 'e5d4'));   // Black too
+      assert.equal(v.i, 2); assert.equal(v.sans.join(' '), 'Nxd4 exd4');
+      v.i = 1;
+      assert.ok(Rv.extend(v, 'e5d4'), 'the same move keeps the line');
+      assert.equal(v.moves.length, 2);
+      v.i = 1;
+      assert.ok(Rv.extend(v, 'd8g5'));
+      assert.equal(v.sans.join(' '), 'Nxd4 Qg5', 'a different move replaces what came after');
+      assert.equal(v.P.length, 3);
+    },
+    'what if: engine views wanted, the move just played and the position in view first': function () {
+      var v = Rv.line(Rv.positions(rec)[6]);
+      assert.equal(JSON.stringify(Rv.needs(v)), JSON.stringify([{ j: 0, uci: null }]));
+      Rv.store(v, 0, null, { bu: 'f3d4', best: 50 });
+      assert.equal(Rv.needs(v).length, 0);
+      Rv.extend(v, 'f3d4');
+      assert.equal(JSON.stringify(Rv.needs(v)), JSON.stringify([{ j: 0, uci: 'f3d4' }, { j: 1, uci: null }]), 'the move needs its own score');
+      // A late answer for a move the line no longer has is dropped.
+      v.i = 0; Rv.extend(v, 'c4f7');
+      assert.equal(Rv.store(v, 0, 'f3d4', { bu: 'f3d4', best: 50, score: 50 }), false);
+      assert.ok(Rv.store(v, 0, 'c4f7', { bu: 'f3d4', best: 50, score: -250 }));
+    },
+    'what if: the other side\'s reply is shown, never played; your turn shows no answer': function () {
+      var v = Rv.line(Rv.positions(rec)[6]);
+      Rv.store(v, 0, null, { bu: 'f3d4', best: 50 });
+      Rv.extend(v, 'c4f7');   // 4.Bxf7+?
+      Rv.store(v, 0, 'c4f7', { bu: 'f3d4', best: 50, score: -250, second: 40, n: 4, sac: false });
+      var w = Rv.whatIf(v, rec, A);
+      assert.ok(/What if 4\. Bxf7\+ \(you\)\. Blunder\. Nxd4 was better\. Finding Guava's best reply/.test(w.msg), w.msg);
+      assert.equal(w.good, false); assert.ok(w.badge && w.badge.cls === 'blunder');
+      assert.equal(w.arrows, null);
+      Rv.store(v, 1, null, { bu: 'e8f7', best: 250 });
+      w = Rv.whatIf(v, rec, A);
+      assert.ok(/Guava's best reply is Kxf7 \(green arrow\)\. Play it for Guava, or any other move\./.test(w.msg), w.msg);
+      assert.equal(w.arrows.length, 1); assert.equal(w.arrows[0].kind, 'best');
+      assert.equal(v.P.length, 2, 'nothing was played for Guava');
+      Rv.extend(v, 'e8e7');   // the player answers for Black with another move
+      w = Rv.whatIf(v, rec, A);
+      assert.ok(/\(Guava\)\./.test(w.msg) && /Your move\.$/.test(w.msg), w.msg);
+      assert.equal(w.arrows, null, 'no arrow on your own turn');
+      v.i = 0;
+      assert.ok(/starts here/.test(Rv.whatIf(v, rec, A).msg));
+    },
+    'what if: a mate ends the line': function () {
+      var P = Rv.positions({ start: E.START_FEN, moves: ['f2f3', 'e7e5', 'g2g4'] }), v = Rv.line(P[3]);
+      Rv.extend(v, 'd8h4');
+      assert.ok(/Checkmate: Guava wins in this line\./.test(Rv.whatIf(v, rec, A).msg));
+      assert.equal(Rv.extend(v, 'a2a3'), false);
     },
     'older records without the engine move ask the analyser': function () {
       var old = JSON.parse(JSON.stringify(rec)); old.plies.forEach(function (x) { delete x.bu; });

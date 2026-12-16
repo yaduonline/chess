@@ -129,11 +129,15 @@ function flow(games) {
 
 // Same players, same seeds, bait on and off. Counts the player's chances
 // (turn.js opportunity) whose pattern was on the game's shortlist (D31).
+// SIM_OPTS='{"learner":{"shortlistSize":4},"mentor":{"wBait":4.5,"baitMs":3000}}'
+// overrides config for the bait sim only (D61 experiments).
+var SIM_OPTS = JSON.parse(process.env.SIM_OPTS || '{}');
+var BAIT_W = SIM_OPTS.mentor && SIM_OPTS.mentor.wBait != null ? SIM_OPTS.mentor.wBait : M.DEFAULTS.wBait;
 function bait(games) {
   games = games || 16;
   var C = require('../web/concepts.js');
   pick([800, 1200]).forEach(function (truth) {
-    (BAIT_ON_ONLY ? [M.DEFAULTS.wBait] : [0, M.DEFAULTS.wBait]).forEach(function (wBait) {
+    (BAIT_ON_ONLY ? [BAIT_W] : [0, BAIT_W]).forEach(function (wBait) {
       var baitLoss = [], oppMs = 0, oppMoves = 0;
       var rand = M.rng(truth * 13 + 5);
       var profile = L.newProfile('sim-' + truth);
@@ -141,7 +145,7 @@ function bait(games) {
       for (var g = 0; g < games; g++) {
         var playerWhite = g % 2 === 0;
         var oppStrength = L.opponentStrength(profile);
-        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet, process.env.SIM_REACH === '0' ? { reachGames: 0 } : null);
+        var list = L.shortlist(profile, C.CONCEPTS, rand, lastMet, Object.assign(process.env.SIM_REACH === '0' ? { reachGames: 0 } : {}, SIM_OPTS.learner));
         var met = [];
         var frustration = 0;
         var cruising = L.recentScore(profile) > profile.targetScore + 0.15;
@@ -150,7 +154,7 @@ function bait(games) {
           var want = met.length >= M.DEFAULTS.chancesPerGame ? null : list.filter(function (k) { return met.indexOf(k) < 0; });
           var t0 = Date.now();
           var r = M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored,
-            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want, process.env.SIM_EDGE === '0' ? null : { rating: profile.strength }) }, { wBait: wBait });
+            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want, process.env.SIM_EDGE === '0' ? null : { rating: profile.strength }) }, Object.assign({}, SIM_OPTS.mentor, { wBait: wBait }));
           oppMs += Date.now() - t0; oppMoves++;
           if (r.why === 'bait') {
             baitPicks++;

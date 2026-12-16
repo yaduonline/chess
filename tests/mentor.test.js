@@ -212,11 +212,11 @@
       assert.equal(T.baitFor(pos, []), null);
     },
 
-    'learner: a game is a pick of 3 patterns, not the whole catalogue (D50)': function () {
+    'learner: a game is a pick of 5 patterns, not the whole catalogue (D50, D61)': function () {
       var C = req ? require('../web/concepts.js') : root.ChessConcepts;
       var s = L.shortlist(L.newProfile('x'), C.CONCEPTS, M.rng(4), null);
-      assert.equal(s.length, 3);
-      assert.ok(Object.keys(C.CONCEPTS).length > 3);
+      assert.equal(s.length, 5);
+      assert.ok(Object.keys(C.CONCEPTS).length > 5);
     },
 
     'learner: unseen patterns start between strength and difficulty, so they differ (D50)': function () {

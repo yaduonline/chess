@@ -50,8 +50,12 @@
     return x;
   }
 
-  // Filled from tools/study/chance-fit.js output; null until trained.
-  var MODEL = null;
+  // tools/study/run-chance.sh on 2026-12-16: 268k training chances from
+  // 240 players, tested on 80k from 60 others. Held-out log loss 0.540
+  // (pattern + rating alone 0.563, overall rate 0.592); calibrated within
+  // 2-4 points (slightly high between 55% and 80%). Reference pattern for
+  // the c_ offsets is "hanging"; rating is (rating - 1200) / 200.
+  var MODEL = {"trained": "2026-12-16", "rows": 267963, "intercept": 2.2652, "coef": {"c_backrank": 0.196, "c_mate": -0.7706, "c_fork": -0.5017, "c_skewer": -0.6038, "c_pin": -0.4489, "c_discovered": -0.7672, "c_trade": -0.2477, "rating": 0.2965, "lgain": 0.2606, "gap": 0.159, "alts": -0.0063, "capture": 0.4907, "check": 0.0543, "quiet": -0.0892, "p_knight": 0.0434, "p_bishop": -0.1041, "p_rook": 0.182, "p_queen": 0.0078, "p_king": 0.3517, "dist": -0.5665, "backward": -0.2256, "legal": -1.7626, "inCheck": -1.3896, "takesLast": 0.586, "material": 0.5003}};
 
   function predict(x, model) {
     model = model || MODEL;

@@ -141,7 +141,8 @@
 
   function handle(q, maia) {
     // Game review (D41): the engine's view of one position, off the main thread.
-    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget('review'));
+    // A what-if line (D64) has the player waiting: the in-play time cap.
+    if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget(q.quick ? true : 'review'));
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };

@@ -109,7 +109,7 @@
     };
     flipped = store.game.player === E.BLACK;
     selected = -1; replay = null; busy = false; requestId++;
-    document.body.classList.remove('reviewing');
+    document.body.classList.remove('reviewing', 'whatif');
     $('replayBar').classList.remove('open');
     closeCards();
     rebuild(); save(); render();
@@ -328,7 +328,9 @@
     Object.keys(g).forEach(function (k) { part[k] = g[k]; });
     part.moves = g.moves.slice(0, i + 1); part.plies = g.plies.slice(0, i + 1); part.over = null;
     var rec = R.fromGame(part, profile().id, { id: 'key' + g.id + '-' + i });
-    openReview(rec, { at: i, done: function () { render(); } });
+    // No what-if lines here (D64): on a game still being played they would
+    // let the engine judge moves from the position now.
+    openReview(rec, { at: i, live: true, done: function () { render(); } });
   }
 
   function askOpponent(kind, playerUci, posBefore) {
@@ -637,10 +639,12 @@
       tab = key ? 'key' : 'all';
     } else if (at != null && marks.indexOf(at) >= 0) tab = 'key';
     closeCards();
+    selected = -1;
+    document.body.classList.remove('whatif');
     var P = window.ChessReview.positions(rec);
     var sans = rec.moves.map(function (u, k) { var m = P[k] && E.fromUCI(P[k], u); return m ? E.toSAN(P[k], m) : u; });
     replay = { frames: frames, i: Math.max(0, Math.min(frames.length - 1, at || 0)), marks: marks, done: opts.done || null, rec: rec,
-      tab: tab, P: P, sans: sans, an: analysisFor(rec, P) };
+      tab: tab, P: P, sans: sans, an: analysisFor(rec, P), live: !!opts.live };
     flipped = rec.player === E.BLACK;
     $('replayBar').classList.add('open');
     document.body.classList.add('reviewing');
@@ -651,24 +655,82 @@
 
   function closeReview() {
     var d = replay && replay.done;
-    replay = null;
+    replay = null; selected = -1;
     $('replayBar').classList.remove('open');
-    document.body.classList.remove('reviewing');
+    document.body.classList.remove('reviewing', 'whatif');
     flipped = store.game.player === E.BLACK;
     render();
     if (d) d();
   }
 
-  function stepTo(k) { if (!replay) return; replay.i = Math.max(0, Math.min(replay.frames.length - 1, k)); showFrame(); }
-  function navNow() { var onKey = replay.tab === 'key'; return window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, onKey); }
+  // In a what-if line (D64) the steps move along the line instead.
+  function stepTo(k) {
+    if (!replay) return;
+    selected = -1;
+    var v = replay.alt;
+    if (v) v.i = Math.max(0, Math.min(v.P.length - 1, k));
+    else replay.i = Math.max(0, Math.min(replay.frames.length - 1, k));
+    showFrame();
+    if (v) pumpWhatIf();
+  }
+  function stepBy(d) { if (replay) stepTo((replay.alt ? replay.alt.i : replay.i) + d); }
+  function navNow() {
+    if (replay.alt) return window.ChessReview.nav(replay.alt.i, replay.alt.P.length, [], false);
+    var onKey = replay.tab === 'key'; return window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, onKey);
+  }
   function stepMoment(dir) {
-    if (!replay || !replay.marks.length) return;
+    if (!replay || replay.alt || !replay.marks.length) return;
     var t = window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, true)[dir > 0 ? 'next' : 'prev'];
     if (t != null) stepTo(t);
   }
   // Each step button: first, prev, next, last, on the tab in view.
   function go(which) { if (!replay) return; var t = navNow()[which]; if (t != null) stepTo(t); }
   function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
+
+  // ---------- what if (D64) ----------
+  // A move on the review board starts the player's own line from the
+  // position in view. They move for both sides; the other side's best
+  // reply is only drawn as an arrow. "Back to game" returns to where the
+  // line left the game.
+  var WHATIF_KEY = 'guavachess.whatif';
+  function viewPos() { return replay.alt ? replay.alt.P[replay.alt.i] : replay.frames[replay.i].pos; }
+  function whatIfMove(m) {
+    if (!replay) return;
+    selected = -1;
+    var uci = E.toUCI(m), Rv = window.ChessReview;
+    // The move the game went on with: just step on through the game.
+    if (!replay.alt && uci === replay.rec.moves[replay.i]) { stepTo(replay.i + 1); return; }
+    if (!replay.alt) {
+      var v = Rv.line(replay.frames[replay.i].pos);
+      v.k = replay.i;
+      replay.alt = v;
+      document.body.classList.add('whatif');
+      try { localStorage.setItem(WHATIF_KEY, '1'); } catch (e) { /* private mode */ }
+    }
+    if (!Rv.extend(replay.alt, uci)) { render(); return; }
+    renderStrip(); showFrame(); pumpWhatIf();
+  }
+  function exitWhatIf() {
+    if (!replay || !replay.alt) return;
+    replay.i = replay.alt.k; replay.alt = null; selected = -1;
+    document.body.classList.remove('whatif');
+    renderStrip(); showFrame();
+    pumpAnalysis(replay.an);
+  }
+  // One engine view at a time, the position in view first (review.js needs).
+  function pumpWhatIf() {
+    var v = replay && replay.alt;
+    if (!v || v.running) return;
+    var q = window.ChessReview.needs(v)[0];
+    if (!q) return;
+    v.running = true;
+    runAnalysis({ kind: 'analyse', pos: v.P[q.j], uci: q.uci, quick: true, ctx: {} }, function (r) {
+      v.running = false;
+      if (!r || !replay || replay.alt !== v) return;
+      if (window.ChessReview.store(v, q.j, q.uci, r)) showFrame(true);
+      pumpWhatIf();
+    });
+  }
 
   // ---------- move ratings and the eval bar (D41) ----------
   // Every position of a reviewed game is scored once, in the worker, one
@@ -691,7 +753,7 @@
   // for the ratings (a.keep, D45).
   function pumpAnalysis(a) {
     if (!a || a.running || a.next >= a.P.length) return;
-    if (!a.keep && (!replay || replay.an !== a)) return;
+    if (!a.keep && (!replay || replay.an !== a || replay.alt)) return;   // a what-if line goes first (D64)
     var k = a.next;
     a.running = true;
     runAnalysis({ kind: 'analyse', pos: a.P[k], uci: a.rec.moves[k] || null, ctx: {} }, function (r) {
@@ -930,7 +992,7 @@
     // Evidence
     colB.appendChild(el('h3', null, 'Your games'));
     var gl = el('ul');
-    rep.evidence.slice(0, 15).forEach(function (ev) {
+    rep.evidence.slice(0, 5).forEach(function (ev) {
       var li = el('li'), t = el('div', 't');
       var d = new Date(ev.when);
       var x = ev.external, vs = x ? ' vs ' + (ev.record.player === E.WHITE ? x.black : x.white) : '';
@@ -949,6 +1011,9 @@
       gl.appendChild(li);
     });
     colB.appendChild(gl);
+    var all = el('button', 'btn', 'All your games (' + Rep.games(p, store.records).length + ')');
+    all.onclick = openGames;
+    colB.appendChild(all);
     if (rep.imported) imp.insertBefore(document.createTextNode(rep.imported + ' of these games came from other sites. '), ib);
     colB.appendChild(imp);
     body.appendChild(el('p', 'muted', 'How this works: every move you make is checked by the game\'s own engine on your device. Your level comes from how much each move gives away (the idea behind Regan and Haworth\'s "intrinsic ratings", 2011). Patterns and principles each get their own rating, like a player rating, from the chances you met. All of it is recomputed from your games, so it is the same on every device.'));
@@ -1003,6 +1068,76 @@
   }
   window.addEventListener('popstate', function () {
     if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
+  });
+
+  // ---------- your games (D64) ----------
+  // Every past game, newest first; a tap opens its review, and Done comes
+  // back here, to the same place in the list.
+  var gamesView = { filter: 'all', shown: 40, scroll: 0 };
+  function renderGames() {
+    var body = $('gamesBody'), p = profile(), Rv = Rep;
+    body.innerHTML = '';
+    var every = Rv.games(p, store.records), list = gamesView.filter === 'all' ? every : Rv.games(p, store.records, gamesView.filter);
+    if (!every.length) {
+      body.appendChild(el('p', 'muted', 'No games yet. Finish a game and it shows up here, ready to go through again.'));
+      return;
+    }
+    if (every.some(function (g) { return g.site; })) {
+      var f = el('div', 'segctl gfilter');
+      f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Which games');
+      [['all', 'All'], ['here', 'Played here'], ['imported', 'Imported']].forEach(function (o) {
+        var b = el('button', null, o[1]);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(gamesView.filter === o[0]));
+        b.onclick = function () { gamesView.filter = o[0]; gamesView.shown = 40; renderGames(); };
+        f.appendChild(b);
+      });
+      body.appendChild(f);
+    }
+    body.appendChild(el('p', 'muted', list.length + (list.length === 1 ? ' game' : ' games') + '. Tap one to go through it, and move any piece there to try your own line.'));
+    var ul = el('ul', 'glist'), year = new Date().getFullYear();
+    list.slice(0, gamesView.shown).forEach(function (g) {
+      var li = el('li'), b = el('button', 'g'), d = new Date(g.when);
+      b.type = 'button';
+      var res = el('span', 'res ' + (g.score === 1 ? 'won' : g.score === 0 ? 'lost' : ''), g.outcome);
+      if (g.how) res.appendChild(el('small', null, 'by ' + g.how));
+      var who = el('span', 'who');
+      who.appendChild(el('b', null, 'vs ' + g.opponent));
+      var bits = [d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() !== year ? 'numeric' : undefined }),
+        g.moves + (g.moves === 1 ? ' move' : ' moves'), 'you had ' + g.color];
+      if (g.site) bits.push(SITE[g.site] || 'imported');
+      if (g.found || g.missed) bits.push(g.found + ' of ' + (g.found + g.missed) + ' chances found');
+      who.appendChild(el('span', null, bits.join(' · ')));
+      b.appendChild(res); b.appendChild(who); b.appendChild(el('span', 'go', '›'));
+      b.setAttribute('aria-label', g.outcome + (g.how ? ' by ' + g.how : '') + ' vs ' + g.opponent + ', ' + bits.join(', ') + '. Review');
+      b.onclick = function () {
+        gamesView.scroll = $('gamesCard').querySelector('.box').scrollTop;
+        openReview(g.record, { at: 'key', done: function () { openGames(true); } });
+      };
+      li.appendChild(b); ul.appendChild(li);
+    });
+    body.appendChild(ul);
+    if (list.length > gamesView.shown) {
+      var more = el('button', 'btn', 'Show more (' + (list.length - gamesView.shown) + ' left)');
+      more.onclick = function () { var y = $('gamesCard').querySelector('.box').scrollTop; gamesView.shown += 40; renderGames(); $('gamesCard').querySelector('.box').scrollTop = y; };
+      body.appendChild(more);
+    }
+  }
+  function openGames(back) {
+    if (back !== true) gamesView = { filter: gamesView.filter, shown: 40, scroll: 0 };
+    // From Progress, this page takes its place in the history, so the back
+    // gesture returns to the game (a back() and a push here would race).
+    var fromPage = $('progressCard').classList.contains('open');
+    $('progressCard').classList.remove('open');
+    renderGames(); openCard('gamesCard');
+    $('gamesCard').querySelector('.box').scrollTop = back === true ? gamesView.scroll : 0;
+    try {
+      if (fromPage && history.state && history.state.progress) history.replaceState({ games: 1 }, '', '#games');
+      else if (!(history.state && history.state.games)) history.pushState({ games: 1 }, '', '#games');
+    } catch (e) { /* file:// in some browsers */ }
+  }
+  window.addEventListener('popstate', function () {
+    if ($('gamesCard').classList.contains('open') && !(history.state && history.state.games)) $('gamesCard').classList.remove('open');
   });
 
   // ---------- importing games from other sites (D51, import.js) ----------
@@ -1189,6 +1324,12 @@
   function frameView() {
     var f = replay.frames[replay.i], k = replay.i, rec = replay.rec, a = replay.an;
     var v = { msg: '', arrows: null, badge: null, cls: 'msg' };
+    if (replay.alt) {
+      var w = window.ChessReview.whatIf(replay.alt, rec, A);
+      v.msg = w.msg; v.arrows = w.arrows; v.badge = w.badge;
+      v.cls = 'msg whatif' + (w.good == null ? '' : ' moment ' + (w.good ? 'good' : 'bad'));
+      return v;
+    }
     if (replay.tab === 'key' && f.moment) {
       v.msg = f.msg; v.arrows = f.arrows; v.cls = 'msg moment ' + (f.moment.good ? 'good' : 'bad');
       return v;
@@ -1224,7 +1365,26 @@
     $('tabAll').setAttribute('aria-selected', String(replay.tab === 'all'));
     $('tabKey').setAttribute('aria-selected', String(replay.tab === 'key'));
     $('mCount').textContent = replay.marks.length ? '(' + replay.marks.length + ')' : '';
-    if (replay.tab === 'all') {
+    var v = replay.alt;
+    if (v) {
+      // The line: where it left the game, then its moves.
+      var b0 = document.createElement('button'), p0 = v.P[0];
+      b0.dataset.k = 0;
+      b0.className = 'from';
+      b0.textContent = 'From ' + moveLabel(p0);
+      b0.setAttribute('aria-label', 'Start of your line, move ' + moveLabel(p0));
+      b0.onclick = function () { stepTo(0); };
+      strip.appendChild(b0);
+      v.sans.forEach(function (san, j) {
+        var b = document.createElement('button'), p = v.P[j];
+        b.dataset.k = j + 1;
+        b.className = 'alt';
+        if (p.turn === E.WHITE || j === 0) b.appendChild(el('span', 'no', p.fullmove + (p.turn === E.WHITE ? '.' : '…')));
+        b.appendChild(document.createTextNode(san));
+        b.onclick = function () { stepTo(j + 1); };
+        strip.appendChild(b);
+      });
+    } else if (replay.tab === 'all') {
       replay.sans.forEach(function (san, k) {
         var b = document.createElement('button');
         b.dataset.k = k + 1;
@@ -1249,7 +1409,7 @@
   }
   // Put move k's rating badge on its chip in the All moves strip.
   function updateChip(k) {
-    if (!replay || replay.tab !== 'all') return;
+    if (!replay || replay.tab !== 'all' || replay.alt) return;
     var b = $('rStrip').querySelector('button[data-k="' + (k + 1) + '"]'), c = classOf(k);
     if (!b || !c || b.querySelector('.cls')) return;
     var badge = el('span', 'cls ' + c, A.CLASSES[c].sym);
@@ -1259,11 +1419,11 @@
   }
 
   function renderEvalBar() {
-    var a = replay.an, e = a.list[replay.i], bar = $('evalBar');
+    var a = replay.an, v = replay.alt, e = v ? v.list[v.i] : a.list[replay.i], bar = $('evalBar');
     var b = $('board');
     if (b.offsetHeight) bar.style.height = b.offsetHeight + 'px';
     bar.classList.toggle('flip', flipped);
-    var cp = e ? A.evalWhite(e, replay.P[replay.i]) : null;
+    var cp = e ? A.evalWhite(e, viewPos()) : null;
     if (cp == null) { $('evalNum').textContent = ''; return; }
     var w = A.winPct(cp);
     $('evalFill').style.height = w.toFixed(1) + '%';
@@ -1283,6 +1443,9 @@
     replay.view = v;
     $('replayMsg').textContent = v.msg;
     $('replayMsg').className = v.cls;
+    // Until the player first tries a line of their own, say they can (D64).
+    var tried = true; try { tried = !!localStorage.getItem(WHATIF_KEY); } catch (e) { /* private mode */ }
+    $('rHint').hidden = tried || !!replay.alt || replay.live;
     var onKey = replay.tab === 'key' && replay.marks.length, n = navNow();
     $('rFirst').disabled = n.first == null; $('rPrev').disabled = n.prev == null;
     $('rNext').disabled = n.next == null; $('rLast').disabled = n.last == null;
@@ -1292,7 +1455,7 @@
     $('rLast').setAttribute('aria-label', onKey ? 'Last moment' : 'Last move');
     var strip = $('rStrip'), on = strip.querySelector('button.on');
     if (on) on.classList.remove('on');
-    var cur = strip.querySelector('button[data-k="' + replay.i + '"]');
+    var cur = strip.querySelector('button[data-k="' + (replay.alt ? replay.alt.i : replay.i) + '"]');
     if (cur) {
       cur.classList.add('on');
       if (!soft) {
@@ -1349,10 +1512,11 @@
 
   function render() {
     var g = store.game;
-    var view = replay ? replay.frames[replay.i].pos : pos;
+    var view = replay ? viewPos() : pos;
     var last = replay ? replay.frames[replay.i].last : lastMove();
+    if (replay && replay.alt) last = replay.alt.i ? E.fromUCI(replay.alt.P[replay.alt.i - 1], replay.alt.moves[replay.alt.i - 1]) : replay.frames[replay.alt.k].last;
     var targets = {};
-    if (!replay && selected >= 0) {
+    if (selected >= 0) {
       E.legalMoves(view).forEach(function (m) { if (m.from === selected) targets[m.to] = m.captured ? 'cap' : 'q'; });
     }
     var checkSq = E.inCheck(view) ? view.kings[view.turn ? 1 : 0] : -1;
@@ -1382,7 +1546,7 @@
     $('profileName').textContent = profile().name;
     $('profileAv').textContent = (profile().name || '?').trim().charAt(0).toUpperCase() || '?';
     var status = '';
-    if (replay) status = 'Review';
+    if (replay) status = replay.alt ? 'What if' : 'Review';
     else if (g.over) status = g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
@@ -1479,26 +1643,31 @@
 
   var drag = null; // { from, x, y, ghost, moved }
 
+  // The board takes moves in the game, on the player's turn; in a review,
+  // for whichever side is to move in the position in view (what if, D64).
+  function inputPos() { return replay ? viewPos() : pos; }
   function canMoveNow() {
+    if (replay) return !replay.live && !E.status(viewPos()).over;
     var g = store.game;
-    return !replay && !busy && !g.over && pos.turn === g.player;
+    return !busy && !g.over && pos.turn === g.player;
   }
 
-  function movesFrom(sq) { return E.legalMoves(pos).filter(function (m) { return m.from === sq; }); }
+  function movesFrom(sq) { return E.legalMoves(inputPos()).filter(function (m) { return m.from === sq; }); }
+  function commitMove(m) { if (replay) whatIfMove(m); else playerMove(m); }
 
   function tryMove(from, to) {
     var ms = movesFrom(from).filter(function (m) { return m.to === to; });
     if (!ms.length) return false;
     if (ms.length > 1) { askPromotion(ms); return true; }
-    playerMove(ms[0]);
+    commitMove(ms[0]);
     return true;
   }
 
   function tapSquare(sq) {
     if (!canMoveNow()) return;
-    var p = pos.board[sq];
+    var at = inputPos(), p = at.board[sq];
     if (selected >= 0 && selected !== sq && tryMove(selected, sq)) return;
-    if (p && (p & 8) === store.game.player && movesFrom(sq).length) selected = selected === sq ? -1 : sq;
+    if (p && (p & 8) === at.turn && movesFrom(sq).length) selected = selected === sq ? -1 : sq;
     else selected = -1;
     render();
   }
@@ -1509,10 +1678,10 @@
     var sq = sqAt(+el.dataset.i);
     cursor = sq;
     if (!canMoveNow()) return;
-    var p = pos.board[sq];
+    var at = inputPos(), p = at.board[sq];
     var wasSelected = selected;
     tapSquare(sq);
-    if (p && (p & 8) === store.game.player && selected === sq) {
+    if (p && (p & 8) === at.turn && selected === sq) {
       drag = { from: sq, x: e.clientX, y: e.clientY, ghost: null, wasSelected: wasSelected === sq };
       boardEl.setPointerCapture(e.pointerId);
     }
@@ -1527,7 +1696,7 @@
       g.className = 'pc ghost';
       g.alt = '';
       g.draggable = false;
-      g.src = pieceSrc(pos.board[drag.from]);
+      g.src = pieceSrc(inputPos().board[drag.from]);
       g.style.width = g.style.height = (from.getBoundingClientRect().width * 1.08) + 'px';
       document.body.appendChild(g);
       drag.ghost = g;
@@ -1559,8 +1728,8 @@
       var m = moves.filter(function (x) { return x.promo === t; })[0];
       var b = document.createElement('button');
       b.setAttribute('aria-label', NAMES[t]);
-      b.innerHTML = pieceHTML(t | (store.game.player ? 8 : 0));
-      b.onclick = function () { closeCards(); playerMove(m); };
+      b.innerHTML = pieceHTML(t | (inputPos().turn ? 8 : 0));
+      b.onclick = function () { closeCards(); commitMove(m); };
       box.appendChild(b);
     });
     openCard('promoCard');
@@ -1572,7 +1741,7 @@
     if (e.key === 'Escape') {
       if (open && open.id === 'shareCard') { closeShare(); return; }
       if (open && open.id !== 'endCard') { closeCards(); return; }
-      if (replay && !open) { closeReview(); return; }
+      if (replay && !open) { if (replay.alt) exitWhatIf(); else closeReview(); return; }
       selected = -1; render(); return;
     }
     if (open || e.target.tagName === 'INPUT') return;
@@ -1581,14 +1750,16 @@
     if (k === 'f' || k === 'F') { flipped = !flipped; render(); return; }
     if (k === 'n' || k === 'N') { confirmNew(); return; }
     if (k === '?' || k === 'h' || k === 'H') { openCard('helpCard'); return; }
-    if (replay) {
-      if (k === 'ArrowLeft') stepTo(replay.i - 1);
-      if (k === 'ArrowRight') stepTo(replay.i + 1);
+    // On a focused square of the review board, the keys move pieces (what
+    // if, D64); elsewhere they step through the game.
+    var onBoard = e.target && e.target.classList && e.target.classList.contains('sq');
+    if (replay && !onBoard) {
+      if (k === 'ArrowLeft') stepBy(-1);
+      if (k === 'ArrowRight') stepBy(1);
       if (k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); stepMoment(-1); }
       if (k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); stepMoment(1); }
       if (k === 'Home') { e.preventDefault(); go('first'); }
       if (k === 'End') { e.preventDefault(); go('last'); }
-      if (k === 'Escape') closeReview();
       return;
     }
     var dir = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
@@ -1616,9 +1787,9 @@
     if (box) box.scrollTop = 0;
   }
   function closeCards() {
-    var wasPage = $('progressCard').classList.contains('open');
+    var wasPage = $('progressCard').classList.contains('open') || $('gamesCard').classList.contains('open');
     Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { if (c.id !== 'welcomeCard') c.classList.remove('open'); });
-    if (wasPage && history.state && history.state.progress) history.back();
+    if (wasPage && history.state && (history.state.progress || history.state.games)) history.back();
   }
 
   var newArmed = 0;
@@ -1668,7 +1839,7 @@
     diag('remote', { n: store.game.moves.length });
     requestId++; busy = false; selected = -1; replay = null;
     $('replayBar').classList.remove('open');
-    document.body.classList.remove('reviewing');
+    document.body.classList.remove('reviewing', 'whatif');
     closeCards();
     rebuild();
     flipped = store.game.player === E.BLACK;
@@ -1940,6 +2111,8 @@
   $('menuBtn').onclick = function () { renderTheme(); renderSound(); openCard('menuCard'); };
   $('closeMenu').onclick = closeCards;
   $('mProgress').onclick = openProgress;
+  $('mGames').onclick = openGames;
+  $('closeGames').onclick = closeCards;
   $('mPlayers').onclick = function () { renderAccount(); openCard('profileCard'); };
   $('mHelp').onclick = function () { openCard('helpCard'); };
   // Sound (D62): a soft chime when a key moment appears and when you find
@@ -2014,6 +2187,7 @@
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;
   $('rDone').onclick = closeReview;
+  $('rBack').onclick = exitWhatIf;
   $('tabAll').onclick = function () { setTab('all'); };
   $('rFlip').onclick = function () { flipped = !flipped; render(); if (replay) renderEvalBar(); };
   $('tabKey').onclick = function () { setTab('key'); };
@@ -2104,5 +2278,6 @@
     else { syncing = false; syncNow(true); }
   });
   if (location.hash === '#rules') openCard('helpCard');
+  else if (location.hash === '#games') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openGames(); }
   else if (location.hash === '#progress') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openProgress(); }
 })();

@@ -11,6 +11,17 @@
  *
  * `analyse(pos)` returns the engine's best move as uci when an older record
  * did not keep it (records keep `bu` since D38).
+ *
+ * What if (D64): from any position of the review the player can play their
+ * own line, moving for both sides. The other side's reply is only shown
+ * (an arrow), never played for them.
+ *   line(pos)            → { P, moves, sans, list, i }  a new line from pos
+ *   extend(v, uci)       → true if legal: plays it at v.i, dropping any
+ *                          moves after v.i, and moves v.i on
+ *   needs(v)             → [{ j, uci }] engine views still wanted, in order;
+ *                          list[j] = analysis.ply(P[j], uci) tagged .for
+ *   store(v, j, uci, r)  → keeps a result if it still fits the line
+ *   whatIf(v, rec, A)    → { msg, arrows, badge, good } for position v.i
  */
 (function (root) {
   'use strict';
@@ -166,7 +177,82 @@
     return { first: i === 0 ? null : 0, prev: i > 0 ? i - 1 : null, next: i < last ? i + 1 : null, last: i === last ? null : last };
   }
 
-  var api = { nav: nav, moments: moments, frames: frames, positions: positions, worth: worth, MISTAKE: MISTAKE };
+
+  // ---------- what if (D64) ----------
+
+  function line(pos) { return { P: [pos], moves: [], sans: [], list: [], i: 0 }; }
+
+  function extend(v, uci) {
+    var at = v.P[v.i], m = at && E.fromUCI(at, uci);
+    if (!m || E.status(at).over) return false;
+    uci = E.toUCI(m);
+    if (v.moves[v.i] !== uci) {
+      v.P.length = v.i + 1; v.moves.length = v.i; v.sans.length = v.i; v.list.length = v.i + 1;
+      v.moves.push(uci); v.sans.push(E.toSAN(at, m)); v.P.push(E.play(at, uci));
+    }
+    v.i++;
+    return true;
+  }
+
+  // The view of each position, and of each move played from it (its
+  // rating needs that move's own score). The position in view comes first.
+  function needs(v) {
+    var out = [], order = [v.i];
+    for (var j = 0; j < v.P.length; j++) if (j !== v.i) order.push(j);
+    order.forEach(function (j) {
+      var want = v.moves[j] || null, e = v.list[j];
+      if (!e || (want && e.for !== want)) out.push({ j: j, uci: want });
+    });
+    // A move's rating also needs the view of the position before it.
+    if (v.i > 0) {
+      var k = v.i - 1, w = v.moves[k], e0 = v.list[k];
+      if (!e0 || e0.for !== w) out.unshift({ j: k, uci: w });
+      out = out.filter(function (q, n) { return n === 0 || q.j !== k; });
+    }
+    return out;
+  }
+
+  function store(v, j, uci, r) {
+    if (!r || j >= v.P.length) return false;
+    var want = v.moves[j] || null, e = v.list[j];
+    if (want !== uci && e) return false;   // the line changed while it ran
+    r.for = uci;
+    v.list[j] = r;
+    return true;
+  }
+
+  function whatIf(v, rec, A) {
+    var who = them(rec), you = rec.player, pos = v.P[v.i], out = { msg: '', arrows: null, badge: null, good: null };
+    if (!v.i) {
+      out.msg = 'Your own line starts here. Move a piece, for either side, to try something else.';
+      return out;
+    }
+    var prev = v.P[v.i - 1], uci = v.moves[v.i - 1], mine = prev.turn === you;
+    var msg = 'What if ' + moveLabel(prev) + ' ' + v.sans[v.i - 1] + ' (' + (mine ? 'you' : who) + ').';
+    var e = v.list[v.i - 1];
+    var c = A && e && e.for === uci ? A.classify(v.list, v.i - 1) : null;
+    if (c) {
+      var info = A.CLASSES[c], m = E.fromUCI(prev, uci);
+      msg += ' ' + info.name + '.';
+      if (m) out.badge = { sq: m.to, cls: c, sym: info.sym };
+      out.good = info.good;
+      if (!info.good && e.bu && e.bu !== uci) msg += ' ' + san(prev, e.bu) + ' was better.';
+    }
+    var st = E.status(pos);
+    if (st.over) {
+      msg += st.reason === 'checkmate' ? ' Checkmate: ' + (mine ? 'you win' : who + ' wins') + ' in this line.' : ' A draw in this line.';
+    } else if (pos.turn !== you) {
+      var r = v.list[v.i];
+      if (r && r.bu) {
+        msg += ' ' + who + '\'s best reply is ' + san(pos, r.bu) + ' (green arrow). Play it for ' + (rec.external ? 'them' : 'Guava') + ', or any other move.';
+        out.arrows = [arrow(pos, r.bu, 'best')].filter(Boolean);
+      } else msg += ' Finding ' + who + '\'s best reply…';
+    } else msg += ' Your move.';
+    out.msg = msg;
+    return out;
+  }
+
+  var api = { line: line, extend: extend, needs: needs, store: store, whatIf: whatIf, nav: nav, moments: moments, frames: frames, positions: positions, worth: worth, MISTAKE: MISTAKE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReview = api;
 })(typeof self !== 'undefined' ? self : this);

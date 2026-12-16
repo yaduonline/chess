@@ -18,6 +18,9 @@
  *   }
  *   history(profile, records, opts) → [{ n, id, when, value, low, high }]
  *     the level after each game, for the graph (D55)
+ *   games(profile, records, filter) → [{ id, when, score, outcome, how,
+ *     opponent, color, moves, site, found, missed, record }] newest first,
+ *     every game the player can open again (D64); filter 'here' | 'imported'
  *
  * Methods (cited, as D30 asks):
  * - Rating from accuracy: average centipawn loss of the player's moves
@@ -306,9 +309,36 @@
     });
   }
 
+
+  // Every past game, newest first, for the Your games page (D64). Unfinished
+  // games are kept when the player made a move, so a game left for a new one
+  // can still be gone through; a game with no move of theirs is left out.
+  var HOW = { checkmate: 'checkmate', resign: 'resignation', stalemate: 'stalemate', insufficient: 'too little material',
+    fifty: 'the 50-move rule', repetition: 'repetition', timeout: 'time', abandoned: '' };
+  function games(profile, records, filter) {
+    return (records || []).filter(function (r) {
+      if (r.profile !== profile.id || !r.moves || r.moves.length < 1) return false;
+      if (filter === 'here' && r.external) return false;
+      if (filter === 'imported' && !r.external) return false;
+      if (r.abandoned) return r.moves.length > (r.player === 0 ? 0 : 1);
+      return true;
+    }).sort(function (a, b) { return b.ended - a.ended; }).map(function (rec) {
+      var x = rec.external, found = 0, missed = 0;
+      (rec.plies || []).forEach(function (p) { if (p.opp) { if (p.opp.found) found++; else missed++; } });
+      var outcome = rec.abandoned ? 'Unfinished' : rec.score === 1 ? 'Won' : rec.score === 0 ? 'Lost' : rec.score === 0.5 ? 'Draw' : 'Played';
+      return {
+        id: rec.id, when: rec.ended, score: rec.abandoned ? null : rec.score, outcome: outcome,
+        how: HOW[rec.reason] != null ? HOW[rec.reason] : (rec.reason || ''),
+        opponent: x ? ((rec.player === 0 ? x.black : x.white) || 'Opponent') : 'Guava',
+        color: rec.player === 0 ? 'white' : 'black', moves: Math.ceil(rec.moves.length / 2),
+        site: x ? x.site || 'imported' : null, found: found, missed: missed, record: rec
+      };
+    });
+  }
+
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  var api = { build: build, history: history, chart: chart, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
+  var api = { build: build, history: history, games: games, chart: chart, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReport = api;
 })(typeof self !== 'undefined' ? self : this);

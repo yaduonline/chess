@@ -96,6 +96,9 @@ async function run(browser, base, label, ctxOpts, scheme) {
   var arrows = await page.evaluate(function () { return document.querySelectorAll('#board .arrows .arrow').length; });
   check(arrows >= 1, label + ': reveal draws the idea on the board');
   await page.screenshot({ path: OUT + '/' + label + '-4-reveal.png' });
+  // No what-if lines on a game still being played (D64).
+  await page.evaluate(function () { var sqs = document.querySelectorAll('#board .sq'); for (var i = 0; i < sqs.length; i++) if (/ (white|black) /.test(sqs[i].getAttribute('aria-label') || '')) { sqs[i].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } });
+  check(!(await page.evaluate(function () { return document.body.classList.contains('whatif') || !!document.querySelector('#board .sq.sel') || !document.getElementById('rHint').hidden; })), label + ': the reveal review takes no moves');
   await page.click('#rDone');
   await page.waitForFunction(function () { return !document.body.classList.contains('reviewing'); });
   var back = await line();

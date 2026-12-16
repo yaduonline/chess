@@ -55,6 +55,8 @@ function graphBase() {
         'Import your Lichess and Chess.com games so it learns from them too',
         'Free game review: every move rated from brilliant to blunder',
         'Best-move arrows, eval bar and the game\'s highlights explained in plain words',
+        'What if: try your own move in any reviewed position and play the line on',
+        'Your games: every past game in one list, a tap from its review',
         'Progress report with an estimated rating and a range',
         'Opening, middlegame and endgame scores',
         'Take back moves',
@@ -248,11 +250,12 @@ var PAGES = [
       '<li><b>An eval bar</b> showing who is better at every point of the game.</li>',
       '<li><b>Highlights:</b> the few moves that turned the game, with a sentence on what happened, saying which pattern was there, what it would have won, and the move that did it.</li>',
       '<li><b>A summary</b> of your moves by rating, so you can see at a glance how the game went.</li>',
+      '<li><b>What if:</b> move any piece to try a different move and play the line on, for both sides. The other side\'s best reply is drawn as an arrow, never played for you, and the eval bar follows. Back to game returns.</li>',
       '</ul>',
       '<h2>Explanations, not just numbers</h2>',
       '<p>An engine score tells you that something went wrong. Guava tells you what: a piece left loose, a pin you walked into, a back rank with no escape square, a fork you missed. It names the pattern and the material at stake, in chess terms (a knight is 3 points, a rook 5), so you know what to look for next time.</p>',
       '<h2>Past games too</h2>',
-      '<p>Every finished game is kept in your account. Open any of them from Your progress and review it again, on any of your devices.</p>',
+      '<p>Every game is kept in your account. Your games, in the menu, lists them all, newest first, with the result and how many chances you found; tap one to review it again, on any of your devices.</p>',
       '<h2>Questions</h2>'
     ],
     faq: [

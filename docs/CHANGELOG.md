@@ -57,3 +57,4 @@
 - 2026-12-16: louder key moments (D62): the alert is a filled banner, the board glows with an accent ring, and a soft chime plays when it appears and when you find it. Sound On/Off in the menu.
 - 2026-12-16: a pin that was already on the board is no longer called a missed chance, in new games and old ones (D63). Game review's "Key moments" tab is now "Highlights"; moves that were coaching key moments are marked ✦ there.
 - 2026-12-16: a discovered attack in the review now names the piece that was uncovered and what it hits, with a red arrow along the opened line.
+- 2026-12-16: Your games (D64): menu → Your games lists every past game, newest first, with the result, opponent, length and chances found; tap one to review it. Game review gets "what if": move any piece to play your own line for both sides, with the other side's best reply shown as an arrow (never played for you), every move rated, the eval bar following, and Back to game.

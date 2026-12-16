@@ -974,3 +974,29 @@ little gain).
 _Revisit_ when more than ~10 patterns are live (5 of 8 is most of the
 catalogue; with more, recheck focus), or if real records show find rates
 dropping.
+
+**D62. A louder key moment: a filled banner, a ring on the board, and a
+soft chime (amends D58).** Yadnyesh, 2026-12-16, after D61: make the
+key-moment alert more visible and add an audible cue. The D58 alert sat in
+the muted plan line and was easy to miss.
+- *Seen:* the line becomes a filled accent banner with a ✦ and pulses
+  twice (no pulse with reduced motion); the board gets an accent ring
+  (and glow where `color-mix` works); the status reads "Your move · key
+  moment". All theme tokens, so Light, Dark and Auto follow. The ring goes
+  as soon as the move is made.
+- *Heard:* a soft rising two-note sine chime (E5, B5) when the alert
+  appears, a brighter three-note rise (G5, B5, E6) when the player finds
+  it. Made with Web Audio in game.js: no sound files, nothing leaves the
+  device. Quiet (peak gain 0.14), short (under 1.2 s). Browsers play sound
+  only after a tap or key press; the game unlocks audio on the first one,
+  which always comes before a key moment. In the iOS app the ring/silent
+  switch mutes it, as people expect; the app also gives a haptic (D58).
+- *Control:* Menu → Sound On/Off, on by default (he asked for a cue);
+  the choice is kept on the device (`guavachess.sound`), and turning it on
+  plays the chime once so the player knows what it sounds like. Only these
+  two chimes exist, so "Sound" covers everything there is.
+_Alternatives:_ a sound file (needs an asset and licence, gains nothing
+over two sine notes); off by default (he asked for a cue, and an
+opt-in cue is one few would find); a full-screen flash (too loud for a
+calm game). _Revisit_ if players turn sound off often (logs can't tell;
+ask), or if move sounds are wanted too (then Sound gets levels).

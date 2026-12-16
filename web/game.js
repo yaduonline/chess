@@ -273,7 +273,7 @@
     var o = Keys.outcome(r.opportunity || null, r.quality, { retry: retry });
     last.key = { concept: prev.key, kind: o.kind, text: o.text, reveal: o.reveal, revealed: false, retry: retry };
     diag('key', { k: o.kind });
-    if (o.kind === 'found') haptic('found');
+    if (o.kind === 'found') { haptic('found'); chime('found'); }
   }
   // What the line under the board shows: the alert, the outcome of the last
   // key move, or null.
@@ -301,6 +301,7 @@
     }
     if (k.alert) {
       line.className = 'plan key alert';
+      line.appendChild(el('span', 'kicon', '✦'));
       line.appendChild(el('b', null, k.alert.title + '. '));
       line.appendChild(document.createTextNode(k.alert.text));
       return;
@@ -359,6 +360,7 @@
           g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined });
           pos = E.play(pos, r.opp.uci);
           haptic(r.opp.key ? 'key' : 'move');
+          if (r.opp.key) chime('key');
         }
         afterMove();
       }, wait);
@@ -1384,6 +1386,10 @@
     else if (g.over) status = g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
+    // A key moment (D58, D62): the board wears an accent ring until the move.
+    var keyed = !!(keyState(g) || {}).alert;
+    boardEl.classList.toggle('keyed', keyed);
+    if (keyed && !E.inCheck(pos)) status = 'Your move · key moment';
     $('status').textContent = status;
     // The plan (D52): which patterns this game steers toward, while it is on;
     // at a key moment, the alert or how the key move went (D58).
@@ -1931,11 +1937,51 @@
   $('closeProfiles').onclick = closeCards;
   // Menu (top left, where most games keep it): progress, players, how to
   // play, theme.
-  $('menuBtn').onclick = function () { renderTheme(); openCard('menuCard'); };
+  $('menuBtn').onclick = function () { renderTheme(); renderSound(); openCard('menuCard'); };
   $('closeMenu').onclick = closeCards;
   $('mProgress').onclick = openProgress;
   $('mPlayers').onclick = function () { renderAccount(); openCard('profileCard'); };
   $('mHelp').onclick = function () { openCard('helpCard'); };
+  // Sound (D62): a soft chime when a key moment appears and when you find
+  // it. Made with Web Audio (no files); on by default, off in the menu.
+  // Browsers only allow sound after a tap or key press, which every game
+  // has before its first key moment.
+  var SOUND_KEY = 'guavachess.sound', audio = null;
+  function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; } }
+  function audioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audio) { try { audio = new AC(); } catch (e) { audio = null; } }
+    if (audio && audio.state === 'suspended') { try { audio.resume(); } catch (e) { /* no sound */ } }
+    return audio;
+  }
+  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { if (soundOn()) audioCtx(); }, { capture: true, passive: true }); });
+  // Notes (Hz) and gaps (s): a calm rising pair for "look", a bright
+  // three-note rise for "found". Quiet (peak 0.14), bell-like decay.
+  var CHIMES = { key: [[659.25, 0], [987.77, 0.16]], found: [[783.99, 0], [987.77, 0.12], [1318.5, 0.24]] };
+  function chime(kind) {
+    if (!soundOn() || !CHIMES[kind]) return;
+    var ac = audioCtx();
+    if (!ac || ac.state !== 'running') return;
+    var t0 = ac.currentTime + 0.02;
+    CHIMES[kind].forEach(function (n) {
+      var o = ac.createOscillator(), g = ac.createGain(), t = t0 + n[1];
+      o.type = 'sine'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.14, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + 0.95);
+    });
+    if (window.__chimes) window.__chimes.push(kind);   // QA hook (tools/qa-keys.js)
+  }
+  function renderSound() {
+    var on = soundOn();
+    $('sndOn').setAttribute('aria-pressed', String(on)); $('sndOff').setAttribute('aria-pressed', String(!on));
+  }
+  $('sndOn').onclick = function () { try { localStorage.removeItem(SOUND_KEY); } catch (e) { /* storage off */ } renderSound(); chime('key'); };
+  $('sndOff').onclick = function () { try { localStorage.setItem(SOUND_KEY, 'off'); } catch (e) { /* storage off */ } renderSound(); };
+
   // Theme (D40): Auto follows the device (light, dark, or switching at
   // sunset, as the player set it there); Light or Dark stays put. theme.js
   // applies the saved choice before first paint.

@@ -16,10 +16,12 @@ no ratings to chase.
 
 ## The opponent
 - Plays human-like moves at a strength set from how well you have been
-  playing, not from wins and losses. From the tenth ply on, "human-like"
-  means Maia-2 (MIT), a model of what people at each rating play, running
-  on the device; before that, and whenever the model isn't loaded, a
-  search-based prior plays.
+  playing, not from wins and losses. It opens from a book of how often
+  people at its strength play each move (`book.js`, counted from public
+  Lichess games, CC0; D66), with their variety. From the tenth ply on, or
+  as soon as the game leaves the book, "human-like" means Maia-2 (MIT), a
+  model of what people at each rating play, running on the device; when
+  the model isn't loaded, a search-based prior plays.
 - Keeps your score near a target (55% to start, draws count half), easing off
   after a rough patch and pushing harder when you are cruising.
 - Never hangs a piece for free once you are past the beginner stage; it helps
@@ -64,6 +66,7 @@ no ratings to chase.
 - Plain pages around the game (D44): `about.html`, `humanlike-chess-bot.html`, `free-chess-game-review.html`, `learn-chess-by-playing.html`, `chess-for-beginners.html`, `chess-rating-estimate.html`, `chess-bot-that-plays-your-weaknesses.html` and `learn-chess-without-puzzles.html` (D53), styled by `site.css`, written by `tools/site/build.js` from `tools/site/pages.js` with `sitemap.xml` and `llms.txt`; `robots.txt`, `404.html`, icons, `og/` cards and `img/` screenshots (`tools/site/images.js`).
 - `engine.js`: rules, FEN, UCI, SAN, perft. No DOM.
 - `search.js`, `mentor.js`, `learner.js`, `concepts.js`: no DOM. `search.js` is PVS alpha-beta with a hash table, null move, LMR and SEE; it evaluates with `nnue.js`, a small network we trained on Lichess's CC0 evaluations (weights in `nnue-weights.js`), and falls back to piece-square tables (D49). `concepts.js` explains why a move is strong (fork, pin, skewer, discovered attack, back rank, loose piece, winning trade, mate).
+- `book.js`: the opening book (D66): how often people of each rating band play each move in the first 14 plies, data in `book-data.js` (built by `tools/book/` from Lichess's CC0 games; no DOM).
 - `maia.js`: Maia-2 forward pass in plain JS (no DOM); weights in `maia/maia2-rapid.q8.bin` (20 MiB, int8, MIT notice in `maia/LICENSE.txt`), loaded by the worker in the background.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `keys.js`: key moments (D58): the alert, the honest outcome text, and the next-chance stats (no DOM).

@@ -503,7 +503,7 @@
         <p><b>Key moments.</b> When one of them is on the board, the board glows, a soft chime plays (Sound in the menu turns it off) and the line says your next move matters, never which move. After you play, it tells you if you found it. If you didn't, it says how good your own move was (a fine move can still miss a stronger idea) and offers <b>Reveal</b>, which shows the idea on the board.</p>
         <p><b>Your games</b> (in the menu) lists every game you have played; tap one to go through it again. While you review a game, move any piece to try your own line: you play both sides, the other side's best reply is shown as an arrow but never played for you, and <b>Back to game</b> returns.</p>
         <p>After each game you get one moment worth a second look. No lessons. If you want to know how you are doing, <b>Progress</b> shows your level, your phases, the patterns you find and miss, and why the game gives you the chances it does.</p>
-        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
+        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. Its first few moves follow how often people at its level play each opening move in public Lichess games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
         <p class="muted">You play with your own account, so your games and progress follow you to every device. The account keeps your username, your passkey's public key, your finished games and the game you are playing: no email, no tracking, no ads. All the chess runs on your device. You can delete the account and everything in it under Your account.</p>
         <p class="muted">Each game also keeps a short technical log (how long the opponent took to move, errors, the app restarting its engine, the kind of device and browser). Whether or not you sign in, that log is sent to us so we can find and fix problems before anyone has to report them. It carries a random number made on this device, not your name, your moves or your account, and is deleted after 30 days. <button class="link" id="diagToggle" type="button">Stop sending logs</button></p>
         <p class="muted sitelinks">More: <a href="about">About Guava Chess</a> · <a href="chess-bot-that-plays-your-weaknesses">How it steers</a> · <a href="ai-chess-coach">AI chess coach</a> · <a href="learn-chess-by-playing">Learn by playing</a> · <a href="free-chess-game-review">Game review</a> · <a href="chess-rating-estimate">Your rating</a> · <a href="faq">Questions</a></p>
@@ -600,6 +600,8 @@
   <script src="review.js"></script>
   <script src="share.js"></script>
   <script src="tip.js"></script>
+  <script src="book-data.js"></script>
+  <script src="book.js"></script>
   <script src="turn.js"></script>
   <script src="import.js"></script>
   <script src="game.js"></script>

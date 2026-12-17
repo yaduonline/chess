@@ -457,6 +457,7 @@
     .coach .sk.working { border-color: var(--c-mistake); }
     .coach .sk.new { opacity: .62; }
     .coach .skillmap .fresh { margin: 6px 0 0; font-size: .9rem; }
+    #vidBar { width: 100%; accent-color: var(--accent); margin: 4px 0 10px; }
     .end .milestone { margin: 4px 0 8px; color: var(--accent); font-weight: 600; }
     /* The game recap (D68) */
     .recapctl { display: none; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
@@ -500,6 +501,11 @@
         <p class="milestone" id="endMilestone" hidden></p>
         <p class="tipline" id="endTip" hidden>Enjoying Guava Chess? <a id="endTipLink" target="_blank" rel="noopener noreferrer">Buy us a coffee</a></p>
         <div class="endbtns"><div class="pair"><button class="btn primary" id="againBtn">Play again</button><button class="btn" id="replayBtn">Watch recap</button></div><div class="pair quiet"><button class="btn quiet" id="endProgress">Your coach</button><button class="btn quiet" id="endShare"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>Share</button></div></div>
+      </div></div>
+      <div class="card" id="videoCard" role="dialog" aria-labelledby="vidTitle"><div class="box">
+        <h2 id="vidTitle">Making your video</h2><p id="vidText"></p>
+        <progress id="vidBar" max="100" value="0" aria-label="Video progress"></progress>
+        <div class="row"><button class="btn" id="vidCancel">Cancel</button><button class="btn primary" id="vidSave" hidden>Save video</button></div>
       </div></div>
       <div class="card" id="replayCard" role="dialog" aria-labelledby="rpTitle"><div class="box">
         <h2 id="rpTitle"></h2><p id="rpText"></p>
@@ -550,6 +556,7 @@
         <p><b>Key moments.</b> When one of them is on the board, the board glows, a soft chime plays (Sound in the menu turns it off) and the line says your next move matters, never which move. After you play, it tells you if you found it. If you didn't, it says how good your own move was (a fine move can still miss a stronger idea) and offers <b>Reveal</b>, which shows the idea on the board, or <b>Try again</b> from the same position. Some chances come with no alert at all, so we can measure what helps you most. <b>Hint</b> shows the piece, then the square, then the move; a find with a hint counts as practice.</p>
         <p><b>Replays.</b> A chance you missed comes back on your coach page as a short game from that same position, after a couple more games, then after five and ten, until it sticks. Find the idea and play it out. ★ Stars count what you found on your own.</p>
         <p><b>Skill map and milestones.</b> Your coach page shows every skill the game tracks and where you stand with it, and the milestones you have earned. Nothing expires and nothing runs on a calendar: go at your own pace.</p>
+        <p><b>Recap.</b> After a game, <b>Watch recap</b> walks you through the moments that mattered, read aloud when Sound is on. <b>Save video</b> turns it into a short captioned video on your device, to keep or share.</p>
         <p><b>Your games</b> (in the menu) lists every game you have played; tap one to go through it again. While you review a game, move any piece to try your own line: you play both sides, the other side's best reply is shown as an arrow but never played for you, and <b>Back to game</b> returns.</p>
         <p><b>Your coach</b> reads your games and picks one thing to work on: what costs you the most that you are close to learning. You see it in moments from your own games, practise it, then prove it in real games, at your own pace. Swap it any time.</p>
         <p>After each game you get one moment worth a second look. No lessons. If you want to know how you are doing, <b>Progress</b> shows your level, your phases, the patterns you find and miss, and why the game gives you the chances it does.</p>
@@ -565,7 +572,7 @@
     <p class="plan" id="planLine" aria-live="polite"></p>
     <div id="replayBar" role="region" aria-label="Game review">
       <p class="msg" id="replayMsg" aria-live="polite"></p>
-      <div class="recapctl" id="recapCtl"><span class="count" id="recapCount"></span><button class="btn" id="recapPause">Pause</button><button class="btn" id="recapNext">Next</button><button class="btn" id="recapFull">Full review</button><button class="btn primary" id="recapDone">Done</button></div>
+      <div class="recapctl" id="recapCtl"><span class="count" id="recapCount"></span><button class="btn" id="recapPause">Pause</button><button class="btn" id="recapNext">Next</button><button class="btn" id="recapFull">Full review</button><button class="btn" id="recapVideo">Save video</button><button class="btn primary" id="recapDone">Done</button></div>
       <div class="strip" id="rStrip" aria-label="Moves"></div>
       <p class="hint" id="rHint" hidden>Tip: move any piece to try your own line from here.</p>
       <div class="ctl">

@@ -71,6 +71,10 @@
     restGames: 30,
     // The game recap: at most this many moments (Yadnyesh: 5-7).
     recapMax: 7, recapMin: 3,
+    // Saved recap video (D73): a beat per move on the way to a moment, then
+    // a hold long enough to read the caption (about 200 words a minute,
+    // a reading pace for captions; guess), capped so a video stays short.
+    videoStepMs: 300, videoWalkMax: 24, videoHoldMs: 1800, videoPerChar: 55, videoHoldMax: 9000,
     // Replays (D70): a missed chance comes back as a short game from that
     // position after this many more games, then the next gap after each
     // pass in a row; a miss starts again from the first gap. Counted in
@@ -365,6 +369,22 @@
     return n;
   }
 
+  // The saved recap video's timeline (D73), from the recap's lines
+  // ({ at, say, moment }): walk the board to each line, a beat per move
+  // (a long gap jumps), then hold while the caption is read.
+  //   → [{ at, ms, line (index) or -1 while walking }]
+  function videoPlan(lines, opts) {
+    var cfg = merge(CFG, opts), out = [], at = 0;
+    (lines || []).forEach(function (l, k) {
+      var to = Math.max(0, l.at || 0);
+      if (to > at && to - at <= cfg.videoWalkMax) for (var i = at + 1; i < to; i++) out.push({ at: i, ms: cfg.videoStepMs, line: -1 });
+      var n = String(l.say || l.text || '').length;
+      out.push({ at: to, ms: Math.min(cfg.videoHoldMax, cfg.videoHoldMs + n * cfg.videoPerChar), line: k });
+      at = to;
+    });
+    return out;
+  }
+
   // ---------- skill map, milestones, focus recap (D72) ----------
 
   // Every skill the game tracks, by family, with where the player is:
@@ -444,7 +464,7 @@
     return { id: id, name: name(id), games: games, before: before, during: during, finds: finds.slice(-3) };
   }
 
-  var api = { skillMap: skillMap, milestones: milestones, focusRecap: focusRecap, replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
+  var api = { videoPlan: videoPlan, skillMap: skillMap, milestones: milestones, focusRecap: focusRecap, replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessCoach = api;
 })(typeof self !== 'undefined' ? self : this);

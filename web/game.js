@@ -878,6 +878,147 @@
     out.push({ at: last, text: outro, say: outro });
     return out;
   }
+  // ---------- recap as a video file (D73) ----------
+  // The same recap drawn on a canvas and recorded on the device with
+  // MediaRecorder: board, arrows and captions burned in. Device voices
+  // cannot be recorded, so the video is silent with captions. It records
+  // in real time (as long as the recap plays); nothing is uploaded.
+  var video = null;
+  function canVideo() {
+    return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+  }
+  function videoType() {
+    var t = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    for (var i = 0; i < t.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t[i])) return t[i];
+    return '';
+  }
+  function wrapText(x, text, maxW) {
+    var words = String(text || '').split(/\s+/), lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function videoArrow(x, a, bx, by, q, flip, c) {
+    if (a.from == null || a.to == null || a.from === a.to) return;
+    function xy(sq) { var f = sq & 7, r = sq >> 4; return [bx + ((flip ? 7 - f : f) + 0.5) * q, by + ((flip ? r : 7 - r) + 0.5) * q]; }
+    var p1 = xy(a.from), p2 = xy(a.to), adx = Math.abs(p2[0] - p1[0]) / q, ady = Math.abs(p2[1] - p1[1]) / q;
+    var pts = [p1];
+    if ((Math.round(adx) === 1 && Math.round(ady) === 2) || (Math.round(adx) === 2 && Math.round(ady) === 1)) pts.push(Math.round(adx) === 2 ? [p2[0], p1[1]] : [p1[0], p2[1]]);
+    pts.push(p2);
+    var p0 = pts[pts.length - 2], dx = p2[0] - p0[0], dy = p2[1] - p0[1], len = Math.sqrt(dx * dx + dy * dy), ux = dx / len, uy = dy / len;
+    var tip = [p2[0] - ux * q * 0.12, p2[1] - uy * q * 0.12], base = [tip[0] - ux * q * 0.42, tip[1] - uy * q * 0.42];
+    var col = c('--arrow-' + (a.kind || 'best')) || c('--arrow-best');
+    x.save();
+    x.strokeStyle = col; x.fillStyle = col; x.lineWidth = q * 0.17; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length - 1; i++) x.lineTo(pts[i][0], pts[i][1]);
+    x.lineTo(base[0], base[1]); x.stroke();
+    x.beginPath(); x.moveTo(tip[0], tip[1]);
+    x.lineTo(base[0] - uy * q * 0.24, base[1] + ux * q * 0.24); x.lineTo(base[0] + uy * q * 0.24, base[1] - ux * q * 0.24);
+    x.closePath(); x.fill();
+    x.restore();
+  }
+  function drawVideoFrame(v, seg) {
+    var x = v.x, W = v.W, H = v.H, rec = v.rec, P = v.P, k = Math.min(seg.at, P.length - 1), pos = P[k];
+    var prev = k > 0 ? P[k - 1] : null, mv = prev ? E.fromUCI(prev, rec.moves[k - 1]) : null;
+    var line = seg.line >= 0 ? v.lines[seg.line] : v.lines[v.lastLine] || null;
+    var c = function (n) { return v.cache[n] != null ? v.cache[n] : (v.cache[n] = cssVar(n)); };
+    var font = 'ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    x.fillStyle = c('--page'); x.fillRect(0, 0, W, H);
+    if (v.art.wN) x.drawImage(v.art.wN, 70, 48, 48, 48);
+    x.fillStyle = c('--ink'); x.font = '700 38px ' + font; x.textBaseline = 'alphabetic'; x.fillText('Guava Chess', 128, 86);
+    x.fillStyle = c('--muted'); x.font = '600 34px ' + font; x.textAlign = 'right';
+    x.fillText(seg.line >= 0 || v.lastLine >= 0 ? ((seg.line >= 0 ? seg.line : v.lastLine) + 1) + ' / ' + v.lines.length : '', W - 70, 86);
+    x.textAlign = 'start';
+    x.fillStyle = c('--ink'); x.font = '800 52px ' + font;
+    x.fillText(prev && mv ? 'Move ' + prev.fullmove + (prev.turn === E.WHITE ? '. ' : '… ') + E.toSAN(prev, mv) : 'Start', 70, 160, W - 140);
+    var B = 940, bx = 70, by = 190, q = B / 8, flip = rec.player === E.BLACK;
+    x.save();
+    x.beginPath(); if (x.roundRect) x.roundRect(bx, by, B, B, 12); else x.rect(bx, by, B, B); x.clip();
+    for (var r = 0; r < 8; r++) for (var f = 0; f < 8; f++) {
+      var rank = flip ? r : 7 - r, file = flip ? 7 - f : f, sq = rank * 16 + file;
+      x.fillStyle = c((rank + file) % 2 ? '--light-sq' : '--dark-sq'); x.fillRect(bx + f * q, by + r * q, q, q);
+      if (mv && (sq === mv.from || sq === mv.to)) { x.fillStyle = c('--last'); x.fillRect(bx + f * q, by + r * q, q, q); }
+      var pc = pos.board[sq], im = pc ? v.art[(pc & 8 ? 'b' : 'w') + LETTER[pc & 7]] : null;
+      if (im) x.drawImage(im, bx + f * q + q * 0.05, by + r * q + q * 0.05, q * 0.9, q * 0.9);
+    }
+    x.restore();
+    if (seg.line >= 0 && line && line.moment && line.moment.arrows) line.moment.arrows.forEach(function (a) { videoArrow(x, a, bx, by, q, flip, c); });
+    // The caption under the board.
+    var text = line ? (line.moment ? Co.say(line.moment.title.replace(/^✦\s*/, '') + '. ' + line.moment.text) : line.text) : '';
+    x.fillStyle = c('--ink'); x.font = '500 34px ' + font;
+    var ls = wrapText(x, text, W - 140);
+    if (ls.length > 4) { ls = ls.slice(0, 4); ls[3] = ls[3].replace(/\s*\S*$/, '…'); }
+    ls.forEach(function (t, i) { x.fillText(t, 70, by + B + 54 + i * 44); });
+    x.fillStyle = c('--accent'); x.font = '700 28px ' + font;
+    x.fillText('guavachess.com', 70, H - 30);
+  }
+  function makeVideo(rec) {
+    if (!rec || !rec.moves || !rec.moves.length || !canVideo()) return;
+    if (recap) { recap.paused = true; recap.token++; clearTimeout(recap.timer); hush(); $('recapPause').textContent = 'Play'; }
+    var lines = recapLines(rec, Co.recap(rec, { analyse: analyse })), P = window.ChessReview.positions(rec);
+    var plan = Co.videoPlan(lines), total = plan.reduce(function (a, s) { return a + s.ms; }, 0);
+    var codes = { wN: 1 };
+    P.forEach(function (pos) { for (var s = 0; s < 128; s++) if (!(s & 0x88) && pos.board[s]) { var p = pos.board[s]; codes[(p & 8 ? 'b' : 'w') + LETTER[p & 7]] = 1; } });
+    var keys = Object.keys(codes), token = {};
+    video = { token: token, blob: null };
+    $('vidTitle').textContent = 'Making your video';
+    $('vidText').textContent = 'It plays through once, about ' + Math.max(1, Math.round(total / 1000)) + ' seconds. Silent, with captions.';
+    $('vidBar').value = 0; $('vidBar').hidden = false;
+    $('vidSave').hidden = true; $('vidCancel').textContent = 'Cancel';
+    $('videoCard').classList.add('open');
+    Promise.all(keys.map(pieceImage)).then(function (imgs) {
+      if (!video || video.token !== token) return;
+      var art = {}; keys.forEach(function (c, i) { art[c] = imgs[i]; });
+      var cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+      if (window.__video !== undefined) window.__videoCanvas = cv;   // QA hook (tools/qa-video.js)
+      var v = { x: cv.getContext('2d'), W: 1080, H: 1350, rec: rec, P: P, lines: lines, art: art, lastLine: -1, cache: {} };
+      var type = videoType(), chunks = [], mr;
+      try { mr = new MediaRecorder(cv.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 4000000 } : undefined); }
+      catch (e) { $('vidText').textContent = 'This browser cannot save video.'; return; }
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = function () {
+        if (!video || video.token !== token) return;
+        var mime = (mr.mimeType || type || 'video/webm').split(';')[0];
+        video.blob = new Blob(chunks, { type: mime });
+        video.name = 'guava-chess-recap.' + (/mp4/.test(mime) ? 'mp4' : 'webm');
+        if (window.__video !== undefined) window.__video = { size: video.blob.size, type: mime };   // QA hook (tools/qa-video.js)
+        $('vidTitle').textContent = 'Your video is ready';
+        $('vidText').textContent = 'Save it or share it. ' + Math.round(video.blob.size / 1024) + ' KB.';
+        $('vidBar').hidden = true; $('vidSave').hidden = false; $('vidCancel').textContent = 'Close';
+        try { $('vidSave').focus({ preventScroll: true }); } catch (e) { /* old browsers */ }
+      };
+      drawVideoFrame(v, plan[0] || { at: 0, ms: 0, line: -1 });
+      mr.start(500);
+      var k = 0, spent = 0;
+      (function next() {
+        if (!video || video.token !== token) { try { mr.stop(); } catch (e) { /* stopped */ } return; }
+        if (k >= plan.length) { setTimeout(function () { try { mr.stop(); } catch (e) { /* stopped */ } }, 300); return; }
+        var seg = plan[k++], end = Date.now() + seg.ms;
+        if (seg.line >= 0) v.lastLine = seg.line;
+        (function hold() {
+          if (!video || video.token !== token) { try { mr.stop(); } catch (e) { /* stopped */ } return; }
+          drawVideoFrame(v, seg);   // keep frames coming while the caption holds
+          if (Date.now() < end) { setTimeout(hold, 120); return; }
+          spent += seg.ms; $('vidBar').value = Math.round(100 * spent / Math.max(1, total));
+          next();
+        })();
+      })();
+    });
+  }
+  function closeVideo() { video = null; $('videoCard').classList.remove('open'); }
+  function saveVideo() {
+    if (!video || !video.blob) return;
+    var f = new File([video.blob], video.name, { type: video.blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) { navigator.share({ files: [f] }).catch(function () {}); return; }
+    var u = URL.createObjectURL(video.blob), l = document.createElement('a');
+    l.href = u; l.download = video.name; document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  }
+
   function startRecap(rec, done) {
     if (!rec || !rec.moves || !rec.moves.length) return;
     var list = Co.recap(rec, { analyse: analyse });
@@ -2720,6 +2861,10 @@
   $('recapPause').onclick = recapPause;
   $('recapNext').onclick = recapNext;
   $('recapDone').onclick = closeReview;
+  $('recapVideo').onclick = function () { if (replay) makeVideo(replay.rec); };
+  $('vidCancel').onclick = closeVideo;
+  $('vidSave').onclick = saveVideo;
+  $('recapVideo').hidden = !canVideo();
   $('recapFull').onclick = function () { var at = replay ? replay.i : 0; endRecap(); if (replay) { replay.tab = replay.marks.indexOf(at) >= 0 ? 'key' : 'all'; renderStrip(); showFrame(); } };
   $('rPrev').onclick = function () { go('prev'); };
   $('rNext').onclick = function () { go('next'); };

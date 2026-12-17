@@ -1289,3 +1289,27 @@ the owner ruled out); XP levels (a second rating next to the real one
 confuses); a radar chart of families (hides which skill). _Revisit_ if
 players ask for a fuller history of finished focuses, or if the skill map
 grows past one phone screen of met skills (then collapse by family).
+
+**D73. Save the recap as a video, made on the device (2026-12-17).**
+The owner asked for short video walkthroughs of a game's 5-7 key moments
+(D68 plays them in the app). Phase 3 adds **Save video** on the recap bar:
+the same recap lines (`coach.js recap`, game.js recapLines) are drawn on a
+1080×1350 canvas (4:5, fits phone feeds; header, move, board from the
+player's side, last move, the moment's arrows, the caption burned in,
+guavachess.com) and recorded with `MediaRecorder` from
+`canvas.captureStream(30)`: MP4 where the browser makes it (Safari, newer
+Chrome), WebM otherwise. Timeline from `coach.js videoPlan`: a beat per
+move on the way to a moment (`videoStepMs` 300, gaps over `videoWalkMax`
+24 moves jump), then a hold to read the caption (`videoHoldMs` 1800 +
+`videoPerChar` 55, at most `videoHoldMax` 9000; reading-pace guesses).
+It records in real time while a card shows progress, then offers Save
+(the share sheet on phones, a download elsewhere). The video is silent:
+device voices (Web Speech) cannot be captured into a recording; captions
+carry the words. Nothing is uploaded and no server renders anything.
+_Alternatives:_ server-side rendering with a cloud voice (cost, a server
+doing chess-adjacent work, privacy, breaks offline; rejected in the vision
+doc); WebCodecs encoding faster than real time (not in every browser the
+game supports; can come later); an animated GIF (large, no MP4 sharing).
+_Revisit_ if players want narration in the file (then a small set of
+recorded phrases mixed with Web Audio), or if real-time recording feels
+slow (WebCodecs where available).

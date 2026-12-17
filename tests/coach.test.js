@@ -121,6 +121,42 @@
       list.forEach(function (m) { assert.ok(!/\((green|orange|red)\)/.test(m.say), 'voice text has no colour marks: ' + m.say); });
     },
 
+    'replays come back after 2, 5 and 10 more games, counted in games': function () {
+      var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })];
+      var q = CO.replays(p, recs);
+      assert.equal(q.length, 1); assert.ok(!q[0].due); assert.equal(q[0].dueIn, 2);
+      recs.push(rec([], { coach: { focus: 'fork' } })); recs.push(rec([], { coach: { focus: 'fork' } }));
+      q = CO.replays(p, recs);
+      assert.ok(q[0].due, 'due after two more games');
+      var from = recs[0].id;
+      // Passed: next gap is 5 games.
+      recs.push(rec([chance(10, 'fork', true)], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));
+      q = CO.replays(p, recs);
+      assert.equal(q[0].passes, 1); assert.equal(q[0].dueIn, 5);
+      // A replay is not a game: it does not move the clock.
+      for (var g = 0; g < 5; g++) recs.push(rec([], { coach: { focus: 'fork' } }));
+      assert.ok(CO.replays(p, recs)[0].due);
+      // Failed: back to the first gap.
+      recs.push(rec([chance(10, 'fork', false)], { replay: { from: from, i: 10, concept: 'fork', pass: false } }));
+      q = CO.replays(p, recs);
+      assert.equal(q[0].passes, 0); assert.equal(q[0].dueIn, 2);
+    },
+
+    'three passes in a row retire a replay': function () {
+      var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })], from = recs[0].id;
+      for (var k = 0; k < 3; k++) recs.push(rec([], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));
+      assert.equal(CO.replays(p, recs).length, 0);
+    },
+
+    'a hinted first move does not pass a replay, and stars count unhinted finds': function () {
+      assert.ok(!CO.replayPass({ plies: [chance(0, 'fork', true, 300, { hint: 1 })] }));
+      assert.ok(CO.replayPass({ plies: [chance(0, 'fork', true)] }));
+      assert.ok(CO.replayPass({ plies: [{ i: 0, loss: 20, best: 0 }] }), 'no clear chance after all: a sound move passes');
+      var p = profile(), recs = [rec([chance(1, 'fork', true), chance(3, 'pin', true, 300, { hint: 2 })]),
+        rec([chance(0, 'fork', true)], { replay: { from: 'x', i: 1, concept: 'fork', pass: true } })];
+      assert.equal(CO.stars(p, recs), 4);
+    },
+
     'say drops colour marks only': function () {
       assert.equal(CO.say('Nf7 (green) was a fork. You played h3 (orange).'), 'Nf7 was a fork. You played h3.');
     }

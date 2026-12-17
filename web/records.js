@@ -19,6 +19,8 @@
  *                                          // key: { concept, kind, revealed, retry } (D58)
  *     bait: [ply index...],                 // opponent moves chosen as bait
  *     coach: { focus, support, seen },     // the coach's plan (D67)
+ *     replay: { from, i, concept, pass }    // a Replay of a past position (D70)
+ *     plies[].hint: 1-3                     // hints asked before the move (D70)
  *     external: { site, gid, url, white, black, whiteElo, blackElo,
  *                 timeControl, imported } }   // only for imported games (D51)
  *
@@ -67,6 +69,8 @@
         if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain, detail: x.opp.detail || null };
         // Principles and defence (D34): what the move showed beyond tactics.
         // Key moment (D58): the game flagged this move before it was made.
+        // Hints asked for before this move (D70): 1 piece, 2 square, 3 move.
+        if (x.hint) r.hint = x.hint;
         if (x.key) { r.key = { concept: x.key.concept, kind: x.key.kind || null, revealed: !!x.key.revealed, retry: !!x.key.retry }; if (x.key.arm) r.key.arm = x.key.arm; }
         if (x.prin && x.prin.length) r.prin = x.prin.map(function (o) { return { concept: o.concept, difficulty: o.difficulty, found: !!o.found, detail: o.detail }; });
         plies.push(r);
@@ -83,6 +87,8 @@
       focus: g.focus || (g.shortlist && g.shortlist[0]) || null, focusWhy: g.focusWhy || null,
       shortlist: (g.shortlist || (g.focus ? [g.focus] : [])).slice(), why: g.why || null, met: (g.met || []).slice(),
       // The coach's plan this game was played under (D67, coach.js).
+      // A Replay (D70): a short game from a past position, practice only.
+      replay: g.replay ? { from: g.replay.from, i: g.replay.i, concept: g.replay.concept, pass: g.replay.pass != null ? !!g.replay.pass : null } : undefined,
       coach: g.coach ? { focus: g.coach.focus || null, support: g.coach.support || null, seen: !!g.coach.seen } : null,
       result: over ? over.result : null, reason: over ? over.reason : 'abandoned',
       score: over ? over.score : null, abandoned: !over,
@@ -129,6 +135,9 @@
   function apply(profile, rec) {
     var p = profile;
     if (rec.external) return applyExternal(p, rec);
+    // Replays (D70) are practice in a position the player knows is a test:
+    // they feed the coach's stages, not the profile's ratings or flow.
+    if (rec.replay) return p;
     var met = rec.met || [];
     if (rec.abandoned) {
       p = L.recordResult(p, 0.25);
@@ -138,7 +147,8 @@
       p = L.capGame(p, start);
       var caps = rec.plies.some(function (x) { return x.opp; }) ? captureSquares(rec) : [];
       var real = rec.plies.filter(function (x) { return x.opp && counts(x, caps); });
-      real.forEach(function (x) { p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found, null, rec.ended); });
+      // A find after a hint (D70) is not a find for the rating.
+      real.forEach(function (x) { p = L.recordOpportunity(p, x.opp.concept, x.opp.difficulty, x.opp.found && !x.hint, null, rec.ended); });
       rec.plies.forEach(function (x) { (x.prin || []).forEach(function (o) { p = L.recordOpportunity(p, o.concept, o.difficulty, o.found, null, rec.ended); }); });
       p = L.recordResult(p, rec.score);
       met = met.filter(function (k) { return real.some(function (x) { return x.opp.concept === k; }); });

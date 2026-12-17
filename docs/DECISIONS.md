@@ -1217,3 +1217,28 @@ keep D58's self-selected buckets (confounded: players who reveal may be the
 curious ones); split by player (needs many more players). _Revisit_ at about
 50 misses per arm: keep the arm that lifts the next find most, drop the
 silent arm.
+
+**D70. Replays from the player's own positions, spaced by games; hint ladder; stars (2026-12-17).**
+Phase 2 of the coach plan (D67). A missed chance (with a recorded best move)
+of the focus, its support or the top three leaks comes back as a Replay: a
+short game from the position before the miss, against Guava, ending after
+`coach.js CFG.replayMoves` (4) player moves. It is due after 2, 5 and 10
+more games (`replaySpacing`, counted in games, never days, because the plan
+is self-paced); a pass moves it up a step, a miss puts it back to 2, three
+passes retire it. A pass is the idea found on the first move without a
+hint, or, when the fresh analysis finds no clear chance there, a first move
+losing under 60 cp. Replays are records with `replay {from, i, concept,
+pass}`: they never change the learner profile, the rating, the games list,
+stage proof or the admin "played" count, but a find in one counts towards
+Practise. Hints at a key moment or a Replay's first move climb three steps:
+the piece, its square, then the move with an arrow; the ply keeps `hint`
+(level) and a hinted find counts for Practise only (not proof, not the
+learner). Stars: one per chance found without a hint, two more per Replay
+passed, counted from records (no streaks, nothing that expires). Spacing
+2/5/10 is a guess shaped on expanding-interval spaced practice (Landauer &
+Bjork 1978; Cepeda et al. 2008) translated to games. _Alternatives:_
+puzzle-style one-move drills (the project avoids drills: the Replay plays on
+so the idea has to work in a game); day-based spacing (rejected by the
+owner); Lichess "learn from mistakes" style review only (no spacing, no
+proof). _Revisit_ when real records show replay pass rates: if most pass
+at the first step, widen the gaps; if few pass at 10, add a step.

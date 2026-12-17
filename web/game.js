@@ -307,6 +307,17 @@
     if (!k) {
       line.className = 'plan';
       if (g.over || replay) { line.textContent = ''; return; }
+      if (g.replay) {
+        var mine = g.plies.filter(function (x) { return x.by === 'p'; }).length;
+        line.className = 'plan key alert';
+        line.appendChild(el('span', 'kicon', '↺'));
+        if (!mine) {
+          line.appendChild(el('b', null, 'Replay. '));
+          line.appendChild(document.createTextNode('A position from your game' + (g.replay.when ? ' on ' + g.replay.when : '') + '. Find the strongest move, then play on for ' + (g.replay.moves - 1) + ' more.'));
+          hintButton(line, g);
+        } else line.appendChild(document.createTextNode('Replay: play it out, ' + (g.replay.moves - mine) + ' more ' + (g.replay.moves - mine === 1 ? 'move' : 'moves') + '.'));
+        return;
+      }
       // The coach's focus first (D67), then the rest of the plan; a tap
       // opens the coach.
       var f = g.coach && g.coach.focus, rest = (g.shortlist || []).filter(function (k) { return k !== f; });
@@ -329,6 +340,7 @@
       line.appendChild(el('span', 'kicon', '✦'));
       line.appendChild(el('b', null, k.alert.title + '. '));
       line.appendChild(document.createTextNode(k.alert.text));
+      hintButton(line, g);
       return;
     }
     line.className = 'plan key ' + k.out.kind;
@@ -392,7 +404,7 @@
         if (r.opp) {
           g.moves.push(r.opp.uci);
           var om = E.fromUCI(pos, r.opp.uci);
-          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined, arm: r.opp.key ? keyArm(g, r.opp.key.concept) : undefined });
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined, arm: r.opp.key ? keyArm(g, r.opp.key.concept) : undefined, hintMove: r.opp.key ? r.opp.key.uci : undefined });
           pos = E.play(pos, r.opp.uci);
           var loud = r.opp.key && Keys.shown(g.plies[g.plies.length - 1].arm);
           haptic(loud ? 'key' : 'move');
@@ -411,7 +423,8 @@
     var before = pos;
     var uci = E.toUCI(m);
     g.moves.push(uci);
-    g.plies.push({ by: 'p', uci: uci });
+    var hl = hintLevel(g);
+    g.plies.push(hl ? { by: 'p', uci: uci, hint: hl } : { by: 'p', uci: uci });
     pos = E.play(pos, uci);
     selected = -1;
     haptic(m.captured ? 'capture' : 'move');
@@ -436,8 +449,9 @@
 
   function afterMove() {
     save();
-    var st = E.status(pos);
+    var st = E.status(pos), g = store.game;
     if (st.over) finish(st.result, st.reason);
+    else if (g.replay && pos.turn === g.player && g.plies.filter(function (x) { return x.by === 'p'; }).length >= g.replay.moves) endReplay();
     else render();
   }
 
@@ -464,6 +478,7 @@
   // ---------- end of game ----------
 
   function finish(result, reason) {
+    if (store.game.replay) { endReplay(reason); return; }
     var g = store.game, p = profile();
     var score = result === '1/2-1/2' ? 0.5 : ((result === '1-0') === (g.player === E.WHITE) ? 1 : 0);
     g.over = { result: result, reason: reason, score: score };
@@ -729,6 +744,96 @@
   // Each step button: first, prev, next, last, on the tab in view.
   function go(which) { if (!replay) return; if (recap) endRecap(); var t = navNow()[which]; if (t != null) stepTo(t); }
   function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
+
+  // ---------- hints (D70) ----------
+  // At a key moment or at the start of a Replay the player can ask for up
+  // to three hints: the piece, then the square, then the move. A find after
+  // a hint counts for practice, not for proof or the rating.
+  function hintTarget(g) {
+    if (!g || g.over || replay || busy || pos.turn !== g.player) return null;
+    var n = g.plies.length, last = g.plies[n - 1];
+    if (g.replay && !g.plies.some(function (x) { return x.by === 'p'; })) return { uci: g.replay.bu, holder: g.replay };
+    if (last && last.by === 'o' && last.key && last.hintMove && Keys.shown(last.arm)) return { uci: last.hintMove, holder: last };
+    return null;
+  }
+  function hintLevel(g) { var t = hintTarget(g); return t ? (t.holder.hint || 0) : 0; }
+  function hintSquares(g) {
+    var t = hintTarget(g);
+    if (!t || !t.holder.hint) return null;
+    var m = E.fromUCI(pos, t.uci);
+    return m ? { from: m.from, to: m.to, level: t.holder.hint, m: m } : null;
+  }
+  var HINT_WORDS = ['Hint', 'Another hint', 'Show me'];
+  function hintButton(line, g) {
+    var t = hintTarget(g);
+    if (!t) return;
+    var lv = t.holder.hint || 0, hs = hintSquares(g);
+    if (hs) {
+      var piece = NAMES[pos.board[hs.from] & 7];
+      var say = lv === 1 ? 'Look at your ' + piece + ' on ' + E.squareName(hs.from) + '.'
+        : lv === 2 ? 'Your ' + piece + ' on ' + E.squareName(hs.from) + ', to ' + E.squareName(hs.to) + '.'
+        : 'Here it is: ' + E.toSAN(pos, hs.m) + '.';
+      line.appendChild(document.createTextNode(' '));
+      line.appendChild(el('span', 'hinttext', say));
+    }
+    if (lv >= 3) return;
+    var b = el('button', 'link hint', HINT_WORDS[lv]);
+    b.type = 'button';
+    b.onclick = function () { t.holder.hint = lv + 1; diag('hint', { l: lv + 1 }); save(); render(); };
+    line.appendChild(document.createTextNode(' '));
+    line.appendChild(b);
+  }
+
+  // ---------- Replays (D70) ----------
+  // A missed chance from a past game comes back as a short game from that
+  // position: find the idea, then play on a few moves. Due after 2, 5 and
+  // 10 more games (coach.js replays), at the player's pace.
+  function replayQueue() { return Co.replays(profile(), store.records); }
+  function canReplay() { var g = store.game; return !g || g.over || !g.plies.some(function (x) { return x.by === 'p'; }); }
+  function startReplay(item) {
+    var p = profile(), rec = recordById(item.rec);
+    if (!rec || !canReplay()) return;
+    var P = window.ChessReview.positions(rec), at = P[item.i], x = (rec.plies || []).filter(function (q) { return q.i === item.i; })[0];
+    if (!at || !x || !x.bu) return;
+    var d = new Date(rec.ended);
+    var plan = coachPlan(p);
+    store.game = {
+      id: Date.now(), start: E.toFEN(at), moves: [], plies: [], player: at.turn,
+      strength: Math.round(L.opponentStrength(p)), playerStrength: Math.round(p.strength),
+      shortlist: [item.concept], why: null, met: [], cruising: false, frustration: 0,
+      seed: (Math.random() * 4294967296) >>> 0, takebacks: 0, over: null,
+      coach: { focus: plan.focus, support: plan.support, seen: true, stage: coachStage(p, plan.focus) },
+      replay: { from: rec.id, i: item.i, concept: item.concept, bu: x.bu, moves: Co.CFG.replayMoves, when: d.toLocaleDateString([], { month: 'short', day: 'numeric' }) }
+    };
+    flipped = at.turn === E.BLACK;
+    selected = -1; replay = null; busy = false; requestId++;
+    document.body.classList.remove('reviewing', 'whatif');
+    closeCards();
+    rebuild(); save(); render();
+  }
+  function endReplay(reason) {
+    var g = store.game, p = profile();
+    var first = g.plies.filter(function (x) { return x.by === 'p'; })[0];
+    var probe = { plies: first ? [{ opp: first.opp ? { found: first.opp.found } : null, loss: first.loss, hint: first.hint }] : [] };
+    if (probe.plies[0] && !probe.plies[0].opp) delete probe.plies[0].opp;
+    g.replay.pass = Co.replayPass(probe);
+    g.over = { result: null, reason: reason || 'replay', score: null };
+    var rec = R.fromGame(g, p.id, { device: deviceName() });
+    store.records.push(rec);
+    if (store.account) syncSoon(0);
+    save(); render(); sendDiag(g);
+    if (g.replay.pass) { haptic('found'); chime('found'); }
+    var name = coachName(g.replay.concept), q = replayQueue().filter(function (r) { return r.due; });
+    $('rpTitle').textContent = g.replay.pass ? 'Got it' : 'Not this time';
+    var hinted = first && first.hint;
+    $('rpText').textContent = g.replay.pass ? 'You found ' + name + (first && first.opp && first.opp.detail ? ': ' + first.opp.detail : '') + '. It comes back after a few more games, to check it stuck. ★★'
+      : (hinted ? 'Found with a hint: that counts as practice. ' : 'The idea was ' + name + '. ') + 'It comes back after two more games.';
+    $('rpNext').hidden = !q.length;
+    $('rpNext').textContent = 'Next replay (' + q.length + ')';
+    $('rpNext').onclick = function () { startReplay(q[0]); };
+    $('rpReview').onclick = function () { openReview(rec, { at: 0, done: function () { openCard('replayCard'); } }); };
+    setTimeout(function () { openCard('replayCard'); }, 400);
+  }
 
   // ---------- game recap (D68) ----------
   // A short narrated walk through the game's 5-7 moments (coach.js recap):
@@ -1257,7 +1362,7 @@
   }
   function stageText(st) {
     if (st.stage === 'see') return 'See it: look at the moments below from your own games, then play.';
-    if (st.stage === 'practise') return 'Practise: find it ' + st.practise.need + ' times, in games or with hints. Found ' + st.practise.found + ' so far.';
+    if (st.stage === 'practise') return 'Practise: find it ' + st.practise.need + ' times, in games or Replays, hints allowed. Found ' + st.practise.found + ' so far.';
     if (st.prove.gapLeft > 0) return 'Prove it: play ' + st.prove.gapLeft + ' more ' + (st.prove.gapLeft === 1 ? 'game' : 'games') + ' first, so the check is that it stuck. Then find it ' + st.prove.need + ' times in ' + st.prove.window + ' chances, without hints.';
     return 'Prove it: found ' + st.prove.found + ' of your last ' + st.prove.chances + (st.prove.chances === 1 ? ' chance' : ' chances') + ' without hints. ' + st.prove.need + ' of ' + st.prove.window + ' finishes it.';
   }
@@ -1320,6 +1425,24 @@
     acts.appendChild(swap);
     sec.appendChild(acts);
     body.appendChild(sec);
+    // Replays (D70)
+    var q = replayQueue(), due = q.filter(function (r) { return r.due; });
+    var rs = el('section', 'replays');
+    var hd = el('h3', null, 'Replays');
+    hd.appendChild(el('span', 'stars', '★ ' + Co.stars(p, store.records)));
+    rs.appendChild(hd);
+    if (due.length) {
+      rs.appendChild(el('p', 'muted', due.length + (due.length === 1 ? ' position' : ' positions') + ' from your own games, ready to try again: find the idea, then play it out. Each comes back after more games until it sticks.'));
+      var rb = el('button', 'btn primary', 'Start a replay');
+      rb.type = 'button';
+      if (!canReplay()) { rb.disabled = true; rs.appendChild(el('p', 'muted', 'Finish the game you are playing first.')); }
+      rb.onclick = function () { startReplay(due[0]); };
+      rs.appendChild(rb);
+    } else if (q.length) {
+      var soon = q.reduce(function (a, r) { return Math.min(a, r.dueIn); }, 99);
+      rs.appendChild(el('p', 'muted', q.length + (q.length === 1 ? ' position waits' : ' positions wait') + ' for you; the next is ready after ' + soon + ' more ' + (soon === 1 ? 'game' : 'games') + '.'));
+    } else rs.appendChild(el('p', 'muted', 'When you miss a chance of your focus in a game, it comes back here as a short replay after a couple more games.'));
+    body.appendChild(rs);
     // What costs you games, and what you're good at (the first read)
     if (read.games) {
       var cols = el('div', 'cols'), a = el('div'), b = el('div');
@@ -1822,6 +1945,7 @@
       E.legalMoves(view).forEach(function (m) { if (m.from === selected) targets[m.to] = m.captured ? 'cap' : 'q'; });
     }
     var checkSq = E.inCheck(view) ? view.kings[view.turn ? 1 : 0] : -1;
+    var hs = replay ? null : hintSquares(g);
     for (var i = 0; i < 64; i++) {
       var sq = sqAt(i), el = squares[i], p = view.board[sq];
       var cls = 'sq ' + (((sq >> 4) + (sq & 7)) % 2 ? 'l' : 'd');
@@ -1829,6 +1953,8 @@
       if (sq === selected) cls += ' sel';
       if (sq === checkSq) cls += ' check';
       if (targets[sq]) cls += ' hint' + (targets[sq] === 'cap' ? ' cap' : '');
+      if (hs && hs.level >= 1 && sq === hs.from) cls += ' hintfrom';
+      if (hs && hs.level >= 2 && sq === hs.to) cls += ' hintto';
       el.className = cls;
       var html = '';
       if (p) html += pieceHTML(p);
@@ -1849,7 +1975,7 @@
     $('profileAv').textContent = (profile().name || '?').trim().charAt(0).toUpperCase() || '?';
     var status = '';
     if (replay) status = replay.alt ? 'What if' : 'Review';
-    else if (g.over) status = g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
+    else if (g.over) status = g.replay ? 'Replay done' : g.over.score === 1 ? 'You won' : g.over.score === 0 ? 'Guava won' : 'Draw';
     else if (busy && pos.turn !== you) status = '';
     else status = E.inCheck(pos) ? 'Check! Your move' : 'Your move';
     // A key moment (D58, D62): the board wears an accent ring until the move.
@@ -1865,7 +1991,7 @@
     $('undoBtn').disabled = busy || !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
     $('resignBtn').disabled = !!g.over || !g.plies.some(function (x) { return x.by === 'p'; });
     slide(view, last);
-    drawArrows(replay && replay.view ? replay.view.arrows : null, replay && replay.view ? replay.view.badge : null);
+    drawArrows(replay && replay.view ? replay.view.arrows : (hs && hs.level >= 3 ? [{ from: hs.from, to: hs.to, kind: 'best' }] : null), replay && replay.view ? replay.view.badge : null);
   }
 
   // Analysis arrows over the board, as in chess videos: green for the
@@ -2515,6 +2641,8 @@
   };
   setTimeout(pumpImport, 1500);   // resume an import a reload interrupted
   $('rFirst').onclick = function () { go('first'); };
+  $('rpCoach').onclick = function () { openCoach(); };
+  $('rpPlay').onclick = function () { closeCards(); newGame(); };
   $('recapPause').onclick = recapPause;
   $('recapNext').onclick = recapNext;
   $('recapDone').onclick = closeReview;
@@ -2560,7 +2688,8 @@
   else {
     flipped = store.game.player === E.BLACK;
     render();
-    if (store.game.over) {
+    if (store.game.over && store.game.replay) openCoach();   // a finished Replay: back to the coach (D70)
+    else if (store.game.over) {
       // Back on a finished game: offer the next one.
       $('endTitle').textContent = store.game.over.score === 1 ? 'You won!' : store.game.over.score === 0 ? 'Guava won' : 'Draw';
       $('endText').textContent = 'Ready for another?';

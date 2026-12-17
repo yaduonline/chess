@@ -123,7 +123,9 @@
       if (!countable(best, typical, m.captured ? uci.slice(2, 4) : null)) return null;
       var x = C.explain(next, best.move, best.score);
       if (!x || wanted.indexOf(x.concept) < 0) return null;
-      var gain = best.score - typical.score, out = { concept: x.concept, gain: gain };
+      // The player's move that uses it, kept for hints (D70); never shown
+      // unless the player asks.
+      var gain = best.score - typical.score, out = { concept: x.concept, gain: gain, uci: E.toUCI(best.move) };
       // D60: how likely this player is to find it, when the chance model
       // is loaded and the player's strength is known.
       if (CH && CH.model && opts && opts.rating) out.p = CH.predict(CH.features(next, scored, x.concept, gain, opts.rating, uci));

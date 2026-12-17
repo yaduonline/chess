@@ -70,7 +70,17 @@
     // it is leaking again. Guess.
     restGames: 30,
     // The game recap: at most this many moments (Yadnyesh: 5-7).
-    recapMax: 7, recapMin: 3
+    recapMax: 7, recapMin: 3,
+    // Replays (D70): a missed chance comes back as a short game from that
+    // position after this many more games, then the next gap after each
+    // pass in a row; a miss starts again from the first gap. Counted in
+    // games, not days, so the pace is the player's (Yadnyesh 2026-12-17);
+    // expanding gaps after Leitner and Cepeda et al. 2006. Guesses.
+    replaySpacing: [2, 5, 10],
+    // Misses from this many recent games feed the queue. Guess.
+    replayWindow: 30,
+    // Player moves in a Replay: the idea, then a few moves to play it out.
+    replayMoves: 4
   };
 
   function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in (b || {})) o[k] = b[k]; return o; }
@@ -290,7 +300,67 @@
     });
   }
 
-  var api = { leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
+  // ---------- Replays (D70) ----------
+
+  // Games played before time t (games here and imported, not replays).
+  function gamesBefore(recs, t) { return recs.filter(function (r) { return isGame(r) && (r.ended || 0) < t; }).length; }
+
+  // Did a Replay pass: the idea found on the first move without a hint,
+  // or, when the deeper check found no clear chance after all, a first
+  // move that kept the position (lost under 60 cp).
+  function replayPass(rec) {
+    var first = (rec.plies || [])[0];
+    if (!first) return false;
+    if (first.hint) return false;
+    if (first.opp) return !!first.opp.found;
+    return typeof first.loss === 'number' && first.loss < 60;
+  }
+
+  // The Replay queue: missed chances of the patterns the coach cares about
+  // now (focus, support, top leaks), each with when it is due.
+  //   → [{ rec, i, concept, name, passes, due, dueIn, last }] due first
+  function replays(profile, records, opts) {
+    var cfg = merge(CFG, opts), recs = mine(profile, records), now = recs.filter(isGame).length;
+    var pt = path(profile, records, cfg), want = {};
+    [pt.focus, pt.support].concat(leaks(profile, records, cfg).slice(0, 3).map(function (l) { return l.id; }))
+      .forEach(function (k) { if (k) want[k] = true; });
+    if (opts && opts.focus) want[opts.focus] = true;
+    var tries = {};
+    recs.forEach(function (r) {
+      if (!r.replay) return;
+      var k = r.replay.from + ':' + r.replay.i;
+      (tries[k] = tries[k] || []).push({ pass: r.replay.pass != null ? !!r.replay.pass : replayPass(r), at: gamesBefore(recs, r.ended) });
+    });
+    var out = [], games = recs.filter(isGame).slice(-cfg.replayWindow);
+    games.forEach(function (r) {
+      var at = gamesBefore(recs, r.ended) + 1;
+      (r.plies || []).forEach(function (x) {
+        if (!x.opp || x.opp.found || !want[x.opp.concept] || !x.bu) return;
+        var t = tries[r.id + ':' + x.i] || [], level = 0, last = at;
+        t.forEach(function (a) { level = a.pass ? level + 1 : 0; last = a.at; });
+        if (level >= cfg.replaySpacing.length) return;   // learned: retired
+        var gap = cfg.replaySpacing[level], dueIn = Math.max(0, last + gap - now);
+        out.push({ rec: r.id, i: x.i, concept: x.opp.concept, name: name(x.opp.concept), passes: level, tries: t.length,
+          due: dueIn === 0, dueIn: dueIn, last: last, focus: x.opp.concept === pt.focus });
+      });
+    });
+    out.sort(function (a, b) { return (b.due - a.due) || (b.focus - a.focus) || (a.dueIn - b.dueIn) || (a.last - b.last); });
+    return out;
+  }
+
+  // Stars (D70): one for each chance found without a hint, in games or
+  // Replays, and two more for a Replay passed. Counted from records.
+  function stars(profile, records) {
+    var n = 0;
+    mine(profile, records).forEach(function (r) {
+      if (r.abandoned) return;
+      (r.plies || []).forEach(function (x) { if (x.opp && x.opp.found && !x.hint) n++; });
+      if (r.replay && (r.replay.pass != null ? r.replay.pass : replayPass(r))) n += 2;
+    });
+    return n;
+  }
+
+  var api = { replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessCoach = api;
 })(typeof self !== 'undefined' ? self : this);

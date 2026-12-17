@@ -47,6 +47,9 @@ function seed() {
     var page = await ctx.newPage(), errors = [];
     page.on('pageerror', function (e) { errors.push(e.message); });
     await page.goto(base);
+    // Between games the coach is the home (D67): back to the game first.
+    await page.waitForTimeout(300);
+    if (await page.isVisible('#coachCard.open')) await page.click('#closeCoach');
     // Your games, from the menu.
     await page.click('#menuBtn'); await page.click('#mGames');
     await page.waitForSelector('#gamesCard.open');
@@ -99,7 +102,7 @@ function seed() {
     await page.goBack(); await page.waitForTimeout(200);
     check(!(await page.isVisible('#gamesCard.open')), v.n + ': back gesture returns to the game');
     // From Progress: All your games, and back goes to the game.
-    await page.click('#progressBtn'); await page.waitForSelector('#progressCard.open');
+    await page.click('#menuBtn'); await page.click('#mProgress'); await page.waitForSelector('#progressCard.open');
     await page.locator('#progBody button', { hasText: 'All your games' }).click();
     check(await page.isVisible('#gamesCard.open') && !(await page.isVisible('#progressCard.open')), v.n + ': Progress links to all games');
     await page.waitForTimeout(200);

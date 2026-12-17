@@ -113,7 +113,7 @@ function stored(page) { return page.evaluate(function () { return JSON.parse(loc
   check(true, 'unknown Lichess user says so');
   // Progress
   await page.click('#closeImport');
-  await page.click('#progressBtn');
+  await page.click('#menuBtn'); await page.click('#mProgress');
   await page.waitForSelector('#progressCard.open');
   var prog = await page.textContent('#progBody');
   check(/vs bob99/.test(prog) && /Lichess/.test(prog) && /Chess\.com/.test(prog), 'Progress lists imported games with opponent and site');

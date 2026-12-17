@@ -1,0 +1,131 @@
+// The coach (D67): leaks ranked by what they cost and how learnable they
+// are, a focus that moves through See it / Practise / Prove it at the
+// player's pace, and a 5-7 moment game recap.
+(function (root) {
+  'use strict';
+  var req = typeof require !== 'undefined';
+  var CO = req ? require('../web/coach.js') : root.ChessCoach;
+  var L = req ? require('../web/learner.js') : root.ChessLearner;
+  var assert = req ? require('./assert.js') : root.assert;
+
+  var t = 1000;
+  function rec(plies, extra) {
+    var r = { v: 1, id: 'r' + (t++), profile: 'p', ended: t, start: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: [], player: 0, plies: plies || [], shortlist: [] };
+    if (extra) Object.keys(extra).forEach(function (k) { r[k] = extra[k]; });
+    return r;
+  }
+  function chance(i, concept, found, gain, extra) {
+    var x = { i: i, loss: found ? 0 : 50, best: 0, of: 20, opp: { concept: concept, found: found, gain: gain || 300 } };
+    if (extra) Object.keys(extra).forEach(function (k) { x[k] = extra[k]; });
+    return x;
+  }
+  function profile() { var p = L.newProfile('t'); p.id = 'p'; p.strength = 1000; return p; }
+
+  var api = {
+    'leaks rank by points lost, not just by count': function () {
+      var recs = [];
+      for (var g = 0; g < 4; g++) recs.push(rec([chance(10, 'fork', false, 400), chance(20, 'pin', false, 80), chance(30, 'pin', false, 80)]));
+      var l = CO.leaks(profile(), recs);
+      assert.equal(l[0].id, 'fork', 'a fork worth 4 points beats two small pins');
+      assert.ok(l[0].cost > 0.2 && l[0].cost < 1, 'cost in points per game: ' + l[0].cost);
+      assert.ok(l[0].evidence.length && l[0].evidence[0].rec, 'evidence points at a game');
+    },
+
+    'careless moves with no named cause count as not walking into tactics': function () {
+      var recs = [rec([{ i: 10, loss: 400, best: 0, of: 20 }]), rec([{ i: 12, loss: 300, best: 50, of: 20 }])];
+      var l = CO.leaks(profile(), recs);
+      assert.equal(l[0].id, 'blunder-check');
+      assert.equal(l[0].missed, 2);
+    },
+
+    'decided positions and imported games weigh less': function () {
+      var recs = [rec([{ i: 10, loss: 400, best: 2000, of: 20 }])];
+      assert.equal(CO.leaks(profile(), recs).length, 0, 'a loss in a decided game is not a leak');
+      var a = CO.leaks(profile(), [rec([chance(10, 'fork', false, 400)]), rec([chance(10, 'fork', false, 400)])])[0];
+      var b = CO.leaks(profile(), [rec([chance(10, 'fork', false, 400)], { external: { site: 'lichess' } }), rec([chance(10, 'fork', false, 400)], { external: { site: 'lichess' } })])[0];
+      assert.equal(a.cost, b.cost, 'cost is per weighted game');
+      assert.ok(b.chances < a.chances);
+    },
+
+    'strengths need a good share of enough chances': function () {
+      var recs = [rec([chance(10, 'fork', true), chance(12, 'fork', true), chance(14, 'fork', true), chance(16, 'pin', true)])];
+      var s = CO.strengths(profile(), recs);
+      assert.equal(s.length, 1); assert.equal(s[0].id, 'fork');
+    },
+
+    'a focus moves from see to practise to prove to done at the player\'s pace': function () {
+      var p = profile(), recs = [rec([], { coach: { focus: 'fork' } })];
+      assert.equal(CO.path(p, recs).stage, 'see');
+      recs.push(rec([], { coach: { focus: 'fork', seen: true } }));
+      assert.equal(CO.path(p, recs).stage, 'practise');
+      // Three finds in one evening: practice done in one game.
+      recs.push(rec([chance(10, 'fork', true), chance(20, 'fork', true), chance(30, 'fork', true)], { coach: { focus: 'fork' } }));
+      var s = CO.path(p, recs);
+      assert.equal(s.stage, 'prove'); assert.equal(s.prove.gapLeft, CO.CFG.proveGap);
+      // Finds right after practice do not prove anything yet.
+      recs.push(rec([chance(10, 'fork', true)], { coach: { focus: 'fork' } }));
+      assert.equal(CO.path(p, recs).prove.found, 0);
+      for (var g = 0; g < CO.CFG.proveGap; g++) recs.push(rec([], { coach: { focus: 'fork' } }));
+      // A hinted find does not prove it either.
+      recs.push(rec([chance(10, 'fork', true, 300, { hint: 2 })], { coach: { focus: 'fork' } }));
+      assert.equal(CO.path(p, recs).prove.found, 0);
+      for (g = 0; g < CO.CFG.proveNeed; g++) recs.push(rec([chance(10, 'fork', true)], { coach: { focus: 'fork' } }));
+      var done = CO.path(p, recs);
+      assert.equal(done.focus, null);
+      assert.equal(done.done.length, 1); assert.equal(done.done[0].id, 'fork');
+    },
+
+    'replays count for practice but not for proof': function () {
+      var p = profile(), recs = [rec([], { coach: { focus: 'pin', seen: true } })];
+      for (var k = 0; k < 3; k++) recs.push(rec([chance(5, 'pin', true)], { replay: { from: 'x', i: 5 }, coach: { focus: 'pin' } }));
+      assert.equal(CO.path(p, recs).stage, 'prove');
+      for (k = 0; k < 8; k++) recs.push(rec([chance(5, 'pin', true)], { replay: { from: 'x', i: 5 }, coach: { focus: 'pin' } }));
+      assert.equal(CO.path(p, recs).prove.found, 0);
+    },
+
+    'a stalled focus is flagged, and plan keeps or replaces the focus': function () {
+      var p = profile(), recs = [rec([], { coach: { focus: 'skewer', seen: true } })];
+      for (var g = 0; g < CO.CFG.stallGames; g++) recs.push(rec([chance(10, 'skewer', false)], { coach: { focus: 'skewer' } }));
+      assert.ok(CO.path(p, recs).stalled);
+      assert.equal(CO.plan(p, recs).focus, 'skewer');
+      assert.ok(CO.plan(p, recs, { skip: ['skewer'] }).focus !== 'skewer', 'a swap picks another');
+    },
+
+    'with no games the plan starts from the most ready pattern': function () {
+      var pl = CO.plan(profile(), []);
+      assert.ok(pl.focus); assert.equal(pl.reason, 'start');
+    },
+
+    'a finished focus rests before it can come back': function () {
+      var p = profile(), recs = [rec([], { coach: { focus: 'fork', seen: true } }), rec([chance(1, 'fork', true), chance(2, 'fork', true), chance(3, 'fork', true)], { coach: { focus: 'fork' } })];
+      for (var g = 0; g < 3; g++) recs.push(rec([], { coach: { focus: 'fork' } }));
+      for (g = 0; g < 3; g++) recs.push(rec([chance(10, 'fork', true)], { coach: { focus: 'fork' } }));
+      // Missed again later: still done, and it leaks, but it rests first.
+      for (g = 0; g < 2; g++) recs.push(rec([chance(20, 'fork', false, 500)], { coach: { focus: 'fork' } }));
+      var pt = CO.path(p, recs);
+      assert.equal(pt.focus, null, 'done');
+      assert.ok(CO.plan(p, recs).focus !== 'fork', 'rested');
+    },
+
+    'the recap keeps 3 to 7 moments in move order, key moments first': function () {
+      // A real game record shape: moves from the start.
+      var moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5', 'f6d5', 'g5f7', 'e8f7', 'd1f3', 'f7e6', 'b1c3', 'c6b4', 'a2a3', 'b4c2', 'e1d1', 'c2a1'];
+      var plies = [];
+      for (var i = 0; i < moves.length; i += 2) plies.push({ i: i, loss: 200 + i * 10, best: 0, of: 20, bu: moves[i] === 'a2a3' ? 'c3d5' : 'd2d4' });
+      plies[3].opp = { concept: 'fork', found: false, gain: 300 }; plies[3].key = { concept: 'fork', kind: 'missed' };
+      var r = rec(plies, { moves: moves });
+      var list = CO.recap(r);
+      assert.ok(list.length >= 3 && list.length <= 7, 'length ' + list.length);
+      for (var k = 1; k < list.length; k++) assert.ok(list[k].i > list[k - 1].i, 'move order');
+      assert.ok(list.some(function (m) { return m.i === plies[3].i; }), 'the key moment is in');
+      list.forEach(function (m) { assert.ok(!/\((green|orange|red)\)/.test(m.say), 'voice text has no colour marks: ' + m.say); });
+    },
+
+    'say drops colour marks only': function () {
+      assert.equal(CO.say('Nf7 (green) was a fork. You played h3 (orange).'), 'Nf7 was a fork. You played h3.');
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else (root.TESTS = root.TESTS || {})['coach.test.js'] = api;
+})(typeof self !== 'undefined' ? self : this);

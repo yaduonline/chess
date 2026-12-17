@@ -109,6 +109,20 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - [ ] Stage 3 (optional): learned focus choice; distil planner to one net.
 - [ ] Stage 4: real-player check against matched Lichess players.
 
+## M11 — A visible coach at the player's own pace (D67, vision doc 2026-12-17)
+Vision: https://claude.ai/artifact/AiC3SL26LFQ727T8FUoKAq. Approved by
+Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
+- [x] Phase 1a: coach.js (leaks by cost × learnability, focus stages, recap
+  picker), the coach page as home, focus on the plan line, why-sentences.
+- [ ] Phase 1b: game recap: 5-7 moments, animated board, captions, voice.
+- [ ] Phase 1c: randomised feedback per key moment (reveal / retry / silent).
+- [ ] Phase 2: Replays from your own positions, spaced by games; hint
+  ladder; stars; Replay queue on the coach page.
+- [ ] Phase 3: next skills live by cost (careless moves, converting won
+  positions, basic endgames); skill map, milestones, focus recap; save the
+  recap as a video; rating calibrated with imported site ratings.
+- [ ] Phase 4: product numbers from synced records; real-player check.
+
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.
 - [x] Findable (D44): static pages for search and AI assistants, Open Graph

@@ -1313,3 +1313,21 @@ game supports; can come later); an animated GIF (large, no MP4 sharing).
 _Revisit_ if players want narration in the file (then a small set of
 recorded phrases mixed with Web Audio), or if real-time recording feels
 slow (WebCodecs where available).
+
+**D74. Your level in another site's terms, from your own imported games (2026-12-17).**
+Phase 3 of the coach plan asked for a rating calibrated with imported site
+ratings. `report.js calibrate`: imported games are grouped by site and
+speed (Lichess's speed bands from the time control, base + 40 × increment;
+Chess.com daily games as daily); with at least `calibGames` (5) games and
+`minRatingMoves` counted moves in a group, the player's own rating there
+(their side's Elo in the game headers, averaged) is set against what the
+same moves rate on our scale, and that gap is added to the current
+estimate: "About 1720 on Lichess blitz", with the numbers behind it in
+words on Your progress. It is one player's offset from their own games,
+named by site and speed and never called official. The Maia-2 match half
+of the plan stays open: it needs a population of players to fit, which
+phase 4's numbers will give. _Alternatives:_ one global formula from
+published site comparisons (they disagree by 100-300 points and drift);
+replacing our estimate with the site rating (hides how they play here).
+_Revisit_ when enough players import games to fit one shared mapping per
+site and speed (then use it for players who import nothing).

@@ -47,6 +47,7 @@
     trendGames: 10,      // "recently" for skills
     minPhaseMoves: 12,   // fewer moves in a phase: not enough to score
     minRatingMoves: 30,
+    calibGames: 5,       // imported games from one site and speed before we translate (D74; guess)
     endgameMaterial: 13  // pieces other than kings and pawns, both sides, in pawns
   };
   var VAL = [0, 0, 3, 3, 5, 9, 0];
@@ -345,7 +346,43 @@
 
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  var api = { build: build, history: history, games: games, chart: chart, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
+  // Your level in another site's terms (D74). For each site and speed with
+  // enough imported games: the player's own rating there (from the game
+  // headers) against what the same moves rate on our scale; the gap is
+  // added to the current estimate. One player's offset, from their games:
+  // honest about the site and the speed, never claimed as official.
+  //   → [{ site, speed, games, siteRating, ours, offset, latest, equivalent }] most games first
+  function speedOf(tc) {
+    if (!tc || tc === '-' || /\//.test(tc)) return 'daily';
+    var m = String(tc).match(/^(\d+)(?:\+(\d+))?$/);
+    if (!m) return 'other';
+    var t = +m[1] + 40 * (+m[2] || 0);
+    return t < 180 ? 'bullet' : t < 480 ? 'blitz' : t < 1500 ? 'rapid' : 'classical';
+  }
+  function calibrate(profile, records, opts) {
+    opts = opts || {};
+    var cfg = {}; Object.keys(CFG).forEach(function (k) { cfg[k] = opts[k] != null ? opts[k] : CFG[k]; });
+    var groups = {};
+    (records || []).filter(function (r) { return r.profile === profile.id && r.external && !r.abandoned; })
+      .sort(function (a, b) { return a.ended - b.ended; }).forEach(function (r) {
+        var x = r.external, elo = +(r.player === 1 ? x.blackElo : x.whiteElo);
+        if (!elo) return;
+        var k = x.site + ' ' + speedOf(x.timeControl), g = groups[k] || (groups[k] = { site: x.site, speed: speedOf(x.timeControl), games: 0, elo: [], losses: [], latest: null });
+        var l = (r.plies || []).filter(counted).map(function (p) { return cap(p.loss); });
+        if (!l.length) return;
+        g.games++; g.elo.push(elo); g.latest = elo; Array.prototype.push.apply(g.losses, l);
+      });
+    var now = build(profile, records, opts).rating;
+    return Object.keys(groups).map(function (k) { return groups[k]; })
+      .filter(function (g) { return g.games >= cfg.calibGames && g.losses.length >= cfg.minRatingMoves; })
+      .map(function (g) {
+        var ours = rate(mean(g.losses)), site = Math.round(mean(g.elo)), off = site - ours;
+        return { site: g.site, speed: g.speed, games: g.games, siteRating: site, ours: ours, offset: off, latest: g.latest,
+          equivalent: now ? Math.round((now.value + off) / 10) * 10 : null };
+      }).sort(function (a, b) { return b.games - a.games; });
+  }
+
+  var api = { calibrate: calibrate, speedOf: speedOf, build: build, history: history, games: games, chart: chart, phaseOf: phaseOf, positions: positions, planLine: planLine, recap: recap, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessReport = api;
 })(typeof self !== 'undefined' ? self : this);

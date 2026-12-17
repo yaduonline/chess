@@ -29,6 +29,23 @@
   }
 
   var tests = {
+    'your level in another site\'s terms, from your imported games (D74)': function () {
+      assert.equal(Rep.speedOf('180+2'), 'blitz'); assert.equal(Rep.speedOf('60+0'), 'bullet');
+      assert.equal(Rep.speedOf('600+5'), 'rapid'); assert.equal(Rep.speedOf('1/86400'), 'daily'); assert.equal(Rep.speedOf('3600'), 'classical');
+      var recs = [];
+      for (var n = 0; n < 6; n++) { var r = record('p', n); r.external = { site: 'lichess', whiteElo: 1600 + n * 4, blackElo: 1500, timeControl: '180+2' }; recs.push(r); }
+      for (n = 6; n < 9; n++) { r = record('p', n); r.external = { site: 'chess.com', whiteElo: 1300, blackElo: 1300, timeControl: '600' }; recs.push(r); }
+      for (n = 9; n < 15; n++) recs.push(record('p', n));
+      var c = Rep.calibrate({ id: 'p' }, recs);
+      assert.equal(c.length, 1, 'chess.com has too few games to translate');
+      var g = c[0];
+      assert.equal(g.site, 'lichess'); assert.equal(g.speed, 'blitz'); assert.equal(g.games, 6);
+      assert.equal(g.siteRating, 1610); assert.equal(g.latest, 1620);
+      assert.equal(g.offset, g.siteRating - g.ours);
+      var now = Rep.build({ id: 'p' }, recs).rating.value;
+      assert.equal(g.equivalent, Math.round((now + g.offset) / 10) * 10);
+    },
+
     'plan line names the shortlist and promises nothing (D52)': function () {
       assert.equal(Rep.planLine(['fork', 'pin', 'skewer']), 'This game, Guava steers toward a fork, a pin or a skewer. Watch for them.');
       assert.equal(Rep.planLine(['fork']), 'This game, Guava steers toward a fork. Watch for it.');

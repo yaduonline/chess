@@ -186,6 +186,18 @@
       assert.equal(CO.focusRecap(profile(), recs, 'skewer'), null);
     },
 
+    'the recap video walks to each moment and holds to read it (D73)': function () {
+      var lines = [{ at: 0, say: 'You won.' }, { at: 4, say: 'Move 3. A fork.' }, { at: 60, say: 'x' }, { at: 61, say: 'That is the recap.' }];
+      var v = CO.videoPlan(lines);
+      var walk = v.filter(function (s) { return s.line < 0; }).map(function (s) { return s.at; });
+      assert.equal(walk.join(), '1,2,3', 'a beat per move up to the moment; a long gap jumps');
+      var holds = v.filter(function (s) { return s.line >= 0; });
+      assert.equal(holds.length, 4);
+      assert.ok(holds[1].ms > CO.CFG.videoHoldMs && holds[1].ms <= CO.CFG.videoHoldMax);
+      var total = v.reduce(function (a, s) { return a + s.ms; }, 0);
+      assert.ok(total < 60000, 'a short video: ' + total);
+    },
+
     'three passes in a row retire a replay': function () {
       var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })], from = recs[0].id;
       for (var k = 0; k < 3; k++) recs.push(rec([], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));

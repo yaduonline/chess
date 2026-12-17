@@ -121,8 +121,8 @@ Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
 - [x] Phase 3a: next skills live by cost (careless moves, converting won
   positions, basic endgames) (D71).
 - [x] Phase 3b: skill map, milestones, focus recap (D72).
-- [ ] Phase 3: save the
-  recap as a video; rating calibrated with imported site ratings.
+- [x] Phase 3c: save the recap as a video (D73).
+- [ ] Phase 3d: rating calibrated with imported site ratings.
 - [ ] Phase 4: product numbers from synced records; real-player check.
 
 ## M5 — Polish and ship

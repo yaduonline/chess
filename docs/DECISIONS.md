@@ -1268,3 +1268,24 @@ distance-to-mate checks for the mates (the search budget cannot see a
 endings (the opponent cannot steer into a lone-king ending honestly).
 _Revisit_ if real records show convert firing in positions players call
 already won by force, or never on the endings.
+
+**D72. Skill map, milestones and the focus-finished story (2026-12-17).**
+Phase 3 of the coach plan (D67). The coach page gains: a **skill map** of
+every tracked skill by family (`coach.js skillMap`: finished, focus now,
+strong, costs you, met; skills not met yet are one muted line per family so
+the page stays short on a phone); **milestones** (`coach.js milestones`:
+games 1/10/50/100, first unhinted find, stars 10/50/100, first replay
+passed, a replay learned for good, focuses finished 1/3/10, strong in 5
+skills), earned once from records, never lost, never tied to a date, with
+the closest unearned one shown as "Next"; and when a focus is proven, a
+**focus-finished story** at the top of the coach page once (`coach.js
+focusRecap`: found before, found while working on it, games, up to three
+of the player's own finds to look at; "On to the next" dismisses it,
+remembered per profile in the coach notes). The end card gets one short
+line when the game finished a focus or earned a milestone (D65 keeps it
+light). Stars and milestones replace any streak: the owner wants the plan
+self-paced. _Alternatives:_ a daily streak (punishes a slow pace, which
+the owner ruled out); XP levels (a second rating next to the real one
+confuses); a radar chart of families (hides which skill). _Revisit_ if
+players ask for a fuller history of finished focuses, or if the skill map
+grows past one phone screen of met skills (then collapse by family).

@@ -151,6 +151,41 @@
       assert.ok(q.length >= 1 && q[0].concept === 'convert' && q[0].due, JSON.stringify(q[0]));
     },
 
+    'the skill map places every tracked skill by family (D72)': function () {
+      var recs = [];
+      for (var g = 0; g < 4; g++) recs.push(rec([chance(10, 'fork', false, 400), chance(12, 'hanging', true), chance(14, 'hanging', true)]));
+      var map = CO.skillMap(profile(), recs);
+      var all = {}; map.forEach(function (f) { f.skills.forEach(function (s) { all[s.id] = s.state; }); });
+      assert.equal(all.hanging, 'strong');
+      assert.equal(all.fork, 'working');
+      assert.equal(all.skewer, 'new');
+      assert.equal(map[0].family, 'tactic');
+    },
+
+    'milestones are earned from records and say how far to go (D72)': function () {
+      var recs = [rec([chance(10, 'fork', true)])];
+      for (var g = 0; g < 9; g++) recs.push(rec([]));
+      recs.push(rec([chance(0, 'fork', true)], { replay: { from: 'x', i: 1, concept: 'fork', pass: true } }));
+      var m = {}; CO.milestones(profile(), recs).forEach(function (x) { m[x.id] = x; });
+      assert.ok(m['game-1'].earned && m['games-10'].earned && !m['games-50'].earned);
+      assert.equal(m['games-10'].at, recs[9].id, 'earned on the tenth game');
+      assert.ok(m['find-1'].earned && m['replay-1'].earned);
+      assert.equal(m['stars-10'].have, 4, 'stars: 1 + 1 + 2');
+      assert.ok(!m['replay-learned'].earned);
+    },
+
+    'a finished focus is told back: before, during and the finds (D72)': function () {
+      var recs = [rec([chance(5, 'fork', false), chance(6, 'fork', false)])];
+      recs.push(rec([chance(5, 'fork', true, 300, { opp: { concept: 'fork', found: true, gain: 300, detail: 'knight fork' } })], { coach: { focus: 'fork', seen: true } }));
+      recs.push(rec([chance(5, 'fork', true)], { coach: { focus: 'fork', seen: true } }));
+      recs.push(rec([chance(5, 'pin', true)], { coach: { focus: 'pin' } }));
+      var r = CO.focusRecap(profile(), recs, 'fork');
+      assert.equal(r.before.chances, 2); assert.equal(r.before.found, 0);
+      assert.equal(r.during.found, 2); assert.equal(r.games, 2);
+      assert.equal(r.finds.length, 2); assert.equal(r.finds[0].detail, 'knight fork');
+      assert.equal(CO.focusRecap(profile(), recs, 'skewer'), null);
+    },
+
     'three passes in a row retire a replay': function () {
       var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })], from = recs[0].id;
       for (var k = 0; k < 3; k++) recs.push(rec([], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));

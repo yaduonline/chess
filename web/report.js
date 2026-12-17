@@ -304,8 +304,13 @@
           (setUp ? ' (Guava set up ' + (setUp === ch.length ? 'all ' + ch.length : setUp) + ')' : '') +
           '; you found ' + found + ' of ' + ch.length + '.';
       }
+      // The end card's short row (2026-12-17): "Fork" and "Found, move 14".
+      var label = capital(name(id).replace(/^(a|an|the) /, ''));
+      var detail = !ch.length ? '' :
+        (found === ch.length ? 'Found' : !found ? 'Missed' : 'Found ' + found + ' of ' + ch.length) +
+        ', move' + (moves.length > 1 ? 's ' + moves.join(', ') : ' ' + moves[0]);
       return { id: id, name: name(id), chances: ch.length, found: found, setUp: setUp, moves: moves, sentence: s,
-               first: ch.length ? ch[0].i : null };
+               label: label, detail: detail, first: ch.length ? ch[0].i : null };
     });
   }
 

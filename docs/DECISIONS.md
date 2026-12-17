@@ -1072,3 +1072,28 @@ players ask "what would Guava have played"); saving lines in records
 (records are immutable, D28, and lines are exploration). _Revisit_ if
 players want saved lines or a human-reply arrow, or if long games make the
 list slow (then paginate the records read, not only the rows).
+
+**D65. A lighter end card: buttons always in view, only what came up
+(2026-12-17).** On an iPhone the end card listed all five planned patterns
+as full sentences ("Checkmate: did not come up this game.") and pushed Play
+again below the fold inside the board-sized box. Now:
+- *Only patterns that came up*, one short row each: a coloured dot, the
+  name ("Fork") and "Found, move 14" / "Missed, move 16" / "Found 1 of 2,
+  moves 13, 15", with a › to show it opens the review at that move. The
+  full sentence stays as the row's accessible label. Patterns that did not
+  come up are left off; if none came up, one muted line says so. "Guava
+  set it up" is dropped from the card (still in the sentence and review).
+- *Buttons pinned* to the bottom of the card (sticky, like other cards):
+  Play again and Review game side by side, Your progress and Share as two
+  quiet buttons under them. Three button rows became two.
+- *Room:* on screens 520 px wide or less the card covers the screen, not
+  just the board, and the result picture is smaller (68 px) there and on
+  short screens.
+`report.recap()` gains `label` and `detail` (no DOM, tested).
+`tools/qa-plan.js` checks the buttons sit inside the visible card at
+360×640, 375×667, 390×844 and desktop, including the heaviest case.
+_Alternatives:_ collapsing the not-come-up patterns behind "show more"
+(another control for something rarely wanted); a bottom sheet (leaves the
+board half dimmed for no gain); keeping sentences but scrolling (the
+button would still hide). _Revisit_ if players ask what was planned but
+never came up: then add one muted "Also planned: …" line.

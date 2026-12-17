@@ -496,6 +496,7 @@
     endRec = rec;
     showRecap(rec);
     showTip();
+    showMilestone(rec);
     endArt(score, g.player);
     $('replayBtn').style.display = '';
     $('endShare').style.display = '';
@@ -519,6 +520,20 @@
   function showTip() {
     var p = profile();
     $('endTip').hidden = !(TIP && TIP.onEndCard({ inApp: inAppShell() || inApp, games: p ? p.games : 0, tipped: tipped() }));
+  }
+
+  // One short line on the end card when this game earned something (D72):
+  // a focus finished, or a milestone. Kept to one line (D65).
+  function showMilestone(rec) {
+    var line = $('endMilestone'), p = profile();
+    line.hidden = true;
+    if (!rec || !p) return;
+    var pt = Co.path(p, store.records), fin = pt.done.filter(function (d) { return d.at === pt.games && rec.coach && rec.coach.focus === d.id; })[0];
+    var got = Co.milestones(p, store.records).filter(function (m) { return m.earned && m.at === rec.id; });
+    var text = fin ? 'Focus finished: ' + fin.name + '! Your coach has the story.' : got.length ? 'New milestone: ' + got.map(function (m) { return m.name; }).join(', ') + '.' : '';
+    if (!text) return;
+    line.textContent = '\u2605 ' + text;
+    line.hidden = false;
   }
 
   // The patterns from the game's plan that came up, one short row each:
@@ -1332,7 +1347,7 @@
     var all = {};
     try { all = JSON.parse(localStorage.getItem(COACH_KEY) || '{}') || {}; } catch (e) { all = {}; }
     var n = all[p.id] || {};
-    return { skip: n.skip || [], seen: n.seen || {} };
+    return { skip: n.skip || [], seen: n.seen || {}, told: n.told || [] };
   }
   function setCoachNotes(p, n) {
     var all = {};
@@ -1374,6 +1389,29 @@
     var leak = read.leaks.filter(function (l) { return l.id === plan.focus; })[0] || Co.leaks(p, store.records).filter(function (l) { return l.id === plan.focus; })[0] || null;
     var st = path.focus === plan.focus ? path : { stage: 'see', practise: { found: 0, need: Co.CFG.practiseNeed }, prove: { gapLeft: Co.CFG.proveGap } };
     if (st.stage === 'see' && notes.seen[plan.focus]) st = { stage: 'practise', practise: st.practise, prove: st.prove };
+    // A focus just finished, told back once (D72).
+    var fin = path.done.filter(function (d) { return notes.told.indexOf(d.id + '@' + d.at) < 0; }).pop();
+    if (fin) {
+      var fr = Co.focusRecap(p, store.records, fin.id);
+      var ts = el('section', 'told');
+      ts.appendChild(el('p', 'kicker', 'Focus finished'));
+      ts.appendChild(el('h3', null, capital(fin.name) + ' \u2713'));
+      if (fr) {
+        var tx = (fr.before.chances ? 'Before, you found it ' + fr.before.found + ' of ' + fr.before.chances + ' times. ' : '') +
+          'While you worked on it, ' + fr.during.found + ' of ' + fr.during.chances + ', in ' + fr.games + (fr.games === 1 ? ' game' : ' games') + '. Then you proved it without hints. It stays on your skill map, and the coach checks on it now and then.';
+        ts.appendChild(el('p', null, tx));
+        if (fr.finds.length) {
+          var frow = el('div', 'row left evidence');
+          fr.finds.forEach(function (f, k) { var fb = evidenceButton(f, 'Your find ' + (k + 1) + (f.replay ? ' (replay)' : '')); if (fb) frow.appendChild(fb); });
+          ts.appendChild(frow);
+        }
+      }
+      var ok = el('button', 'btn primary', 'On to the next');
+      ok.type = 'button';
+      ok.onclick = function () { notes.told = notes.told.concat([fin.id + '@' + fin.at]).slice(-20); setCoachNotes(p, notes); renderCoach(); };
+      var okRow = el('div', 'row left'); okRow.appendChild(ok); ts.appendChild(okRow);
+      body.appendChild(ts);
+    }
     // The focus
     var sec = el('section', 'focus');
     sec.appendChild(el('p', 'kicker', 'Your focus'));
@@ -1479,6 +1517,42 @@
     } else {
       body.appendChild(el('p', 'muted', 'Play a game, or import your games from Lichess or Chess.com, and the coach reads them: what costs you the most, what you do well, and what to work on first.'));
     }
+    // Milestones (D72): earned once, never on a date.
+    var ms = Co.milestones(p, store.records), got = ms.filter(function (m) { return m.earned; });
+    var nextM = ms.filter(function (m) { return !m.earned && m.have > 0; }).sort(function (a, b) { return (b.have / b.need) - (a.have / a.need); })[0];
+    if (got.length || nextM) {
+      var msec = el('section', 'milestones');
+      msec.appendChild(el('h3', null, 'Milestones'));
+      var mul = el('ul', 'badges');
+      got.forEach(function (m) { mul.appendChild(el('li', 'badge', m.name)); });
+      if (got.length) msec.appendChild(mul);
+      if (nextM) msec.appendChild(el('p', 'muted', 'Next: ' + nextM.name + ' (' + nextM.have + ' of ' + nextM.need + ').'));
+      body.appendChild(msec);
+    }
+    // Skill map (D72): every skill the game tracks, where you are with it.
+    var map = Co.skillMap(p, store.records);
+    var smap = el('section', 'skillmap');
+    smap.appendChild(el('h3', null, 'Skill map'));
+    var STATE = { finished: 'finished', focus: 'focus now', strong: 'strong', working: 'costs you', met: 'met', 'new': 'not met yet' };
+    map.forEach(function (f) {
+      var fam = el('div', 'fam');
+      fam.appendChild(el('h4', null, f.label));
+      var ful = el('ul', 'skills'), fresh = [];
+      f.skills.forEach(function (s) {
+        if (s.state === 'new') { fresh.push(s.name); return; }
+        var li = el('li', 'sk ' + s.state);
+        li.appendChild(el('span', 'nm', capital(s.name)));
+        li.appendChild(el('span', 'st', STATE[s.state] + (s.chances ? ' \u00b7 ' + s.found + '/' + s.chances : '')));
+        li.title = capital(s.name) + ': ' + STATE[s.state];
+        ful.appendChild(li);
+      });
+      if (ful.childNodes.length) fam.appendChild(ful);
+      if (fresh.length) fam.appendChild(el('p', 'muted fresh', 'Not met yet: ' + fresh.join(', ') + '.'));
+      smap.appendChild(fam);
+    });
+    var legend = el('p', 'muted', 'Found / chances over your last ' + Co.CFG.window + ' games. Finished skills were a focus you proved.');
+    smap.appendChild(legend);
+    body.appendChild(smap);
     var links = el('p', 'muted');
     var pb = el('button', 'link', 'Your progress'); pb.type = 'button'; pb.onclick = function () { $('coachCard').classList.remove('open'); openProgress(); };
     var ib = el('button', 'link', 'Import your games'); ib.type = 'button'; ib.onclick = function () { $('coachCard').classList.remove('open'); openImport(); };

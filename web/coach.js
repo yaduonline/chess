@@ -365,7 +365,86 @@
     return n;
   }
 
-  var api = { replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
+  // ---------- skill map, milestones, focus recap (D72) ----------
+
+  // Every skill the game tracks, by family, with where the player is:
+  // finished (a focus proven), focus, strong, working (a leak), met, new.
+  //   → [{ family, label, skills: [{ id, name, state, chance, found, chances }] }]
+  var FAMILY = { tactic: 'Tactics', mate: 'Mates and attack', defence: 'Defence', opening: 'Opening', strategy: 'Middlegame', endgame: 'Endgames', skill: 'Skills' };
+  function skillMap(profile, records, opts) {
+    var cfg = merge(CFG, opts), t = tally(profile, records, cfg), pt = path(profile, records, cfg);
+    var strong = {}, leak = {}, done = {};
+    strengths(profile, records, cfg).forEach(function (s) { strong[s.id] = true; });
+    leaks(profile, records, cfg).forEach(function (l) { leak[l.id] = true; });
+    pt.done.forEach(function (d) { done[d.id] = true; });
+    var by = {};
+    K.tracked().forEach(function (c) {
+      var x = t.by[c.id] || { chances: 0, found: 0 };
+      var state = done[c.id] ? 'finished' : c.id === pt.focus ? 'focus' : strong[c.id] ? 'strong' : leak[c.id] ? 'working' : x.chances ? 'met' : 'new';
+      (by[c.family] = by[c.family] || []).push({ id: c.id, name: c.name, state: state, chance: Math.round(L.findChance(profile, c.id, c.rating) * 100) / 100,
+        found: Math.round(x.found), chances: Math.round(x.chances) });
+    });
+    return K.FAMILIES.filter(function (f) { return by[f]; }).map(function (f) { return { family: f, label: FAMILY[f] || f, skills: by[f] }; });
+  }
+
+  // Milestones: earned once, from records, never lost and never on a date.
+  //   → [{ id, name, earned, at (record id or null), next (how far to go) }]
+  var MILESTONES = [
+    ['game-1', 'First game read', 'games', 1], ['games-10', '10 games', 'games', 10], ['games-50', '50 games', 'games', 50], ['games-100', '100 games', 'games', 100],
+    ['find-1', 'First find on your own', 'finds', 1], ['stars-10', '10 stars', 'stars', 10], ['stars-50', '50 stars', 'stars', 50], ['stars-100', '100 stars', 'stars', 100],
+    ['replay-1', 'First replay passed', 'replays', 1], ['replay-learned', 'A replay learned for good', 'retired', 1],
+    ['focus-1', 'First focus finished', 'focus', 1], ['focus-3', '3 focuses finished', 'focus', 3], ['focus-10', '10 focuses finished', 'focus', 10],
+    ['strong-5', 'Strong in 5 skills', 'strong', 5]
+  ];
+  function milestones(profile, records, opts) {
+    var cfg = merge(CFG, opts), recs = mine(profile, records), n = { games: 0, finds: 0, stars: 0, replays: 0, retired: 0 }, at = {}, run = {};
+    var out = MILESTONES.map(function (m) { return { id: m[0], name: m[1], kind: m[2], need: m[3], earned: false, at: null }; });
+    function mark(rec) { out.forEach(function (m) { if (!m.earned && n[m.kind] != null && n[m.kind] >= m.need) { m.earned = true; m.at = rec.id; } }); }
+    recs.forEach(function (r) {
+      if (r.abandoned) return;
+      if (isGame(r)) n.games++;
+      (r.plies || []).forEach(function (x) { if (x.opp && x.opp.found && !x.hint) { n.finds++; n.stars++; } });
+      if (r.replay) {
+        var pass = r.replay.pass != null ? !!r.replay.pass : replayPass(r), k = r.replay.from + ':' + r.replay.i;
+        if (pass) { n.replays++; n.stars += 2; run[k] = (run[k] || 0) + 1; if (run[k] === cfg.replaySpacing.length) n.retired++; } else run[k] = 0;
+      }
+      mark(r);
+    });
+    var pt = path(profile, records, cfg), strong = strengths(profile, records, cfg).length;
+    n.focus = pt.done.length; n.strong = strong;
+    var lastId = recs.length ? recs[recs.length - 1].id : null;
+    out.forEach(function (m) {
+      if (!m.earned && n[m.kind] >= m.need) { m.earned = true; m.at = lastId; }
+      m.have = n[m.kind] || 0;
+    });
+    return out;
+  }
+
+  // A finished focus, told back: how it went before, the finds on the way,
+  // and the proof. → { id, name, games, before: {found, chances}, during: {found, chances}, finds: [{rec, i, detail}] } or null
+  function focusRecap(profile, records, id, opts) {
+    var cfg = merge(CFG, opts), recs = mine(profile, records), start = -1, end = recs.length, cur = null;
+    recs.forEach(function (r, k) {
+      var f = r.coach && r.coach.focus;
+      if (f && f !== cur) { if (f === id) { start = k; end = recs.length; } else if (cur === id) end = k; cur = f; }
+    });
+    if (start < 0) return null;
+    var before = { found: 0, chances: 0 }, during = { found: 0, chances: 0 }, finds = [], games = 0;
+    recs.slice(0, start).filter(isGame).slice(-cfg.window).forEach(function (r) {
+      chances(r, cfg).forEach(function (c) { if (c.concept === id) { before.chances++; if (c.found) before.found++; } });
+    });
+    recs.slice(start, end).forEach(function (r) {
+      if (isGame(r) && !r.external) games++;
+      chances(r, cfg).forEach(function (c) {
+        if (c.concept !== id) return;
+        if (isGame(r)) { during.chances++; if (c.found) during.found++; }
+        if (c.found && !c.hint) finds.push({ rec: r.id, i: c.i, detail: c.detail, replay: !!r.replay });
+      });
+    });
+    return { id: id, name: name(id), games: games, before: before, during: during, finds: finds.slice(-3) };
+  }
+
+  var api = { skillMap: skillMap, milestones: milestones, focusRecap: focusRecap, replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessCoach = api;
 })(typeof self !== 'undefined' ? self : this);

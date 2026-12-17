@@ -226,9 +226,10 @@
       if (s.stage === 'done') done.push({ id: cur, name: name(cur), games: s.games, at: n });
     }
     recs.forEach(function (rec) {
-      if (isGame(rec) && !rec.external) n++;
       var f = rec.coach && rec.coach.focus;
+      // A focus closed here was finished by the games before this one.
       if (f && f !== cur) { close(); cur = f; since = []; }
+      if (isGame(rec) && !rec.external) n++;
       if (rec.coach && rec.coach.support) support = rec.coach.support;
       if (cur) since.push(rec);
     });
@@ -464,7 +465,65 @@
     return { id: id, name: name(id), games: games, before: before, during: during, finds: finds.slice(-3) };
   }
 
-  var api = { videoPlan: videoPlan, skillMap: skillMap, milestones: milestones, focusRecap: focusRecap, replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
+  // ---------- product numbers (D75) ----------
+
+  // Does the coach work for real players? Counted over every synced player
+  // for the owner's admin page: who comes back, who gets a focus and
+  // finishes it, Replays and hints, and the find rate of a finished focus
+  // before, during and after (the real-player check). No DOM, no network.
+  //   players: [{ identity: { id }, records }]
+  function product(players, opts) {
+    var cfg = merge(CFG, opts);
+    var out = { players: 0, funnel: { 1: 0, 2: 0, 5: 0, 10: 0, 25: 0 }, focus: { players: 0, finished: 0, playersFinished: 0, games: [] },
+      replays: { tries: 0, passed: 0, players: 0 }, hints: { asked: 0, games: 0 },
+      finds: { before: { found: 0, chances: 0 }, during: { found: 0, chances: 0 }, after: { found: 0, chances: 0 } } };
+    (players || []).forEach(function (pl) {
+      var prof = pl.identity || {}, recs = mine(prof, pl.records), here = recs.filter(function (r) { return isGame(r) && !r.external; });
+      if (!here.length) return;
+      out.players++;
+      Object.keys(out.funnel).forEach(function (k) { if (here.length >= +k) out.funnel[k]++; });
+      if (here.some(function (r) { return r.coach && r.coach.focus; })) out.focus.players++;
+      var pt = path(prof, pl.records, cfg);
+      if (pt.done.length) out.focus.playersFinished++;
+      out.focus.finished += pt.done.length;
+      pt.done.forEach(function (d) { out.focus.games.push(d.games); });
+      var rp = recs.filter(function (r) { return r.replay && !r.abandoned; });
+      if (rp.length) out.replays.players++;
+      rp.forEach(function (r) { out.replays.tries++; if (r.replay.pass != null ? r.replay.pass : replayPass(r)) out.replays.passed++; });
+      here.forEach(function (r) { out.hints.games++; (r.plies || []).forEach(function (x) { if (x.hint) out.hints.asked++; }); });
+      // A finished focus's pattern: found before it began, while on it, after it.
+      pt.done.forEach(function (d) {
+        var fr = focusRecap(prof, pl.records, d.id, cfg);
+        if (!fr) return;
+        ['before', 'during'].forEach(function (k) { out.finds[k].found += fr[k].found; out.finds[k].chances += fr[k].chances; });
+        var n = 0;
+        recs.forEach(function (r) {
+          if (!isGame(r) || r.external) return;
+          n++;
+          if (n <= d.at) return;
+          chances(r, cfg).forEach(function (c) { if (c.concept === d.id && !c.hint) { out.finds.after.chances++; if (c.found) out.finds.after.found++; } });
+        });
+      });
+    });
+    var g = out.focus.games.slice().sort(function (a, b) { return a - b; });
+    out.focus.medianGames = g.length ? g[Math.floor(g.length / 2)] : null;
+    delete out.focus.games;
+    out.hints.perGame = out.hints.games ? Math.round(100 * out.hints.asked / out.hints.games) / 100 : 0;
+    return out;
+  }
+  function share(x) { return x.chances ? Math.round(100 * x.found / x.chances) + '% (' + x.found + ' of ' + x.chances + ')' : 'none yet'; }
+  // The numbers in plain lines, for the admin page.
+  function productLines(p) {
+    var f = p.funnel;
+    return [
+      'Players who finished a game here: ' + p.players + '. Played 2+: ' + f[2] + ', 5+: ' + f[5] + ', 10+: ' + f[10] + ', 25+: ' + f[25] + '.',
+      'Coach: ' + p.focus.players + ' played with a focus; ' + p.focus.playersFinished + ' finished one (' + p.focus.finished + ' focuses' + (p.focus.medianGames != null ? ', median ' + p.focus.medianGames + ' games each' : '') + ').',
+      'Replays: ' + p.replays.tries + ' tried by ' + p.replays.players + ' players, ' + (p.replays.tries ? Math.round(100 * p.replays.passed / p.replays.tries) : 0) + '% passed. Hints: ' + p.hints.perGame + ' a game.',
+      'Finished focuses, found: before ' + share(p.finds.before) + ', while on it ' + share(p.finds.during) + ', after, unhinted ' + share(p.finds.after) + '.'
+    ];
+  }
+
+  var api = { product: product, productLines: productLines, videoPlan: videoPlan, skillMap: skillMap, milestones: milestones, focusRecap: focusRecap, replays: replays, replayPass: replayPass, stars: stars, leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessCoach = api;
 })(typeof self !== 'undefined' ? self : this);

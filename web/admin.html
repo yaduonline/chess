@@ -15,7 +15,7 @@
   .stats b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
   .stats span { color: var(--muted); font-size: .9rem; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  td button, #aKeys button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 32px; }
+  td button, #aKeys button, #aProd button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 32px; }
   .graph { padding: 4px 0 16px; }
   main { max-width: 960px; }
 </style>
@@ -34,6 +34,8 @@
   </table></div>
   <h2>Key moments</h2>
   <p id="aKeys">Does revealing a missed pattern help the player find it the next time it comes up (D58)? <button type="button" id="aKeysBtn">Count over all players</button></p>
+  <h2>Product numbers</h2>
+  <div id="aProd"><p>Is the coach working for real players (D75)? Who comes back, who finishes a focus, Replays and hints, and whether a finished focus's pattern is found more often afterwards. <button type="button" id="aProdBtn">Count over all players</button></p></div>
   <p class="muted">Games are games finished here (imports and unfinished ones counted apart). Level now is the player's report-card estimate ("About N") after their latest game, D55; "Graph" shows it after every game, rebuilt from their records.</p>
 </div>
 </main>
@@ -42,6 +44,9 @@
 <script src="curriculum.js"></script>
 <script src="report.js"></script>
 <script src="keys.js"></script>
+<script src="concepts.js"></script>
+<script src="review.js"></script>
+<script src="coach.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

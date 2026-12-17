@@ -1331,3 +1331,27 @@ published site comparisons (they disagree by 100-300 points and drift);
 replacing our estimate with the site rating (hides how they play here).
 _Revisit_ when enough players import games to fit one shared mapping per
 site and speed (then use it for players who import nothing).
+
+**D75. Product numbers and the real-player check (2026-12-17).**
+Phase 4 of the coach plan (D67). `coach.js product` counts, over every
+synced player's records, what says whether the coach works: the return
+funnel (players with 1, 2, 5, 10, 25 games here), players who played with
+a focus and who finished one (median games per focus), Replays tried and
+passed, hints a game, and for every finished focus how often its pattern
+was found before the focus began, while on it, and after it (unhinted).
+The admin page shows them on demand (one request a player, like the key
+moments line, D58), with the median level change from game 5 to now for
+players with 15+ games. `coach.js path` now dates a finished focus by the
+games before the next focus began (it counted that game too).
+**The real-player check** (stage 4 of D49, run by the owner once players
+exist): the coach is working if, over at least 20 finished focuses, the
+after-find rate is at least 15 points above the before rate (stage 0 saw
+about 1.5 points from exposure alone, D59), the feedback arms (D69) show a
+lift for retry or reveal over silent at about 50 misses an arm, and at
+least a third of players who finish one game play five. Below that, the
+first lever is the focus choice (learnability weight, D67), then Replay
+spacing (D70). _Alternatives:_ an analytics service (the game sends no
+tracking; synced records already hold everything, D27); a server-side
+nightly job (needs nothing yet at this scale; the admin page is enough).
+_Revisit_ past a few hundred players, when one request a player gets slow:
+then compute the numbers in the Worker with SQL.

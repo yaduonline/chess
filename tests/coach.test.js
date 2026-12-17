@@ -198,6 +198,25 @@
       assert.ok(total < 60000, 'a short video: ' + total);
     },
 
+    'product numbers over players: funnel, focus, replays, finds before and after (D75)': function () {
+      var a = [rec([chance(5, 'fork', false), chance(6, 'fork', false)], { profile: 'a' })];
+      for (var g = 0; g < 8; g++) a.push(rec([chance(5, 'fork', true, 300, g === 1 ? { hint: 2 } : null)], { profile: 'a', coach: { focus: 'fork', seen: true } }));
+      a.push(rec([chance(5, 'fork', true)], { profile: 'a', coach: { focus: 'pin' } }));
+      a.push(rec([chance(5, 'fork', false)], { profile: 'a', replay: { from: 'x', i: 5, concept: 'fork', pass: false } }));
+      var b = [rec([], { profile: 'b' })];
+      var p = CO.product([{ identity: { id: 'a' }, records: a }, { identity: { id: 'b' }, records: b }, { identity: { id: 'c' }, records: [] }]);
+      assert.equal(p.players, 2);
+      assert.equal(p.funnel[2], 1); assert.equal(p.funnel[5], 1); assert.equal(p.funnel[10], 1);
+      assert.equal(p.focus.players, 1); assert.equal(p.focus.playersFinished, 1); assert.equal(p.focus.finished, 1);
+      assert.equal(p.replays.tries, 1); assert.equal(p.replays.passed, 0);
+      assert.equal(p.hints.asked, 1);
+      assert.equal(p.finds.before.chances, 2); assert.equal(p.finds.before.found, 0);
+      assert.ok(p.finds.after.chances >= 1 && p.finds.after.found === p.finds.after.chances, JSON.stringify(p.finds));
+      var lines = CO.productLines(p);
+      assert.equal(lines.length, 4);
+      assert.ok(/Played 2\+: 1/.test(lines[0]) && /before 0% \(0 of 2\)/.test(lines[3]), lines.join(' | '));
+    },
+
     'three passes in a row retire a replay': function () {
       var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })], from = recs[0].id;
       for (var k = 0; k < 3; k++) recs.push(rec([], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));

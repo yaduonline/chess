@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync, Rep = window.ChessReport, Keys = window.ChessKeys;
+  var E = window.ChessEngine, L = window.ChessLearner, M = window.ChessMentor, C = window.ChessConcepts, R = window.ChessRecords, K = window.ChessCurriculum, Y = window.ChessSync, Rep = window.ChessReport, Keys = window.ChessKeys, Co = window.ChessCoach;
   var KEY = 'guavachess.v1';
   var LETTER = { 1: 'P', 2: 'N', 3: 'B', 4: 'R', 5: 'Q', 6: 'K' };
   var NAMES = { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' };
@@ -90,6 +90,11 @@
     // can see today. New detectors join here with no other change.
     var catalogue = K.live(C.CONCEPTS);
     var list = L.shortlist(p, catalogue, Math.random, p.lastFocus);
+    // The coach's focus (D67) leads the shortlist when the opponent can
+    // create it; a focus it can only watch (defence, principles) is still
+    // the game's focus and is judged on every move.
+    var plan = coachPlan(p);
+    if (plan.focus && catalogue[plan.focus]) list = [plan.focus].concat(list.filter(function (k) { return k !== plan.focus; })).slice(0, L.DEFAULTS.shortlistSize);
     store.game = {
       id: Date.now(),
       start: E.START_FEN,
@@ -99,6 +104,7 @@
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
       shortlist: list,
+      coach: { focus: plan.focus, support: plan.support, seen: !!coachNotes(p).seen[plan.focus] },
       why: R.whyAll(p, list, catalogue),
       met: [],
       cruising: L.recentScore(p) > p.targetScore + 0.15,
@@ -291,7 +297,17 @@
     line.innerHTML = '';
     if (!k) {
       line.className = 'plan';
-      line.textContent = g.over || replay ? '' : Rep.planLine(g.shortlist || []);
+      if (g.over || replay) { line.textContent = ''; return; }
+      // The coach's focus first (D67), then the rest of the plan; a tap
+      // opens the coach.
+      var f = g.coach && g.coach.focus, rest = (g.shortlist || []).filter(function (k) { return k !== f; });
+      if (f) {
+        line.appendChild(el('b', null, 'Focus: ' + coachName(f) + '. '));
+        if (rest.length) line.appendChild(document.createTextNode(Rep.planLine(rest).replace('This game, Guava steers toward', 'Guava also steers toward') + ' '));
+      } else line.appendChild(document.createTextNode(Rep.planLine(g.shortlist || []) + ' '));
+      var cb = el('button', 'link', 'Coach');
+      cb.type = 'button'; cb.onclick = openCoach;
+      line.appendChild(cb);
       return;
     }
     if (k.pending) {
@@ -1076,6 +1092,162 @@
     if ($('progressCard').classList.contains('open') && !(history.state && history.state.progress)) $('progressCard').classList.remove('open');
   });
 
+  // ---------- the coach (D67, coach.js) ----------
+  // One focus at a time, at the player's own pace: See it, Practise, Prove
+  // it. Everything shown comes from the game records, so every device says
+  // the same; only two small notes live on this device until the next game
+  // records them: a focus the player swapped away from, and that they
+  // opened the See it moments.
+  var COACH_KEY = 'guavachess.coach';
+  function coachName(id) { var c = K.byId[id]; return c ? c.name : id; }
+  function coachNotes(p) {
+    var all = {};
+    try { all = JSON.parse(localStorage.getItem(COACH_KEY) || '{}') || {}; } catch (e) { all = {}; }
+    var n = all[p.id] || {};
+    return { skip: n.skip || [], seen: n.seen || {} };
+  }
+  function setCoachNotes(p, n) {
+    var all = {};
+    try { all = JSON.parse(localStorage.getItem(COACH_KEY) || '{}') || {}; } catch (e) { all = {}; }
+    all[p.id] = n;
+    try { localStorage.setItem(COACH_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+  }
+  function coachPlan(p) {
+    var n = coachNotes(p);
+    // A swap is needed only until a game records another focus.
+    if (n.skip.length) {
+      var cur = Co.path(p, store.records).focus;
+      if (cur && n.skip.indexOf(cur) < 0) { n.skip = []; setCoachNotes(p, n); }
+    }
+    return Co.plan(p, store.records, { skip: n.skip });
+  }
+  function pct(x) { return Math.round(x * 100); }
+  function recordById(id) { return store.records.filter(function (r) { return r.id === id; })[0] || null; }
+  function evidenceButton(ev, label) {
+    var rec = recordById(ev.rec);
+    if (!rec) return null;
+    var b = el('button', 'btn', label);
+    b.type = 'button';
+    b.onclick = function () { $('coachCard').classList.remove('open'); openReview(rec, { at: ev.i, done: function () { openCoach(); } }); };
+    return b;
+  }
+  function stageText(st) {
+    if (st.stage === 'see') return 'See it: look at the moments below from your own games, then play.';
+    if (st.stage === 'practise') return 'Practise: find it ' + st.practise.need + ' times, in games or with hints. Found ' + st.practise.found + ' so far.';
+    if (st.prove.gapLeft > 0) return 'Prove it: play ' + st.prove.gapLeft + ' more ' + (st.prove.gapLeft === 1 ? 'game' : 'games') + ' first, so the check is that it stuck. Then find it ' + st.prove.need + ' times in ' + st.prove.window + ' chances, without hints.';
+    return 'Prove it: found ' + st.prove.found + ' of your last ' + st.prove.chances + (st.prove.chances === 1 ? ' chance' : ' chances') + ' without hints. ' + st.prove.need + ' of ' + st.prove.window + ' finishes it.';
+  }
+  function renderCoach() {
+    var body = $('coachBody'), p = profile();
+    body.innerHTML = '';
+    var notes = coachNotes(p), plan = coachPlan(p), path = Co.path(p, store.records);
+    var read = Co.firstRead(p, store.records);
+    var leak = read.leaks.filter(function (l) { return l.id === plan.focus; })[0] || Co.leaks(p, store.records).filter(function (l) { return l.id === plan.focus; })[0] || null;
+    var st = path.focus === plan.focus ? path : { stage: 'see', practise: { found: 0, need: Co.CFG.practiseNeed }, prove: { gapLeft: Co.CFG.proveGap } };
+    if (st.stage === 'see' && notes.seen[plan.focus]) st = { stage: 'practise', practise: st.practise, prove: st.prove };
+    // The focus
+    var sec = el('section', 'focus');
+    sec.appendChild(el('p', 'kicker', 'Your focus'));
+    sec.appendChild(el('h3', null, capital(coachName(plan.focus))));
+    var why;
+    if (leak) why = 'Over your last ' + read.games + (read.games === 1 ? ' game' : ' games') + ' you found it ' + Math.round(leak.found) + ' of ' + Math.round(leak.chances) + ' times, and the misses cost you about ' + pct(leak.cost) + '% of a win a game. ' + (leak.chance >= 0.3 && leak.chance <= 0.7 ? 'You are close to getting it, so it is worth the most right now.' : 'It costs you the most, so it comes first.');
+    else if (plan.reason === 'start') why = 'A good place to start: it decides many games at your level, and Guava can set it up for you.';
+    else why = 'You are working on it now.';
+    sec.appendChild(el('p', 'muted', why));
+    var ol = el('ol', 'stages');
+    [['see', 'See it'], ['practise', 'Practise'], ['prove', 'Prove it']].forEach(function (x, k) {
+      var order = { see: 0, practise: 1, prove: 2, done: 3 }[st.stage];
+      var li = el('li', k < order ? 'done' : k === order ? 'now' : '', x[1]);
+      if (k === order) li.setAttribute('aria-current', 'step');
+      ol.appendChild(li);
+    });
+    sec.appendChild(ol);
+    sec.appendChild(el('p', null, stageText(st)));
+    if (st.stalled) sec.appendChild(el('p', 'muted', 'This one is taking a while, and that is normal. You can keep going, or swap to another focus and come back to it later.'));
+    var ev = (leak && leak.evidence) || [];
+    if (ev.length) {
+      var row = el('div', 'row left evidence');
+      ev.slice(0, 2).forEach(function (e, k) {
+        var r = recordById(e.rec), d = r ? new Date(r.ended) : null;
+        var b = evidenceButton(e, 'Moment ' + (k + 1) + (d ? ': ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', move ' + (Math.floor(e.i / 2) + 1) : ''));
+        if (b) { b.addEventListener('click', function () { notes.seen[plan.focus] = true; setCoachNotes(p, notes); }); row.appendChild(b); }
+      });
+      sec.appendChild(row);
+    }
+    var acts = el('div', 'row left');
+    var play = el('button', 'btn primary', store.game && store.game.moves.length && !store.game.over ? 'Back to your game' : 'Play a game');
+    play.type = 'button';
+    play.onclick = function () {
+      if (st.stage === 'see') { notes.seen[plan.focus] = true; setCoachNotes(p, notes); }
+      closeCards();
+      if (!store.game || store.game.over) newGame();
+      else if (!store.game.moves.length && store.game.coach && store.game.coach.focus !== plan.focus) newGame();
+      else render();
+    };
+    acts.appendChild(play);
+    var swap = el('button', 'btn swap', 'Swap focus');
+    swap.type = 'button';
+    swap.onclick = function () {
+      notes.skip = notes.skip.concat([plan.focus]).slice(-6); setCoachNotes(p, notes);
+      // A game not started yet picks up the new focus.
+      if (store.game && !store.game.moves.length && !store.game.over) newGame();
+      renderCoach();
+    };
+    acts.appendChild(swap);
+    sec.appendChild(acts);
+    body.appendChild(sec);
+    // What costs you games, and what you're good at (the first read)
+    if (read.games) {
+      var cols = el('div', 'cols'), a = el('div'), b = el('div');
+      cols.appendChild(a); cols.appendChild(b); body.appendChild(cols);
+      a.appendChild(el('h3', null, 'What costs you the most'));
+      if (read.leaks.length) {
+        var ul = el('ul', 'leaks');
+        read.leaks.forEach(function (l) {
+          var li = el('li'), t = el('div', 't');
+          t.appendChild(el('b', null, capital(l.name)));
+          if (l.id === plan.focus) t.appendChild(el('span', 'chip learning', 'focus'));
+          li.appendChild(t);
+          li.appendChild(el('span', 'muted', 'Missed ' + Math.round(l.missed) + ' of ' + Math.round(l.chances) + '; about ' + pct(l.cost) + '% of a win a game.'));
+          var m = el('span', 'meter'), fill = el('i');
+          fill.style.width = Math.min(100, pct(l.cost) * 2) + '%';
+          m.appendChild(fill); li.appendChild(m);
+          ul.appendChild(li);
+        });
+        a.appendChild(ul);
+      } else a.appendChild(el('p', 'muted', 'Nothing has cost you much yet. A few more games and this fills in.'));
+      b.appendChild(el('h3', null, 'What you do well'));
+      if (read.strengths.length) {
+        var sl = el('ul');
+        read.strengths.forEach(function (x) { sl.appendChild(el('li', null, capital(x.name) + ': found ' + Math.round(x.found) + ' of ' + Math.round(x.chances) + '.')); });
+        b.appendChild(sl);
+      } else b.appendChild(el('p', 'muted', 'Strengths show up once you have found a pattern at least three times.'));
+      if (path.done.length) {
+        b.appendChild(el('h3', null, 'Finished'));
+        var dl = el('ul');
+        path.done.forEach(function (d) { dl.appendChild(el('li', null, capital(d.name) + ', in ' + d.games + (d.games === 1 ? ' game' : ' games') + '.')); });
+        b.appendChild(dl);
+      }
+      body.appendChild(el('p', 'muted', 'From your last ' + read.games + (read.games === 1 ? ' game' : ' games') + (read.imported ? ' (' + read.imported + ' imported)' : '') + '. A focus ends when your games show you have it, not on a date: go as fast or as slowly as you like.'));
+    } else {
+      body.appendChild(el('p', 'muted', 'Play a game, or import your games from Lichess or Chess.com, and the coach reads them: what costs you the most, what you do well, and what to work on first.'));
+    }
+    var links = el('p', 'muted');
+    var pb = el('button', 'link', 'Your progress'); pb.type = 'button'; pb.onclick = function () { $('coachCard').classList.remove('open'); openProgress(); };
+    var ib = el('button', 'link', 'Import your games'); ib.type = 'button'; ib.onclick = function () { $('coachCard').classList.remove('open'); openImport(); };
+    links.appendChild(pb); links.appendChild(document.createTextNode(' · ')); links.appendChild(ib);
+    body.appendChild(links);
+  }
+  function openCoach() {
+    renderCoach();
+    if ($('coachCard').classList.contains('open')) return;
+    openCard('coachCard'); $('coachCard').querySelector('.box').scrollTop = 0;
+    if (!(history.state && history.state.coach)) { try { history.pushState({ coach: 1 }, '', '#coach'); } catch (e) { /* file:// in some browsers */ } }
+  }
+  window.addEventListener('popstate', function () {
+    if ($('coachCard').classList.contains('open') && !(history.state && history.state.coach)) $('coachCard').classList.remove('open');
+  });
+
   // ---------- your games (D64) ----------
   // Every past game, newest first; a tap opens its review, and Done comes
   // back here, to the same place in the list.
@@ -1793,9 +1965,9 @@
     if (box) box.scrollTop = 0;
   }
   function closeCards() {
-    var wasPage = $('progressCard').classList.contains('open') || $('gamesCard').classList.contains('open');
+    var wasPage = $('progressCard').classList.contains('open') || $('gamesCard').classList.contains('open') || $('coachCard').classList.contains('open');
     Array.prototype.forEach.call(document.querySelectorAll('.card.open'), function (c) { if (c.id !== 'welcomeCard') c.classList.remove('open'); });
-    if (wasPage && history.state && (history.state.progress || history.state.games)) history.back();
+    if (wasPage && history.state && (history.state.progress || history.state.games || history.state.coach)) history.back();
   }
 
   var newArmed = 0;
@@ -2197,8 +2369,10 @@
   $('tabAll').onclick = function () { setTab('all'); };
   $('rFlip').onclick = function () { flipped = !flipped; render(); if (replay) renderEvalBar(); };
   $('tabKey').onclick = function () { setTab('key'); };
-  $('progressBtn').onclick = openProgress;
-  $('endProgress').onclick = openProgress;
+  $('progressBtn').onclick = openCoach;
+  $('endProgress').onclick = openCoach;
+  $('mCoach').onclick = openCoach;
+  $('closeCoach').onclick = closeCards;
   $('closeProgress').onclick = closeCards;
   $('mImport').onclick = openImport;
   $('closeImport').onclick = closeCards;
@@ -2286,4 +2460,9 @@
   if (location.hash === '#rules') openCard('helpCard');
   else if (location.hash === '#games') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openGames(); }
   else if (location.hash === '#progress') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openProgress(); }
+  else if (location.hash === '#coach') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } openCoach(); }
+  // The coach is the home (D67): a player with games behind them, opening
+  // the game between games, sees their focus first; Play is one tap.
+  else if (!document.querySelector('.card.open') && store.game && !store.game.over && !store.game.moves.length &&
+    store.records.some(function (r) { return r.profile === store.current && !r.abandoned && !r.external; })) openCoach();
 })();

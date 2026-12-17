@@ -40,13 +40,13 @@ async function one(browser, base, size, scheme, tag) {
   await page.evaluate(function (moves) {
     var s = JSON.parse(localStorage.getItem('guavachess.v1'));
     var g = s.game;
-    g.player = 0; g.moves = moves.slice(); g.shortlist = ['mate', 'fork', 'pin']; g.met = []; g.over = null;
+    g.player = 0; g.moves = moves.slice(); g.shortlist = ['mate', 'fork', 'pin']; g.met = []; g.over = null; g.coach = null;  // a game from before the coach (D67)
     g.plies = moves.map(function (u, i) { return i % 2 ? { by: 'o', uci: u, loss: 0, best: 0 } : { by: 'p', uci: u, loss: 0, best: 30, of: 5, bestUci: u }; });
     localStorage.setItem('guavachess.v1', JSON.stringify(s));
   }, MOVES);
   await page.reload();
   var plan = await page.textContent('#planLine');
-  if (plan !== 'This game, Guava steers toward checkmate, a fork or a pin. Watch for them.') errors.push('plan line: ' + plan);
+  if (plan !== 'This game, Guava steers toward checkmate, a fork or a pin. Watch for them. Coach') errors.push('plan line: ' + plan);
   await page.screenshot({ path: OUT + '/plan-' + tag + '-start.png' });
   // h5 is board index 3*8+7 = 31, f7 is 1*8+5 = 13 (White at the bottom).
   await page.click('#board .sq:nth-child(32)');

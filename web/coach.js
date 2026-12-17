@@ -1,0 +1,296 @@
+/*
+ * Guava Chess — the coach (D67). No DOM.
+ *
+ * Turns a player's game records into what a personal coach says: what costs
+ * you the most, what you're good at, the one thing you're working on now,
+ * how far along you are, and the few moments of a game worth a recap.
+ * Everything is computed from records, so every device that has the same
+ * games says the same thing (D28).
+ *
+ *   leaks(profile, records)       → [{ id, name, family, cost, chances, found,
+ *                                      missed, chance, learn, score, evidence }]
+ *                                    most worth working on first
+ *   strengths(profile, records)   → [{ id, name, found, chances }]
+ *   path(profile, records)        → { focus, support, stage, see, practise,
+ *                                      prove, games, stalled, done: [...] }
+ *   plan(profile, records, opts)  → { focus, support, reason } for the next game
+ *   firstRead(profile, records)   → { rating, leaks: top 3, strengths: top 2 }
+ *   recap(rec, opts)              → [{ i, kind, title, text, say, arrows }]
+ *                                    5 to 7 moments for the game recap
+ *   say(text)                     → text for a voice: colour marks dropped
+ *
+ * A focus moves through three stages at the player's own pace, never by
+ * date (Yadnyesh, 2026-12-17):
+ *   see       two positions from your own games, explained, before playing
+ *   practise  find it CFG.practiseNeed times, anywhere (games, Replays, hints)
+ *   prove     in games, no hints, starting CFG.proveGap games after practice:
+ *             found CFG.proveNeed of the last CFG.proveWindow chances
+ * Then the focus is done and the next one is chosen.
+ *
+ * Game records carry the plan they were played under:
+ *   rec.coach = { focus, support, seen }  (seen: the See it card was opened)
+ */
+(function (root) {
+  'use strict';
+  var req = typeof require !== 'undefined';
+  var K = req ? require('./curriculum.js') : root.ChessCurriculum;
+  var L = req ? require('./learner.js') : root.ChessLearner;
+  var RV = req ? require('./review.js') : root.ChessReview;
+
+  var CFG = {
+    // Games the diagnosis reads, newest first. Coaches usually ask for the
+    // last 20-40 games (Aimchess reads 40); 20 keeps it about now. Guess.
+    window: 20,
+    // Imported games count at this weight, like the learner (D51).
+    externalWeight: 0.5,
+    // A move that gave away this much (cp) with no named cause counts as a
+    // careless move: "not walking into tactics". Same line as review.js.
+    mistake: 150,
+    // Lichess's winning-chances curve (analysis.js CFG.k): the drop in
+    // winning chances is the points a mistake cost, 0..1 per game.
+    k: 0.00368208,
+    // Learnability: a skill found about half the time is the one a coach
+    // works on (chance·(1-chance), as the shortlist, D31), never below this,
+    // so a skill you never find but that costs a lot still rises. Guess.
+    learnFloor: 0.35,
+    // A leak needs this many chances, or a cost this big, to be named. Guess.
+    minChances: 2,
+    // Strengths: found this share of at least this many chances. Guess.
+    strongShare: 0.7, strongMin: 3,
+    // Stages (Yadnyesh 2026-12-17: own pace, not weeks). practiseNeed finds
+    // anywhere; then proveGap games later, proveNeed of the last proveWindow
+    // chances in games without hints. The gap makes the proof a check that
+    // it stuck, not that it was fresh (spacing; Cepeda et al. 2006). Guesses
+    // to be tuned on real records.
+    practiseNeed: 3, proveGap: 3, proveNeed: 3, proveWindow: 4,
+    // Games without a stage step before the coach offers an easier step or
+    // a swap. Guess.
+    stallGames: 15,
+    // A finished focus can come back as a focus after this many games, if
+    // it is leaking again. Guess.
+    restGames: 30,
+    // The game recap: at most this many moments (Yadnyesh: 5-7).
+    recapMax: 7, recapMin: 3
+  };
+
+  function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in (b || {})) o[k] = b[k]; return o; }
+  function name(id) { var c = K.byId[id]; return c ? c.name : id; }
+  function winPct(cp, cfg) {
+    if (cp == null) return 50;
+    if (cp > 99000) return 100;
+    if (cp < -99000) return 0;
+    return 50 + 50 * (2 / (1 + Math.exp(-cfg.k * cp)) - 1);
+  }
+  // Points of a game (0..1) a move gave away, from the best eval and the loss.
+  function cost(best, loss, cfg) {
+    if (!(loss > 0)) return 0;
+    return Math.max(0, winPct(best, cfg) - winPct(best - loss, cfg)) / 100;
+  }
+
+  function isGame(r) { return r && !r.abandoned && !r.replay; }
+  function mine(profile, records) {
+    return (records || []).filter(function (r) { return r && r.profile === profile.id; })
+      .sort(function (a, b) { return (a.ended || 0) - (b.ended || 0); });
+  }
+
+  // Every chance a record holds, in move order: { i, concept, found, cost, hint, key }.
+  function chances(rec, cfg) {
+    var out = [];
+    (rec.plies || []).forEach(function (x) {
+      var named = false;
+      if (x.opp) {
+        out.push({ i: x.i, concept: x.opp.concept, found: !!x.opp.found, hint: !!x.hint,
+          cost: x.opp.found ? 0 : cost(x.best, x.opp.gain || 0, cfg), detail: x.opp.detail || null });
+      }
+      (x.prin || []).forEach(function (o) {
+        if (!o.found) named = true;
+        out.push({ i: x.i, concept: o.concept, found: !!o.found, hint: !!x.hint,
+          cost: o.found ? 0 : cost(x.best, x.loss || 0, cfg), detail: o.detail || null });
+      });
+      // A costly move nothing explains is a careless one.
+      if (!named && !x.opp && x.loss >= cfg.mistake && !(Math.abs(x.best) > L.DEFAULTS.decidedEval)) {
+        out.push({ i: x.i, concept: 'blunder-check', found: false, hint: !!x.hint, cost: cost(x.best, x.loss, cfg), detail: null, careless: true });
+      }
+    });
+    return out;
+  }
+
+  function tally(profile, records, cfg) {
+    var games = mine(profile, records).filter(isGame).slice(-cfg.window);
+    var by = {}, weight = 0;
+    games.forEach(function (rec) {
+      var w = rec.external ? cfg.externalWeight : 1;
+      weight += w;
+      chances(rec, cfg).forEach(function (c) {
+        if (!K.byId[c.concept]) return;
+        var t = by[c.concept] || (by[c.concept] = { id: c.concept, chances: 0, found: 0, missed: 0, lost: 0, evidence: [] });
+        t.chances += w;
+        if (c.found) t.found += w;
+        else { t.missed += w; t.lost += c.cost * w; t.evidence.push({ rec: rec.id, i: c.i, cost: c.cost, detail: c.detail }); }
+      });
+    });
+    return { by: by, weight: weight, games: games.length };
+  }
+
+  function leaks(profile, records, opts) {
+    var cfg = merge(CFG, opts), t = tally(profile, records, cfg), out = [];
+    Object.keys(t.by).forEach(function (id) {
+      var x = t.by[id], item = K.byId[id];
+      if (!x.missed) return;
+      var per = t.weight ? x.lost / t.weight : 0;
+      if (x.chances < cfg.minChances && per < 0.05) return;
+      var ch = L.findChance(profile, id, item.rating);
+      var learn = Math.max(cfg.learnFloor, 4 * ch * (1 - ch));
+      x.evidence.sort(function (a, b) { return b.cost - a.cost; });
+      out.push({ id: id, name: item.name, family: item.family, cost: Math.round(per * 100) / 100,
+        chances: x.chances, found: x.found, missed: x.missed, chance: Math.round(ch * 100) / 100,
+        learn: Math.round(learn * 100) / 100, score: per * learn, evidence: x.evidence.slice(0, 3) });
+    });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out;
+  }
+
+  function strengths(profile, records, opts) {
+    var cfg = merge(CFG, opts), t = tally(profile, records, cfg), out = [];
+    Object.keys(t.by).forEach(function (id) {
+      var x = t.by[id];
+      if (x.chances >= cfg.strongMin && x.found / x.chances >= cfg.strongShare) out.push({ id: id, name: name(id), found: x.found, chances: x.chances });
+    });
+    out.sort(function (a, b) { return (b.found / b.chances - a.found / a.chances) || (b.chances - a.chances); });
+    return out;
+  }
+
+  // Where a focus stands, from the records played since it began.
+  function stage(focus, recs, cfg) {
+    var s = { see: false, practise: { found: 0, need: cfg.practiseNeed }, prove: { found: 0, chances: 0, need: cfg.proveNeed, window: cfg.proveWindow, gapLeft: cfg.proveGap },
+      stage: 'see', games: 0, sinceStep: 0 };
+    var practisedAt = -1, provedAt = -1, last = [], g = 0;
+    recs.forEach(function (rec) {
+      if (rec.coach && rec.coach.seen) s.see = true;
+      var game = isGame(rec) && !rec.external;
+      if (game) { g++; s.sinceStep++; }
+      var stepped = false;
+      chances(rec, cfg).forEach(function (c) {
+        if (c.concept !== focus) return;
+        if (practisedAt < 0) {
+          if (c.found) { s.practise.found++; stepped = true; }
+          if (s.practise.found >= cfg.practiseNeed) practisedAt = g;
+          return;
+        }
+        if (!game || c.hint || g - practisedAt < cfg.proveGap) return;
+        if (provedAt >= 0) return;
+        last.push(c.found); if (last.length > cfg.proveWindow) last.shift();
+        if (c.found) stepped = true;
+        // Proven once is proven: later misses belong to the next diagnosis.
+        if (last.filter(Boolean).length >= cfg.proveNeed) provedAt = g;
+      });
+      if (stepped) s.sinceStep = 0;
+    });
+    s.games = g;
+    if (practisedAt >= 0) s.prove.gapLeft = Math.max(0, cfg.proveGap - (g - practisedAt));
+    s.prove.chances = last.length;
+    s.prove.found = last.filter(Boolean).length;
+    if (!s.see && !s.practise.found && practisedAt < 0) s.stage = 'see';
+    else if (practisedAt < 0) s.stage = 'practise';
+    else if (provedAt >= 0) s.stage = 'done';
+    else s.stage = 'prove';
+    // Seeing counts once anything else has happened: a found chance shows it.
+    if (s.stage !== 'see') s.see = true;
+    s.stalled = s.stage !== 'done' && s.sinceStep >= cfg.stallGames;
+    return s;
+  }
+
+  // The coaching path: which focus is current, how far along, and which
+  // are finished. Walks the records in order; a focus starts at the first
+  // record carrying it and runs until done or until a record names another.
+  function path(profile, records, opts) {
+    var cfg = merge(CFG, opts), recs = mine(profile, records);
+    var done = [], cur = null, since = [], support = null, n = 0;
+    function close() {
+      if (!cur) return;
+      var s = stage(cur, since, cfg);
+      if (s.stage === 'done') done.push({ id: cur, name: name(cur), games: s.games, at: n });
+    }
+    recs.forEach(function (rec) {
+      if (isGame(rec) && !rec.external) n++;
+      var f = rec.coach && rec.coach.focus;
+      if (f && f !== cur) { close(); cur = f; since = []; }
+      if (rec.coach && rec.coach.support) support = rec.coach.support;
+      if (cur) since.push(rec);
+    });
+    var out = { focus: null, support: support, stage: null, done: done, games: n };
+    if (cur) {
+      var s = stage(cur, since, cfg);
+      if (s.stage === 'done') { if (!done.some(function (d) { return d.id === cur && d.at === n; })) done.push({ id: cur, name: name(cur), games: s.games, at: n }); }
+      else { out.focus = cur; out.name = name(cur); Object.keys(s).forEach(function (k) { out[k] = s[k]; }); }
+    }
+    return out;
+  }
+
+  // The focus for the next game: keep the current one; otherwise the top
+  // leak not finished recently; with no evidence yet, the most ready
+  // pattern the opponent can create (the shortlist's head).
+  function plan(profile, records, opts) {
+    var cfg = merge(CFG, opts), p = path(profile, records, cfg);
+    var skip = (opts && opts.skip) || [];
+    if (p.focus && skip.indexOf(p.focus) < 0) return { focus: p.focus, support: p.support, reason: 'current' };
+    var rested = {};
+    p.done.forEach(function (d) { if (p.games - d.at < cfg.restGames) rested[d.id] = true; });
+    var list = leaks(profile, records, cfg).filter(function (l) { return !rested[l.id] && skip.indexOf(l.id) < 0; });
+    if (list.length) return { focus: list[0].id, support: list[1] ? list[1].id : null, reason: 'leak', leak: list[0] };
+    var live = K.live();
+    var pick = Object.keys(live).filter(function (k) { return !rested[k] && skip.indexOf(k) < 0; })
+      .map(function (k) { var c = L.findChance(profile, k, live[k].rating); return { k: k, w: c * (1 - c) }; })
+      .sort(function (a, b) { return b.w - a.w; });
+    return { focus: pick.length ? pick[0].k : 'hanging', support: pick[1] ? pick[1].k : null, reason: 'start' };
+  }
+
+  // What the coach says after the first game or an import.
+  function firstRead(profile, records, opts) {
+    var games = mine(profile, records).filter(isGame);
+    return { games: games.length, imported: games.filter(function (r) { return r.external; }).length,
+      rating: Math.round((profile.strength || 0) / 10) * 10,
+      leaks: leaks(profile, records, opts).slice(0, 3), strengths: strengths(profile, records, opts).slice(0, 2) };
+  }
+
+  // ---------- game recap ----------
+
+  // Spoken text: drop the colour marks the captions use for arrows.
+  function say(text) {
+    return String(text || '').replace(/\s*\((green|orange|red)\)/g, '').replace(/✦\s*/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // Rank a review moment for the recap: the game's key moments and focus
+  // first, then the costliest, then what you did well.
+  function weight(m, rec, focus) {
+    var w = 0;
+    if (m.key) w += 50;
+    if (m.concept && m.concept === focus) w += 40;
+    if (m.kind === 'chance') w += m.good ? 25 : 30;
+    if (m.kind === 'mistake') w += 28;
+    if (m.kind === 'slip') w += m.good ? 18 : 22;
+    if (m.kind === 'principle') w += 8;
+    var x = (rec.plies || []).filter(function (p) { return p.i === m.i; })[0];
+    if (x) w += Math.min(20, (x.loss || (x.opp && x.opp.gain) || 0) / 40);
+    return w;
+  }
+
+  function recap(rec, opts) {
+    opts = opts || {};
+    var cfg = merge(CFG, opts.cfg);
+    var all = RV.moments(rec, opts.analyse || null);
+    var focus = opts.focus || (rec.coach && rec.coach.focus) || (rec.shortlist && rec.shortlist[0]) || null;
+    // One moment per move; strongest first, then back into move order.
+    var picked = all.map(function (m) { return { m: m, w: weight(m, rec, focus) }; })
+      .sort(function (a, b) { return b.w - a.w; }).slice(0, cfg.recapMax)
+      .map(function (x) { return x.m; }).sort(function (a, b) { return a.i - b.i; });
+    return picked.map(function (m) {
+      return { i: m.i, kind: m.kind, good: m.good, concept: m.concept || null, title: m.title.replace(/^✦\s*/, ''),
+        text: m.text, say: say('Move ' + m.move.replace(/…$/, '') + '. ' + m.title.replace(/^✦\s*Key moment:\s*/i, '') + '. ' + m.text), arrows: m.arrows };
+    });
+  }
+
+  var api = { leaks: leaks, strengths: strengths, path: path, plan: plan, firstRead: firstRead, recap: recap, say: say, chances: function (rec, o) { return chances(rec, merge(CFG, o)); }, CFG: CFG };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ChessCoach = api;
+})(typeof self !== 'undefined' ? self : this);

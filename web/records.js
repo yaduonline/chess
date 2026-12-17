@@ -18,6 +18,7 @@
  *     plies: [{ i, loss, best, of, opp?, key? }]  // the player's scored moves;
  *                                          // key: { concept, kind, revealed, retry } (D58)
  *     bait: [ply index...],                 // opponent moves chosen as bait
+ *     coach: { focus, support, seen },     // the coach's plan (D67)
  *     external: { site, gid, url, white, black, whiteElo, blackElo,
  *                 timeControl, imported } }   // only for imported games (D51)
  *
@@ -81,6 +82,8 @@
       strength: g.strength, playerStrength: g.playerStrength || null,
       focus: g.focus || (g.shortlist && g.shortlist[0]) || null, focusWhy: g.focusWhy || null,
       shortlist: (g.shortlist || (g.focus ? [g.focus] : [])).slice(), why: g.why || null, met: (g.met || []).slice(),
+      // The coach's plan this game was played under (D67, coach.js).
+      coach: g.coach ? { focus: g.coach.focus || null, support: g.coach.support || null, seen: !!g.coach.seen } : null,
       result: over ? over.result : null, reason: over ? over.reason : 'abandoned',
       score: over ? over.score : null, abandoned: !over,
       plies: plies, bait: bait, slips: slips,

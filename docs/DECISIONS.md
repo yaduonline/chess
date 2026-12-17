@@ -1142,3 +1142,40 @@ with more opening nudges (still not human: 26%).
 _Revisit_ if players at the extremes (under 800, over 2200) find openings
 odd (thin bands), if the file must shrink for the apps, or if we want the
 book to follow the player's own repertoire.
+
+**D67. A visible coach: one focus at a time, finished by evidence, not by
+date (2026-12-17).** Yadnyesh, 2026-12-17: "There's something missing at a
+higher level… a personal coach knows the user's strengths and weaknesses and
+generates curated content." The vision doc
+(https://claude.ai/artifact/AiC3SL26LFQ727T8FUoKAq) found that coaching lived
+only inside the opponent's move choice (PLAN §1: no lessons, no menus), and
+stage 0 (D59) showed exposure alone barely teaches. He approved making the
+coach visible, but not by weeks: "let players proceed with their own pace."
+So `web/coach.js` (no DOM) adds:
+- *Diagnosis by cost:* each missed chance, broken principle or careless move
+  (a loss of 150 cp or more with nothing named) costs the drop in winning
+  chances it caused (Lichess's curve, the same as analysis.js), summed per
+  game over the last 20 games (imports at half weight). Leaks rank by that
+  cost times learnability (chance·(1−chance), floor 0.35, as D31), so a
+  skill that costs a lot comes first even before the player is near it.
+- *One focus, three stages at the player's pace:* See it (moments from
+  their own games), Practise (3 finds anywhere), Prove it (3 of the last 4
+  chances in games, no hints, starting 3 games after practice, for a check
+  that it stuck). Proven once stays proven. Fifteen games with no step
+  flags a stall and the page offers a swap. No dates anywhere.
+- *State from records:* each game record carries `coach {focus, support,
+  seen}`; the path is a fold over records like the profile (D28), so every
+  device agrees. Only a swap and "seen" wait in localStorage until the next
+  game records them.
+- *The coach page is the home between games,* the toolbar's Coach button
+  and the end card's "Your coach" open it; the plan line leads with the
+  focus. A focus the opponent can bait leads the shortlist; a defence or
+  principle focus is judged on every move like before.
+- *Why-sentences:* a found key moment says why in the detector's words
+  ("You found it: a fork, knight fork on f7 hitting queen and rook").
+Every number is in `coach.js CFG` with its source (mostly guesses to tune
+on real records). _Alternatives:_ a weekly plan (first draft; rejected by
+Yadnyesh for pace); focus by find rate only (today's shortlist: ignores
+what costs games); a cloud coach writing with a language model (no
+server chess, offline, cost). _Revisit_ when real records show how many
+games a focus takes, or if players swap most focuses (wrong ranking).

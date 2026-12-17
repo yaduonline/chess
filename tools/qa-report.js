@@ -47,8 +47,8 @@ function seed() {
     await ctx.addInitScript(function (x) { if (!localStorage.getItem('guavachess.v1')) localStorage.setItem('guavachess.v1', x); }, s);
     var page = await ctx.newPage(), errors = [];
     page.on('pageerror', function (e) { errors.push(e.message); });
-    await page.goto(base);
-    await page.click('#progressBtn');
+    // Progress is a page of its own (#progress); the toolbar button opens the coach (D67).
+    await page.goto(base + '#progress');
     await page.waitForSelector('#progressCard.open'); await page.waitForTimeout(250);
     var text = await page.textContent('#progBody');
     check(/About \d+/.test(text), v.n + ': shows a rating estimate');
@@ -118,6 +118,8 @@ function seed() {
     await page.reload(); await page.waitForTimeout(300);
     var kept = await page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); });
     check(kept === 'light', v.n + ': Light kept after reload');
+    // Between games the coach is the home (D67): back to the game first.
+    if (await page.isVisible('#coachCard.open')) await page.click('#closeCoach');
     await page.click('#menuBtn'); await page.click('#thSystem');
     check(await page.evaluate(function () { return !document.documentElement.hasAttribute('data-theme') && !localStorage.getItem('theme'); }), v.n + ': Auto follows the device again');
     await page.click('#mHelp');

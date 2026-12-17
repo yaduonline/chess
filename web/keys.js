@@ -62,7 +62,9 @@
     var g = grade(quality);
     if (opp && opp.found) {
       return { kind: 'found', grade: g, reveal: false,
-        text: opts.retry ? 'That\'s the idea: ' + opp.label + '.' : 'You found it: ' + opp.label + '. Well spotted!' };
+        // Why it works, in one clause from the detector (D67): "knight fork
+        // on f7 hitting queen and rook".
+        text: (opts.retry ? 'That\'s the idea: ' + opp.label : 'You found it: ' + opp.label) + (opp.detail ? ', ' + opp.detail : '') + (opts.retry ? '.' : '. Well spotted!') };
     }
     if (opp) {
       var t = g === 'best' || g === 'good' ? 'Good move. There was an even stronger idea here, though.'

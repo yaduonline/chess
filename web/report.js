@@ -84,7 +84,8 @@
   function build(profile, records, opts) {
     opts = opts || {};
     var cfg = {}; Object.keys(CFG).forEach(function (k) { cfg[k] = opts[k] != null ? opts[k] : CFG[k]; });
-    var mine = (records || []).filter(function (r) { return r.profile === profile.id && !r.abandoned; })
+    // Replays (D70) are practice, not games.
+    var mine = (records || []).filter(function (r) { return r.profile === profile.id && !r.abandoned && !r.replay; })
       .sort(function (a, b) { return a.ended - b.ended; });
     var recent = mine.slice(-cfg.window);
     var all = [], perGame = [], byPhase = { opening: [], middlegame: [], endgame: [] };
@@ -157,7 +158,8 @@
   function history(profile, records, opts) {
     opts = opts || {};
     var cfg = {}; Object.keys(CFG).forEach(function (k) { cfg[k] = opts[k] != null ? opts[k] : CFG[k]; });
-    var mine = (records || []).filter(function (r) { return r.profile === profile.id && !r.abandoned; })
+    // Replays (D70) are practice, not games.
+    var mine = (records || []).filter(function (r) { return r.profile === profile.id && !r.abandoned && !r.replay; })
       .sort(function (a, b) { return a.ended - b.ended; });
     var games = mine.map(function (rec) {
       var l = [];
@@ -322,7 +324,7 @@
     fifty: 'the 50-move rule', repetition: 'repetition', timeout: 'time', abandoned: '' };
   function games(profile, records, filter) {
     return (records || []).filter(function (r) {
-      if (r.profile !== profile.id || !r.moves || r.moves.length < 1) return false;
+      if (r.profile !== profile.id || !r.moves || r.moves.length < 1 || r.replay) return false;
       if (filter === 'here' && r.external) return false;
       if (filter === 'imported' && !r.external) return false;
       if (r.abandoned) return r.moves.length > (r.player === 0 ? 0 : 1);

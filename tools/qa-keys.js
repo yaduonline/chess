@@ -35,7 +35,7 @@ function store(arm) {
   return JSON.stringify({ v: 1, profiles: profiles, order: [p.id], current: p.id, seenHelp: true, records: [], guestDone: true,
     account: { id: 'qa', name: 'QA', username: 'QA', profile: 'pqa', token: 'qa-token-qa-token-qa-token-qa', cursor: 0, sent: {}, at: 0, recovery: true },
     game: { id: Date.now(), start: 'r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1', moves: ['a8a4'],
-      plies: [{ by: 'o', uci: 'a8a4', loss: 0, best: 0, key: 'hanging', arm: arm }], player: 0, strength: 1000, playerStrength: 1000,
+      plies: [{ by: 'o', uci: 'a8a4', loss: 0, best: 0, key: 'hanging', arm: arm, hintMove: 'c3a4' }], player: 0, strength: 1000, playerStrength: 1000,
       shortlist: ['hanging', 'fork', 'pin'], why: null, met: [], cruising: false, frustration: 0, seed: 7, takebacks: 0, over: null } });
 }
 
@@ -83,6 +83,10 @@ async function run(browser, base, label, ctxOpts, scheme) {
   await page.evaluate(function (x) { localStorage.setItem('guavachess.v1', x); }, store());
   await page.reload();
   await page.waitForFunction(function () { return /alert/.test(document.getElementById('planLine').className); });
+  // The hint ladder (D70): first the piece, nothing more.
+  await page.click('#planLine .hint');
+  check(!!(await page.$('#board .hintfrom[aria-label^="c3"]')) && !(await page.$('#board .hintto')), label + ': Hint marks the piece only');
+  check(/Look at your knight on c3/.test((await line()).text), label + ': hint text names the piece');
   await tap('g1'); await tap('h2');
   await page.waitForFunction(function () { return /missed|better|fine/.test(document.getElementById('planLine').className); }, null, { timeout: 20000 });
   var m = await line();
@@ -119,6 +123,10 @@ async function run(browser, base, label, ctxOpts, scheme) {
   await page.evaluate(function (x) { localStorage.setItem('guavachess.v1', x); }, store('retry'));
   await page.reload();
   await page.waitForFunction(function () { return /alert/.test(document.getElementById('planLine').className); });
+  // The hint ladder (D70): first the piece, nothing more.
+  await page.click('#planLine .hint');
+  check(!!(await page.$('#board .hintfrom[aria-label^="c3"]')) && !(await page.$('#board .hintto')), label + ': Hint marks the piece only');
+  check(/Look at your knight on c3/.test((await line()).text), label + ': hint text names the piece');
   await tap('g1'); await tap('h2');
   await page.waitForFunction(function () { var b = document.querySelector('#planLine button'); return b && !b.disabled && /Try again/.test(b.textContent); }, null, { timeout: 20000 });
   check(true, label + ': retry arm offers Try again');

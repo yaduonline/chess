@@ -1179,3 +1179,23 @@ Yadnyesh for pace); focus by find rate only (today's shortlist: ignores
 what costs games); a cloud coach writing with a language model (no
 server chess, offline, cost). _Revisit_ when real records show how many
 games a focus takes, or if players swap most focuses (wrong ranking).
+
+**D68. The game recap: 5-7 moments, narrated on the device (2026-12-17).**
+Yadnyesh, 2026-12-17: "create short videos of the game analysis with 5-7
+key moments explained", like code reviews explained in a video. The end
+card's second button is now Watch recap: the review opens at the start, an
+intro says the result and how many moments follow, then for each moment the
+board plays forward to it (a beat per move), the moment's arrows and words
+show, and the device's own voice reads them (Web Speech API) when Sound is
+on; captions alone otherwise. An outro says how the focus went this game.
+Pause, Next, Full review (the normal review, at the same move) and Done sit
+on the bar; stepping, arrow keys or playing a what-if line end the recap.
+Moments come from `coach.js recap` (review.js moments ranked: key moments
+and the focus first, then the costliest, then good finds; at most 7, back in
+move order). Voice text drops the "(green)/(orange)" marks the captions use.
+Reduced motion jumps instead of playing moves forward. _Alternatives:_
+rendering a video file on a server with a cloud voice (cost, a server doing
+chess-adjacent work, privacy, offline loss); a recorded human voice (cannot
+cover every game). _Revisit_ if device voices sound poor to players (then a
+small set of recorded phrases, or a cloud voice as an option); saving the
+recap as a video file comes in phase 3 (MediaRecorder on a canvas).

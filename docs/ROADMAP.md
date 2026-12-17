@@ -114,7 +114,7 @@ Vision: https://claude.ai/artifact/AiC3SL26LFQ727T8FUoKAq. Approved by
 Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
 - [x] Phase 1a: coach.js (leaks by cost × learnability, focus stages, recap
   picker), the coach page as home, focus on the plan line, why-sentences.
-- [ ] Phase 1b: game recap: 5-7 moments, animated board, captions, voice.
+- [x] Phase 1b: game recap: 5-7 moments, animated board, captions, voice (D68).
 - [ ] Phase 1c: randomised feedback per key moment (reveal / retry / silent).
 - [ ] Phase 2: Replays from your own positions, spaced by games; hint
   ladder; stars; Replay queue on the coach page.

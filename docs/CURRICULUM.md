@@ -28,6 +28,7 @@ where it came from and checks it against the standard courses.
    excluded with a reason. Gaps found in the review were added (round 2).
 4. **Settled.** v1 = 74 entries in 7 families. 18 are live (8 tactics since M2, 10 principles and defence
    since M9 part 1, D34), 35 are next (M9), 21 later. Changes after this go through a decision entry.
+   D71 (2026-12-17) made 4 more live: convert (renamed "converting a winning position"), mate-kq, mate-kr, king-active: 22 live, 31 next.
 
 ## What each field means
 
@@ -137,7 +138,7 @@ where it came from and checks it against the standard courses.
 | activity | active pieces | 2 | 1000 | term | steer | M9 |
 | centralise | centralising pieces (counts as activity until split) | 2 | 1000 | term | steer | M9 |
 | king-safety | keeping your king's shelter | 3 | 1100 | term | steer | M9 |
-| convert | trading down when ahead | 4 | 1200 | term | steer | M9 |
+| convert | converting a winning position | 4 | 1200 | term | steer | live |
 | pawn-weakness | avoiding doubled, isolated and backward pawns | 4 | 1300 | term | steer | M9 |
 | passed-pawn | making and pushing a passed pawn | 1 | 1000 | term | steer | M9 |
 | open-file | rooks on open files | 5 | 1300 | term | steer | M9 |
@@ -151,9 +152,9 @@ where it came from and checks it against the standard courses.
 
 | id | what the player sees | step | start rating | detected by | practised by | status |
 |---|---|---|---|---|---|---|
-| mate-kq | mating with king and queen | 1 | 700 | ending | steer | M9 |
-| mate-kr | mating with king and rook | 2 | 950 | ending | steer | M9 |
-| king-active | an active king in the endgame | 2 | 1000 | term | steer | M9 |
+| mate-kq | mating with king and queen | 1 | 700 | ending | steer | live |
+| mate-kr | mating with king and rook | 2 | 950 | ending | steer | live |
+| king-active | an active king in the endgame | 2 | 1000 | term | steer | live |
 | square | the square of the pawn | 3 | 1100 | ending | steer | M9 |
 | pawn-race | pawn races | 5 | 1300 | ending | steer | later |
 | opposition | the opposition and key squares | 3 | 1300 | ending | steer | M9 |

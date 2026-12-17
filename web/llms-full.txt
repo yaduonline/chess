@@ -23,7 +23,7 @@ A good coach does five things. Guava does each of them from your own games:
 
 A coach…Guava Chess…
 knows your levelestimates your rating, with a range, from the quality of every move you play, and sets the opponent's strength to match.
-spots your weak pointskeeps a separate rating for each skill it tracks (forks, pins, loose pieces, back-rank mates, developing and castling, spotting threats and more: 18 today, from a curriculum of 74) and notices which ones you find and which you miss.
+spots your weak pointskeeps a separate rating for each skill it tracks (forks, pins, loose pieces, back-rank mates, developing and castling, spotting threats and more: 22 today, from a curriculum of 74) and notices which ones you find and which you miss.
 chooses what to work onkeeps a short list of the skills you are nearly ready for, and tells you why it picked each one.
 gives you practice at the right levelplays like a person at your level (Maia-2) and, up to three times a game, when a natural move allows it, prefers one that leaves one of those chances on the board for you to find.
 goes over your gamesrates every move from brilliant to blunder, draws the better move as an arrow, and explains the highlights in plain words.
@@ -98,7 +98,7 @@ A personal coach watches you play, knows what you keep missing, and gives you th
 Play a gameFree, no ads. Play any time.
 What makes it personal
 
-- Your own skill map. Guava keeps a rating for you on each skill it tracks, from loose pieces and forks to castling and spotting threats (18 today, from a curriculum of 74), built only from the moves you play.
+- Your own skill map. Guava keeps a rating for you on each skill it tracks, from loose pieces and forks to castling and spotting threats (22 today, from a curriculum of 74), built only from the moves you play.
 
 - Your own short list. It picks the few skills you are on the edge of seeing, and says why it picked them.
 
@@ -134,7 +134,7 @@ Not completely. Guava Chess does the parts a coach does with your games: finds y
 
 ### How does a personal chess coach app know my weaknesses?
 
-Guava checks every move you play for each skill it tracks (18 today, from a curriculum of 74), counts the chances you found and missed, and keeps a rating for each, adjusted for how hard each chance was.
+Guava checks every move you play for each skill it tracks (22 today, from a curriculum of 74), counts the chances you found and missed, and keeps a rating for each, adjusted for how hard each chance was.
 
 ### How much does Guava Chess cost?
 
@@ -378,7 +378,7 @@ PriceOften a monthly subscriptionFree on the web, no subscription
 
 How the steering works
 
-- It learns your patterns. Every move you play is checked on your device. Guava keeps a rating for each pattern and principle it can spot (18 today, from a curriculum of 74 skills) and notices which you find and which you miss.
+- It learns your patterns. Every move you play is checked on your device. Guava keeps a rating for each pattern and principle it can spot (22 today, from a curriculum of 74 skills) and notices which you find and which you miss.
 
 - It picks up to three for this game: the ones you are nearly ready for, not the ones you already have or are far from. A line under the board names them: "This game, Guava steers toward a fork, a pin or a skewer. Watch for them."
 
@@ -396,7 +396,7 @@ Honest limits
 
 - Knowing what to look for makes it easier to find. That is how a coach works too ("today we work on forks"); you still have to see it in a real position. At such a moment the game says the move matters, never which move or which pattern; if you miss it you can tap to see it, and your own move is judged on its merits.
 
-- It steers toward the 18 skills it can spot today. More of the 74 come as the game learns to see them.
+- It steers toward the 22 skills it can spot today. More of the 74 come as the game learns to see them.
 
 More on the idea: learning without puzzles and a chess coach you play against.
 

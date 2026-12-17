@@ -100,7 +100,7 @@
     { id: 'activity', name: 'active pieces', family: 'strategy', phase: 'middlegame', step: 2, rating: 1000, detect: 'term', practise: 'steer', status: 'M9' },
     { id: 'centralise', name: 'centralising pieces', family: 'strategy', phase: 'middlegame', step: 2, rating: 1000, detect: 'term', practise: 'steer', status: 'M9', covers: 'activity' },
     { id: 'king-safety', name: "keeping your king's shelter", family: 'strategy', phase: 'middlegame', step: 3, rating: 1100, detect: 'term', practise: 'steer', status: 'M9' },
-    { id: 'convert', name: 'trading down when ahead', family: 'strategy', phase: 'all', step: 4, rating: 1200, detect: 'term', practise: 'steer', status: 'M9' },
+    { id: 'convert', name: 'converting a winning position', family: 'strategy', phase: 'all', step: 4, rating: 1200, detect: 'term', practise: 'steer', status: 'live' },
     { id: 'pawn-weakness', name: 'avoiding doubled, isolated and backward pawns', family: 'strategy', phase: 'middlegame', step: 4, rating: 1300, detect: 'term', practise: 'steer', status: 'M9' },
     { id: 'passed-pawn', name: 'making and pushing a passed pawn', family: 'strategy', phase: 'endgame', step: 1, rating: 1000, detect: 'term', practise: 'steer', status: 'M9' },
     { id: 'open-file', name: 'rooks on open files', family: 'strategy', phase: 'middlegame', step: 5, rating: 1300, detect: 'term', practise: 'steer', status: 'M9' },
@@ -111,9 +111,9 @@
     { id: 'space', name: 'gaining space', family: 'strategy', phase: 'middlegame', step: 5, rating: 1700, detect: 'term', practise: 'steer', status: 'later' },
 
     // ---------- endgames ----------
-    { id: 'mate-kq', name: 'mating with king and queen', family: 'endgame', phase: 'endgame', step: 1, rating: 700, detect: 'ending', practise: 'steer', status: 'M9' },
-    { id: 'mate-kr', name: 'mating with king and rook', family: 'endgame', phase: 'endgame', step: 2, rating: 950, detect: 'ending', practise: 'steer', status: 'M9' },
-    { id: 'king-active', name: 'an active king in the endgame', family: 'endgame', phase: 'endgame', step: 2, rating: 1000, detect: 'term', practise: 'steer', status: 'M9' },
+    { id: 'mate-kq', name: 'mating with king and queen', family: 'endgame', phase: 'endgame', step: 1, rating: 700, detect: 'ending', practise: 'steer', status: 'live' },
+    { id: 'mate-kr', name: 'mating with king and rook', family: 'endgame', phase: 'endgame', step: 2, rating: 950, detect: 'ending', practise: 'steer', status: 'live' },
+    { id: 'king-active', name: 'an active king in the endgame', family: 'endgame', phase: 'endgame', step: 2, rating: 1000, detect: 'term', practise: 'steer', status: 'live' },
     { id: 'square', name: 'the square of the pawn', family: 'endgame', phase: 'endgame', step: 3, rating: 1100, detect: 'ending', practise: 'steer', status: 'M9' },
     { id: 'pawn-race', name: 'pawn races', family: 'endgame', phase: 'endgame', step: 5, rating: 1300, detect: 'ending', practise: 'steer', status: 'later' },
     { id: 'opposition', name: 'the opposition and key squares', family: 'endgame', phase: 'endgame', step: 3, rating: 1300, detect: 'ending', practise: 'steer', status: 'M9' },

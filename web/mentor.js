@@ -161,7 +161,16 @@
       threat: 200,        // a null-move gain this big is a threat (150 fired ~9 times a game in sim)
       blunder: 150,       // a loss this big that a tactic explains: "walked into"
       minefield: 0.4,     // share of moves losing `blunder`: a test of care (0.25 fired ~14 times a game)
-      nullBudget: { nodes: 6000, depth: 2 }
+      nullBudget: { nodes: 6000, depth: 2 },
+      // Converting and basic endings (D71, phase 3 of the coach plan).
+      // Guesses checked with tests/sim.js principles (6 games a strength,
+      // 2026-12-17): convert 2.2/0.2/0.8 a game at 600/1200/1800, followed
+      // 23%/100%/80%; king-active 0.5 a game at 1200; the basic mates only
+      // in games that get there. None fires on every move.
+      winning: 300,       // best line at least this good: the game is there to win (3 pawns, a minor piece)
+      slipped: 100,       // ...and the move played leaves less than this: the win slipped
+      ahead: 200,         // material lead (pawn = 100) that makes trading down the plan
+      endgame: 800        // each side's pieces (not pawns or king) worth at most a rook and a minor
     }
   };
 

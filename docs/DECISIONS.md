@@ -1242,3 +1242,29 @@ so the idea has to work in a game); day-based spacing (rejected by the
 owner); Lichess "learn from mistakes" style review only (no spacing, no
 proof). _Revisit_ when real records show replay pass rates: if most pass
 at the first step, widen the gaps; if few pass at 10, add a step.
+
+**D71. Converting won positions and basic endgames go live (2026-12-17).**
+Phase 3 of the coach plan (D67) puts the next skills by cost live, watched
+like the principles (D34), not baited: `principles.js ending`. Basic mates
+(`mate-kq`, `mate-kr`): against a lone king, checkmate is a find; stalemate
+or a move that leaves less than `winning` is a miss. `convert` (renamed
+"converting a winning position"): with the best line at least `winning`
+(300) and a material lead of at least `ahead` (200), a move that leaves
+under `slipped` (100) and loses at least `cost` is a miss ("let a winning
+position slip"); a near-best even trade of pieces is a find. A slipped win
+replaces the "walked into" blunder-check miss for the same move, so it is
+said once. `king-active`: in a quiet ending (no queens, each side's pieces
+at most `endgame` 800) with the king on its first two ranks, when a king
+move towards the centre is near best, making one is a find and missing it
+at a cost is a miss. These observations also run when the best line is a
+mate (where the opening and defence ones stay quiet). Careless moves were
+already live (blunder-check, D34 plus coach.js chances). Replays now also
+bring back a principle or ending the move broke (a won position thrown
+away comes back to be won again), not only missed tactics. Thresholds are
+guesses checked with `tests/sim.js principles` (convert 0.2-2.2 a game,
+followed more often by stronger players). _Alternatives:_ tablebase-style
+distance-to-mate checks for the mates (the search budget cannot see a
+16-move rook mate; losing the win is what matters at this level); baiting
+endings (the opponent cannot steer into a lone-king ending honestly).
+_Revisit_ if real records show convert firing in positions players call
+already won by force, or never on the endings.

@@ -29,13 +29,13 @@ function serve() {
 
 // Guava (Black) has just played Ra4, leaving the rook to Nxa4: a key moment
 // for "a loose piece".
-function store() {
+function store(arm) {
   var p = L.newProfile('QA'); p.id = 'pqa';
   var profiles = {}; profiles[p.id] = p;
   return JSON.stringify({ v: 1, profiles: profiles, order: [p.id], current: p.id, seenHelp: true, records: [], guestDone: true,
     account: { id: 'qa', name: 'QA', username: 'QA', profile: 'pqa', token: 'qa-token-qa-token-qa-token-qa', cursor: 0, sent: {}, at: 0, recovery: true },
     game: { id: Date.now(), start: 'r5k1/5ppp/8/8/8/2N4P/5PP1/6K1 b - - 0 1', moves: ['a8a4'],
-      plies: [{ by: 'o', uci: 'a8a4', loss: 0, best: 0, key: 'hanging' }], player: 0, strength: 1000, playerStrength: 1000,
+      plies: [{ by: 'o', uci: 'a8a4', loss: 0, best: 0, key: 'hanging', arm: arm }], player: 0, strength: 1000, playerStrength: 1000,
       shortlist: ['hanging', 'fork', 'pin'], why: null, met: [], cruising: false, frustration: 0, seed: 7, takebacks: 0, over: null } });
 }
 
@@ -112,6 +112,38 @@ async function run(browser, base, label, ctxOpts, scheme) {
   await page.click('#sndOn');
   check((await page.evaluate(function () { return window.__chimes.join(','); })) === 'key', label + ': sound on plays a preview chime');
   await page.click('#closeMenu');
+
+  // 5. The feedback test (D69), Try again arm: a miss offers Try again,
+  // which takes the move back with the chance still there; a find on the
+  // second go is "That's the idea".
+  await page.evaluate(function (x) { localStorage.setItem('guavachess.v1', x); }, store('retry'));
+  await page.reload();
+  await page.waitForFunction(function () { return /alert/.test(document.getElementById('planLine').className); });
+  await tap('g1'); await tap('h2');
+  await page.waitForFunction(function () { var b = document.querySelector('#planLine button'); return b && !b.disabled && /Try again/.test(b.textContent); }, null, { timeout: 20000 });
+  check(true, label + ': retry arm offers Try again');
+  await page.screenshot({ path: OUT + '/' + label + '-5-retry.png' });
+  await page.click('#planLine button');
+  await page.waitForFunction(function () { return /alert/.test(document.getElementById('planLine').className); }, null, { timeout: 5000 });
+  check(true, label + ': Try again brings the key moment back');
+  await tap('c3'); await tap('a4');
+  await page.waitForFunction(function () { return /found/.test(document.getElementById('planLine').className); }, null, { timeout: 20000 });
+  check(/That's the idea/.test((await line()).text), label + ': second go found (' + (await line()).text + ')');
+  var rk = await page.evaluate(function () { var g = JSON.parse(localStorage.getItem('guavachess.v1')).game; return g.plies[1].key; });
+  check(rk && rk.retry && rk.arm === 'retry', label + ': retry logged with its arm ' + JSON.stringify(rk));
+
+  // 6. Silent arm: no alert, no ring, no word after the move.
+  await page.evaluate(function (x) { localStorage.setItem('guavachess.v1', x); }, store('silent'));
+  await page.reload();
+  await page.waitForFunction(function () { return /Your move/.test(document.getElementById('status').textContent); });
+  var sl = await line();
+  check(!/alert/.test(sl.cls) && !/Key moment/.test(sl.text) && !(await page.evaluate(function () { return document.getElementById('board').classList.contains('keyed'); })), label + ': silent arm shows no alert (' + sl.text + ')');
+  await tap('g1'); await tap('h2');
+  await page.waitForFunction(function () { return /Your move|Check/.test(document.getElementById('status').textContent) && JSON.parse(localStorage.getItem('guavachess.v1')).game.plies.length >= 3; }, null, { timeout: 20000 });
+  var sl2 = await line();
+  check(!/key/.test(sl2.cls) && !/stronger|Reveal/.test(sl2.text), label + ': silent arm says nothing after the move (' + sl2.text + ')');
+  var sk = await page.evaluate(function () { var g = JSON.parse(localStorage.getItem('guavachess.v1')).game; return g.plies[1].key; });
+  check(sk && sk.arm === 'silent' && sk.kind === 'missed', label + ': silent miss still logged ' + JSON.stringify(sk));
   check(!errors.length, label + ': no page errors ' + JSON.stringify(errors));
   await ctx.close();
 }

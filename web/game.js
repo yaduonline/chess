@@ -104,7 +104,7 @@
       strength: Math.round(L.opponentStrength(p)),
       playerStrength: Math.round(p.strength),
       shortlist: list,
-      coach: { focus: plan.focus, support: plan.support, seen: !!coachNotes(p).seen[plan.focus] },
+      coach: { focus: plan.focus, support: plan.support, seen: !!coachNotes(p).seen[plan.focus], stage: coachStage(p, plan.focus) },
       why: R.whyAll(p, list, catalogue),
       met: [],
       cruising: L.recentScore(p) > p.targetScore + 0.15,
@@ -277,20 +277,29 @@
     if (!prev || prev.by !== 'o' || !prev.key || !r.quality) return;
     var retry = !!(g.keyTried && g.keyTried[n - 1]);
     var o = Keys.outcome(r.opportunity || null, r.quality, { retry: retry });
-    last.key = { concept: prev.key, kind: o.kind, text: o.text, reveal: o.reveal, revealed: false, retry: retry };
-    diag('key', { k: o.kind });
-    if (o.kind === 'found') { haptic('found'); chime('found'); }
+    last.key = { concept: prev.key, kind: o.kind, text: o.text, reveal: o.reveal, revealed: false, retry: retry, arm: prev.arm || 'reveal' };
+    diag('key', { k: o.kind, a: last.key.arm });
+    if (o.kind === 'found' && prev.arm !== 'silent') { haptic('found'); chime('found'); }
   }
   // What the line under the board shows: the alert, the outcome of the last
   // key move, or null.
+  // The arm of the feedback test for a new key moment (D69); a coach focus
+  // being proven gets no alert (D67).
+  function keyArm(g, concept) {
+    if (g.coach && g.coach.stage === 'prove' && g.coach.focus === concept) return 'prove';
+    return Keys.arm(Math.random);
+  }
   function keyState(g) {
     if (!g || g.over || replay) return null;
     var n = g.plies.length, last = g.plies[n - 1];
     if (!last) return null;
-    if (last.by === 'o' && last.key && pos.turn === g.player) return { alert: Keys.alert() };
-    if (last.by === 'p' && !last.key && g.plies[n - 2] && g.plies[n - 2].key && busy) return { pending: true };
+    if (last.by === 'o' && last.key && pos.turn === g.player) return Keys.shown(last.arm) ? { alert: Keys.alert() } : null;
+    if (last.by === 'p' && !last.key && g.plies[n - 2] && g.plies[n - 2].key && busy) return Keys.shown(g.plies[n - 2].arm) ? { pending: true } : null;
     var j = last.by === 'p' ? n - 1 : n - 2, p = g.plies[j];
-    return p && p.by === 'p' && p.key ? { out: p.key, i: j } : null;
+    if (!p || p.by !== 'p' || !p.key) return null;
+    // Silent: nothing at all. Proving: only a find is said.
+    if (p.key.arm === 'silent' || (p.key.arm === 'prove' && p.key.kind !== 'found')) return null;
+    return { out: p.key, i: j };
   }
   function renderKey(g) {
     var line = $('planLine'), k = keyState(g);
@@ -324,7 +333,15 @@
     }
     line.className = 'plan key ' + k.out.kind;
     line.appendChild(document.createTextNode(k.out.text));
-    if (k.out.reveal) {
+    if (k.out.reveal && k.out.arm === 'retry' && !k.out.retry && k.out.kind === 'missed') {
+      // Try again (D69): back to the position, the same chance still there.
+      var t = el('button', 'link', 'Try again');
+      t.type = 'button';
+      t.disabled = busy;
+      t.onclick = function () { diag('retry', {}); takeBack(); };
+      line.appendChild(document.createTextNode(' '));
+      line.appendChild(t);
+    } else if (k.out.reveal) {
       var b = el('button', 'link', k.out.revealed ? 'See it again' : 'Reveal');
       b.type = 'button';
       b.disabled = busy;
@@ -375,10 +392,11 @@
         if (r.opp) {
           g.moves.push(r.opp.uci);
           var om = E.fromUCI(pos, r.opp.uci);
-          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined });
+          g.plies.push({ by: 'o', uci: r.opp.uci, loss: r.opp.loss, best: r.opp.best, bait: r.opp.bait || undefined, cap: om && om.captured ? r.opp.uci.slice(2, 4) : undefined, key: r.opp.key ? r.opp.key.concept : undefined, arm: r.opp.key ? keyArm(g, r.opp.key.concept) : undefined });
           pos = E.play(pos, r.opp.uci);
-          haptic(r.opp.key ? 'key' : 'move');
-          if (r.opp.key) chime('key');
+          var loud = r.opp.key && Keys.shown(g.plies[g.plies.length - 1].arm);
+          haptic(loud ? 'key' : 'move');
+          if (loud) chime('key');
         }
         afterMove();
       }, wait);
@@ -1226,6 +1244,7 @@
     }
     return Co.plan(p, store.records, { skip: n.skip });
   }
+  function coachStage(p, focus) { var pt = Co.path(p, store.records); return pt.focus === focus ? pt.stage : 'see'; }
   function pct(x) { return Math.round(x * 100); }
   function recordById(id) { return store.records.filter(function (r) { return r.id === id; })[0] || null; }
   function evidenceButton(ev, label) {

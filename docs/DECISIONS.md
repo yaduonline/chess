@@ -1199,3 +1199,21 @@ chess-adjacent work, privacy, offline loss); a recorded human voice (cannot
 cover every game). _Revisit_ if device voices sound poor to players (then a
 small set of recorded phrases, or a cloud voice as an option); saving the
 recap as a video file comes in phase 3 (MediaRecorder on a canvas).
+
+**D69. Test feedback per key moment, with a silent control (2026-12-17).**
+Stage 0 (D59) showed meeting a pattern barely teaches; D58 bet on feedback
+after a miss but compares groups the player chose (revealed or not). Phase
+1c of the coach plan (D67) randomises instead: each new key moment gets an
+arm, `keys.js CFG.arms` — silent 20% (no alert, no word after: the game
+before D58), reveal 40% (D58 as it was), retry 40% (alert, honest outcome,
+then Try again from the same position before any Reveal). Records keep
+`key.arm`; `keys.stats` buckets the next chance of the same pattern by
+found, revealed, missed, retried and silent; the admin page line shows all.
+A coach focus in its Prove it stage gets arm `prove`: no alert (the proof
+is finding it unprompted), a find still congratulated, excluded from the
+test. Randomising per moment makes each player their own control, so an
+answer needs far fewer players than a between-player split. _Alternatives:_
+keep D58's self-selected buckets (confounded: players who reveal may be the
+curious ones); split by player (needs many more players). _Revisit_ at about
+50 misses per arm: keep the arm that lifts the next find most, drop the
+silent arm.

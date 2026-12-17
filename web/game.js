@@ -471,24 +471,30 @@
     $('endTip').hidden = !(TIP && TIP.onEndCard({ inApp: inAppShell() || inApp, games: p ? p.games : 0, tipped: tipped() }));
   }
 
-  // Where each planned pattern came up, who set it up, and whether you
-  // found it (D52). Tapping a line opens the review at that move.
+  // The patterns from the game's plan that came up, one short row each:
+  // name, found or missed, and the move; a row opens the review there (D52).
+  // Patterns that did not come up are left off so the card stays light and
+  // its buttons stay in view on a phone (D65).
   function showRecap(rec) {
     var ul = $('endRecapList');
     ul.innerHTML = '';
     var list = Rep.recap(rec);
-    if (list.length > 1 && list.every(function (r) { return !r.chances; })) {
-      ul.appendChild(el('li', 'none', 'None of ' + list.map(function (r) { return r.name; }).join(', ') + ' came up this game.'));
+    if (!list.length) return;
+    var came = list.filter(function (r) { return r.chances; });
+    if (!came.length) {
+      ul.appendChild(el('li', 'none', list.length > 1 ? 'Nothing from this game\'s plan came up.' : capital(list[0].name) + ' did not come up this game.'));
       return;
     }
-    list.forEach(function (r) {
-      var li = el('li', r.chances ? (r.found ? 'found' : 'missed') : 'none');
-      if (r.first != null) {
-        var b = el('button', 'link', r.sentence);
-        b.type = 'button';
-        b.onclick = function () { openReview(rec, { at: r.first, done: function () { openCard('endCard'); } }); };
-        li.appendChild(b);
-      } else li.textContent = r.sentence;
+    came.forEach(function (r) {
+      var li = el('li', r.found === r.chances ? 'found' : r.found ? 'some' : 'missed');
+      var b = el('button', 'rrow');
+      b.type = 'button';
+      b.setAttribute('aria-label', r.sentence + ' Open the review at this move.');
+      b.appendChild(el('span', 'rdot'));
+      b.appendChild(el('span', 'rname', r.label));
+      b.appendChild(el('span', 'rdetail', r.detail));
+      b.onclick = function () { openReview(rec, { at: r.first, done: function () { openCard('endCard'); } }); };
+      li.appendChild(b);
       ul.appendChild(li);
     });
   }

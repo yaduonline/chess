@@ -50,6 +50,20 @@
       assert.equal(Rep.recap(two)[0].sentence, 'A fork: came up on moves 13 and 15 (Guava set up 1); you found 1 of 2.');
       assert.equal(Rep.recap({ shortlist: [] }).length, 0);
     },
+    'recap: short label and detail for the end card rows': function () {
+      var r = Rep.recap(record('x', 1, { fork: true }));
+      assert.equal(r[0].label, 'Fork');
+      assert.equal(r[0].detail, 'Found, move 13');
+      assert.equal(r[1].label, 'Pin');
+      assert.equal(r[1].detail, '');
+      var missed = record('x', 2, { fork: false });
+      assert.equal(Rep.recap(missed)[0].detail, 'Missed, move 13');
+      var two = record('x', 3, { fork: true });
+      two.plies[14].opp = { concept: 'fork', difficulty: 900, found: false, gain: 250 };
+      assert.equal(Rep.recap(two)[0].detail, 'Found 1 of 2, moves 13, 15');
+      two.plies.forEach(function (x) { if (x.opp) x.opp.found = false; });
+      assert.equal(Rep.recap(two)[0].detail, 'Missed, moves 13, 15');
+    },
     'phases: opening by move number, endgame by material': function () {
       assert.equal(Rep.phaseOf(E.fromFEN(E.START_FEN)), 'opening');
       assert.equal(Rep.phaseOf(E.fromFEN('r1bq1rk1/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w - - 0 12')), 'middlegame');

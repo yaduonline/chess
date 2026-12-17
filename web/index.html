@@ -217,9 +217,10 @@
     .pagebody { max-width: 960px; margin: 0 auto; padding-top: 4px; }
     @media (min-width: 900px) { .pagebody .rep .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; } }
     /* Game over (2026-12-09): a small picture of the result that plays once. */
-    .card .box.end { text-align: center; max-width: 380px; padding-top: 18px; }
-    .end h2 { margin: 4px 0 6px; font-size: 1.4rem; }
-    .end p { margin: 0 0 16px; }
+    .card .box.end { text-align: center; max-width: 380px; padding-top: 14px; }
+    .end h2 { margin: 2px 0 4px; font-size: 1.4rem; }
+    .end p { margin: 0 0 12px; }
+    .end p#endText { color: var(--muted); font-size: .95rem; }
     /* The game's plan (D52): named before, recapped after. */
     .plan { width: 100%; max-width: 640px; margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.35; }
     .plan:empty, body.reviewing .plan { display: none; }
@@ -239,19 +240,29 @@
     .plan.key button.link { font-weight: 650; }
     .plan.key button.link:disabled { opacity: .5; cursor: default; }
     @media (max-width: 520px) { .plan { min-height: calc(1.35em * 2 + 8px); } .plan:empty { display: block; visibility: hidden; } body.reviewing .plan { display: none; } }
-    .recap { text-align: left; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--page); }
-    .recap h3 { margin: 0 0 6px; font-size: .95rem; }
-    .recap ul { margin: 0; padding-left: 18px; }
-    .recap li { margin: 3px 0; font-size: .92rem; }
-    .recap li.found::marker { color: var(--c-best); }
-    .recap li.missed::marker { color: var(--c-mistake); }
-    .recap li.none { color: var(--muted); }
-    .recap button.link { text-align: left; }
+    /* End card (D65): a short result, only the plan patterns that came up,
+       and the buttons pinned to the bottom so they never need a scroll. */
+    /* On a phone the board is too short to hold it: the card uses the screen. */
+    @media (max-width: 520px) { #endCard { position: fixed; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); } }
+    .recap { text-align: left; margin: 0 0 12px; }
+    .recap ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--edge); border-radius: 10px; background: var(--page); overflow: hidden; }
+    .recap li + li { border-top: 1px solid var(--edge); }
+    .recap li.none { padding: 9px 12px; color: var(--muted); font-size: .92rem; }
+    .recap .rrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: .95rem; text-align: left; cursor: pointer; }
+    .recap .rrow:hover, .recap .rrow:focus-visible { background: var(--chip); }
+    .recap .rdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .recap li.found .rdot { background: var(--c-best); }
+    .recap li.missed .rdot { background: var(--c-mistake); }
+    .recap li.some .rdot { background: var(--c-inaccuracy); }
+    .recap .rname { flex: 1 1 auto; font-weight: 600; min-width: 0; }
+    .recap .rdetail { flex: none; color: var(--muted); font-size: .88rem; }
+    .recap .rdetail::after { content: "›"; margin-left: 6px; }
     .recap:has(ul:empty) { display: none; }
-    .endbtns { display: grid; gap: 8px; }
-    .endbtns .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .endbtns { display: grid; gap: 4px; position: sticky; bottom: -16px; margin: 0 -20px -16px; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--edge); z-index: 1; }
+    .endbtns .pair { display: flex; gap: 8px; }
+    .endbtns .pair > .btn { flex: 1 1 0; }
     .endbtns .btn { min-height: 44px; font-size: 1rem; }
-    .endbtns .btn.quiet { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); min-height: 40px; }
+    .endbtns .btn.quiet { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); min-height: 36px; font-size: .95rem; }
     .endbtns .btn.quiet:hover { color: var(--ink); background: var(--chip); }
     /* Share (D45): the picture, then the ways to send it. */
     #shareImg { display: block; width: auto; max-width: 100%; max-height: min(48vh, 420px); margin: 4px auto 8px; border-radius: 10px; border: 1px solid var(--edge); background: var(--page); }
@@ -259,6 +270,7 @@
     #shareCard .row .btn { flex: 1 1 auto; }
     .endart { position: relative; height: 104px; margin-bottom: 4px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
     .endart img { width: 76px; height: 76px; filter: drop-shadow(0 3px 3px var(--piece-shadow)); }
+    @media (max-width: 520px), (max-height: 760px) { .endart { height: 68px; } .endart img { width: 54px; height: 54px; } .end h2 { font-size: 1.25rem; } }
     .endart .bit { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 2px; opacity: 0; }
     .endart.win img { animation: rise .7s cubic-bezier(.2, 1.4, .4, 1) both; }
     .endart.win .bit { animation: burst 1.1s ease-out .25s 1 both; }
@@ -443,9 +455,9 @@
       <div class="card" id="endCard" role="dialog" aria-labelledby="endTitle"><div class="box end">
         <div class="endart" id="endArt" aria-hidden="true"></div>
         <h2 id="endTitle"></h2><p id="endText"></p>
-        <div class="recap" id="endRecap"><h3>This game's plan</h3><ul id="endRecapList"></ul></div>
-        <div class="endbtns"><button class="btn primary" id="againBtn">Play again</button><div class="pair"><button class="btn" id="replayBtn">Review game</button><button class="btn" id="endProgress">Your progress</button></div><button class="btn quiet" id="endShare"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>Share this game</button></div>
+        <div class="recap" id="endRecap"><ul id="endRecapList" aria-label="This game's plan"></ul></div>
         <p class="tipline" id="endTip" hidden>Enjoying Guava Chess? <a id="endTipLink" target="_blank" rel="noopener noreferrer">Buy us a coffee</a></p>
+        <div class="endbtns"><div class="pair"><button class="btn primary" id="againBtn">Play again</button><button class="btn" id="replayBtn">Review game</button></div><div class="pair quiet"><button class="btn quiet" id="endProgress">Your progress</button><button class="btn quiet" id="endShare"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>Share</button></div></div>
       </div></div>
       <div class="card" id="shareCard" role="dialog" aria-labelledby="shareTitle"><div class="box">
         <h2 id="shareTitle">Share this game</h2>

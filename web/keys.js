@@ -32,8 +32,27 @@
     // At most this many alerts a game, so a game where the deep check keeps
     // disagreeing with the quick one doesn't become a string of alarms.
     // Guess: the shortlist aims at 2-3 chances a game (D31).
-    maxAlerts: 4
+    maxAlerts: 4,
+    // The feedback test (D69): each key moment gets one arm at random, so
+    // every player is their own control. silent: no alert and no word after
+    // (the old game); reveal: alert, outcome, Reveal (D58); retry: alert,
+    // outcome, and Try again from the same position before any Reveal.
+    // A fifth silent keeps the control cheap for players; the rest split
+    // evenly. Guess; revisit with ~50 misses per arm.
+    arms: { silent: 0.2, reveal: 0.4, retry: 0.4 }
   };
+
+  // One arm for a new key moment. `rand` is a 0..1 generator.
+  function arm(rand) {
+    var r = rand(), a = CFG.arms;
+    if (r < a.silent) return 'silent';
+    if (r < a.silent + a.reveal) return 'reveal';
+    return 'retry';
+  }
+  // Whether the player sees anything for this arm. 'prove' is a coach focus
+  // in its Prove it stage (D67): no alert, because the proof is finding it
+  // unprompted; a find is still congratulated.
+  function shown(a) { return a !== 'silent' && a !== 'prove'; }
 
   function winPct(cp) {
     if (cp == null) return 50;
@@ -83,9 +102,10 @@
   // not). Buckets by what happened at the key moment.
   //   { alerts, found, missed, revealed,
   //     next: { found: {n, found}, revealed: {n, found}, missed: {n, found} } }
+  //   next also has silent (no word at all, D69) and retried (Try again).
   function stats(records) {
-    var out = { alerts: 0, found: 0, missed: 0, revealed: 0,
-      next: { found: { n: 0, found: 0 }, revealed: { n: 0, found: 0 }, missed: { n: 0, found: 0 } } };
+    var out = { alerts: 0, found: 0, missed: 0, revealed: 0, silent: 0, retried: 0,
+      next: { found: { n: 0, found: 0 }, revealed: { n: 0, found: 0 }, missed: { n: 0, found: 0 }, silent: { n: 0, found: 0 }, retried: { n: 0, found: 0 } } };
     var waiting = {};   // concept → bucket name, until its next chance
     (records || []).slice().sort(function (a, b) { return (a.ended || 0) - (b.ended || 0); }).forEach(function (rec) {
       (rec.plies || []).forEach(function (x) {
@@ -96,7 +116,18 @@
           b.n++; if (x.opp.found) b.found++;
           delete waiting[c];
         }
-        if (!x.key || x.key.retry) return;
+        if (!x.key || x.key.arm === 'prove') return;
+        // A miss answered with Try again (D69): the record keeps only the
+        // second attempt, so it stands for the miss.
+        if (x.key.retry) {
+          if (x.key.arm === 'retry') { out.retried++; waiting[c] = 'retried'; }
+          return;
+        }
+        if (x.key.arm === 'silent') {
+          out.silent++;
+          if (!x.opp.found) waiting[c] = 'silent';
+          return;
+        }
         out.alerts++;
         if (x.opp.found) { out.found++; waiting[c] = 'found'; }
         else {
@@ -111,21 +142,22 @@
   // Add one player's stats() to a running total (the admin page's all
   // players line).
   function add(a, b) {
-    ['alerts', 'found', 'missed', 'revealed'].forEach(function (k) { a[k] += b[k]; });
-    ['found', 'revealed', 'missed'].forEach(function (k) { a.next[k].n += b.next[k].n; a.next[k].found += b.next[k].found; });
+    ['alerts', 'found', 'missed', 'revealed', 'silent', 'retried'].forEach(function (k) { a[k] += b[k] || 0; });
+    ['found', 'revealed', 'missed', 'silent', 'retried'].forEach(function (k) { if (b.next[k]) { a.next[k].n += b.next[k].n; a.next[k].found += b.next[k].found; } });
     return a;
   }
 
   // One line for the admin page.
   function line(s) {
     function pct(b) { return b.n ? b.found + '/' + b.n : '–'; }
-    if (!s.alerts) return 'No key moments yet.';
+    if (!s.alerts && !s.silent && !s.retried) return 'No key moments yet.';
     return s.alerts + ' key moments: found ' + s.found + ', missed ' + s.missed + ' (' + s.revealed + ' revealed). ' +
       'Next chance of the same pattern found: after a find ' + pct(s.next.found) + ', after a reveal ' + pct(s.next.revealed) +
-      ', after a miss left alone ' + pct(s.next.missed) + '.';
+      ', after a miss left alone ' + pct(s.next.missed) + ', after Try again ' + pct(s.next.retried) +
+      ', after a silent miss (control) ' + pct(s.next.silent) + '.';
   }
 
-  var api = { CFG: CFG, alert: alert, outcome: outcome, grade: grade, stats: stats, add: add, line: line, winPct: winPct };
+  var api = { CFG: CFG, arm: arm, shown: shown, alert: alert, outcome: outcome, grade: grade, stats: stats, add: add, line: line, winPct: winPct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessKeys = api;
 })(typeof self !== 'undefined' ? self : this);

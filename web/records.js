@@ -67,7 +67,7 @@
         if (x.opp) r.opp = { concept: x.opp.concept, difficulty: x.opp.difficulty, found: !!x.opp.found, gain: x.opp.gain, detail: x.opp.detail || null };
         // Principles and defence (D34): what the move showed beyond tactics.
         // Key moment (D58): the game flagged this move before it was made.
-        if (x.key) r.key = { concept: x.key.concept, kind: x.key.kind || null, revealed: !!x.key.revealed, retry: !!x.key.retry };
+        if (x.key) { r.key = { concept: x.key.concept, kind: x.key.kind || null, revealed: !!x.key.revealed, retry: !!x.key.retry }; if (x.key.arm) r.key.arm = x.key.arm; }
         if (x.prin && x.prin.length) r.prin = x.prin.map(function (o) { return { concept: o.concept, difficulty: o.difficulty, found: !!o.found, detail: o.detail }; });
         plies.push(r);
       }

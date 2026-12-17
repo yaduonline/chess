@@ -18,6 +18,29 @@
   var FORK = { concept: 'fork', label: 'a fork', found: false };
 
   var api = {
+    'feedback arms (D69): split by the config, silent and prove show nothing': function () {
+      var seq = [0.1, 0.3, 0.7, 0.99], i = 0, got = seq.map(function () { return KY.arm(function () { return seq[i++]; }); });
+      assert.equal(got.join(','), 'silent,reveal,retry,retry');
+      assert.ok(!KY.shown('silent') && !KY.shown('prove') && KY.shown('reveal') && KY.shown('retry'));
+    },
+
+    'stats bucket the next chance by arm (D69)': function () {
+      function r(t, plies) { return { ended: t, plies: plies }; }
+      function x(i, found, key) { return { i: i, opp: { concept: 'fork', found: found }, key: key }; }
+      var recs = [
+        r(1, [x(1, false, { arm: 'silent' })]), r(2, [x(1, true)]),
+        r(3, [x(1, false, { arm: 'retry', retry: true })]), r(4, [x(1, false)]),
+        r(5, [x(1, false, { arm: 'reveal', revealed: true })]), r(6, [x(1, true)]),
+        r(7, [x(1, true, { arm: 'prove' })])
+      ];
+      var s = KY.stats(recs);
+      assert.equal(s.silent, 1); assert.equal(s.retried, 1); assert.equal(s.alerts, 1);
+      assert.equal(s.next.silent.n, 1); assert.equal(s.next.silent.found, 1);
+      assert.equal(s.next.retried.n, 1); assert.equal(s.next.retried.found, 0);
+      assert.equal(s.next.revealed.found, 1);
+      assert.ok(/Try again 0\/1/.test(KY.line(s)) && /control\) 1\/1/.test(KY.line(s)), KY.line(s));
+    },
+
     'grades use the review\'s curve and thresholds': function () {
       ['k', 'best', 'inaccuracy', 'mistake', 'blunder'].forEach(function (k) { assert.equal(KY.CFG[k], A.CFG[k], k); });
       assert.equal(KY.grade({ best: 0, loss: 0 }), 'best');

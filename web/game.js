@@ -1352,6 +1352,14 @@
       colA.appendChild(el('p', 'big', 'About ' + rep.rating.value));
       colA.appendChild(el('p', 'muted', 'Likely between ' + rep.rating.low + ' and ' + rep.rating.high + ', from the accuracy of your last ' + rep.rating.moves + ' moves (' + rep.rating.games + ' games). ' +
         'This is our estimate on a Lichess-like scale, not an official rating; sites differ by a few hundred points.'));
+      // In another site's terms, from the player's own imported games (D74).
+      var SITE = { lichess: 'Lichess', 'chess.com': 'Chess.com' };
+      Rep.calibrate(p, store.records).slice(0, 2).forEach(function (c) {
+        if (c.equivalent == null) return;
+        var site = (SITE[c.site] || c.site) + ' ' + c.speed;
+        colA.appendChild(el('p', 'calib', 'About ' + c.equivalent + ' on ' + site + '.'));
+        colA.appendChild(el('p', 'muted', 'From your ' + c.games + ' imported ' + site + ' games: you were rated ' + c.siteRating + ' on average there, and the same moves rate ' + c.ours + ' here, so we add ' + (c.offset >= 0 ? c.offset : '\u2212' + Math.abs(c.offset)) + '. Your latest rating there: ' + c.latest + '.'));
+      });
       eloGraph(colA, Rep.history(p, store.records));
     } else {
       colA.appendChild(el('p', 'muted', 'A few more games and we can estimate your level (' + rep.moves + ' of ' + Rep.CFG.minRatingMoves + ' moves so far).'));

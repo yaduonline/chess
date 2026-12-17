@@ -122,7 +122,8 @@ Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
   positions, basic endgames) (D71).
 - [x] Phase 3b: skill map, milestones, focus recap (D72).
 - [x] Phase 3c: save the recap as a video (D73).
-- [ ] Phase 3d: rating calibrated with imported site ratings.
+- [x] Phase 3d: rating calibrated with imported site ratings (D74; the
+  Maia-2 population fit waits for phase 4 numbers).
 - [ ] Phase 4: product numbers from synced records; real-player check.
 
 ## M5 — Polish and ship

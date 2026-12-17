@@ -315,3 +315,22 @@ Distinct patterns met a game | games with 2+ (of 96) | score | median bait cost 
 
 Shortlist chances (found) with 5: 490 (181), 361 (173), 294 (204), against
 336 (131), 235 (113), 179 (134) with 3. Shipped: 5 (D61).
+
+## Opening book (D66, 2026-12-17)
+
+Does opening from the book (and baiting among book moves with
+`wBaitBook` 1) change how often the player meets shortlist patterns?
+`node tests/sim.js bait N --bait-on --only=S [--book]`, no Maia (cloud,
+4 cores). With `--book` both sides play from the book while in it.
+
+| strength | games | distinct patterns a game (no book → book) | games with 2+ | shortlist chances |
+|---|---|---|---|---|
+| 800  | 24 | 2.04 → 2.25 | 18 → 19 | 118 → 113 |
+| 1200 | 24 | 1.75 → 1.75 | 14 → 12 | 72 → 84 |
+| 1600 | 24 | 1.54 → 1.38 | 12 → 10 | 58 → 45 |
+| 1600 | 48 | 1.94 → 1.85 | 31 → 31 | 142 → 131 |
+
+No clear change: the differences are inside run-to-run noise (the two
+1600 runs without the book differ by 0.4). Chances come after the opening,
+and the book only touches the first moves. `wBaitBook` 1 stays a guess
+chosen for naturalness, not for this number.

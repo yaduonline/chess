@@ -435,6 +435,12 @@
       .btn.tool { padding: 6px 7px; }
       .btn.tool .opt { display: none; }
     }
+    /* The game recap (D68) */
+    .recapctl { display: none; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+    body.recapping .recapctl { display: flex; }
+    .recapctl .count { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: auto; }
+    body.recapping #replayBar .strip, body.recapping #replayBar .ctl, body.recapping #replayBar .nav, body.recapping #rHint { display: none; }
+    body.recapping #replayMsg { font-size: 1.08rem; min-height: 4.2em; }
     /* The coach page (D67) */
     .coach .focus { border: 1px solid var(--edge); border-radius: 14px; padding: 14px 16px; margin: 4px 0 18px; }
     .coach .kicker { margin: 0; color: var(--muted); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; }
@@ -469,7 +475,7 @@
         <h2 id="endTitle"></h2><p id="endText"></p>
         <div class="recap" id="endRecap"><ul id="endRecapList" aria-label="This game's plan"></ul></div>
         <p class="tipline" id="endTip" hidden>Enjoying Guava Chess? <a id="endTipLink" target="_blank" rel="noopener noreferrer">Buy us a coffee</a></p>
-        <div class="endbtns"><div class="pair"><button class="btn primary" id="againBtn">Play again</button><button class="btn" id="replayBtn">Review game</button></div><div class="pair quiet"><button class="btn quiet" id="endProgress">Your coach</button><button class="btn quiet" id="endShare"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>Share</button></div></div>
+        <div class="endbtns"><div class="pair"><button class="btn primary" id="againBtn">Play again</button><button class="btn" id="replayBtn">Watch recap</button></div><div class="pair quiet"><button class="btn quiet" id="endProgress">Your coach</button><button class="btn quiet" id="endShare"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>Share</button></div></div>
       </div></div>
       <div class="card" id="shareCard" role="dialog" aria-labelledby="shareTitle"><div class="box">
         <h2 id="shareTitle">Share this game</h2>
@@ -529,6 +535,7 @@
     <p class="plan" id="planLine" aria-live="polite"></p>
     <div id="replayBar" role="region" aria-label="Game review">
       <p class="msg" id="replayMsg" aria-live="polite"></p>
+      <div class="recapctl" id="recapCtl"><span class="count" id="recapCount"></span><button class="btn" id="recapPause">Pause</button><button class="btn" id="recapNext">Next</button><button class="btn" id="recapFull">Full review</button><button class="btn primary" id="recapDone">Done</button></div>
       <div class="strip" id="rStrip" aria-label="Moves"></div>
       <p class="hint" id="rHint" hidden>Tip: move any piece to try your own line from here.</p>
       <div class="ctl">

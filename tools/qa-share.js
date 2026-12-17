@@ -62,7 +62,7 @@ function seed() {
     await page.click('#shareDone');
     check(await page.isVisible('#endCard.open'), v.n + ': Done goes back to the end card');
     // Share from the review, at a move.
-    await page.click('#replayBtn'); await page.click('#tabAll');
+    await page.click('#replayBtn'); await page.click('#recapFull'); await page.click('#tabAll');
     await page.locator('#rStrip button', { hasText: 'Nc3' }).first().click();
     await page.click('#rShare');
     await page.waitForSelector('#shareCard.open'); await page.waitForTimeout(600);

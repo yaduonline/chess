@@ -107,9 +107,10 @@ async function run(browser, url, size, scheme, tag, init) {
     await page.screenshot({ path: OUT + '/' + tag + '-game' + i + '.png' });
     if (r === 'over') {
       if (await page.isVisible('#replayBtn')) {
+        // The end card's recap (D68); Done comes back.
         await page.click('#replayBtn');
         await page.screenshot({ path: OUT + '/' + tag + '-replay' + i + '.png' });
-        await page.click('#rDone');
+        await page.click('#recapDone');
       } else await page.click('#againBtn');
     } else {
       await page.click('#newBtn'); await page.click('#newBtn');

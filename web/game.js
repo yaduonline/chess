@@ -466,7 +466,8 @@
     endArt(score, g.player);
     $('replayBtn').style.display = '';
     $('endShare').style.display = '';
-    $('replayBtn').onclick = function () { openReview(rec, { at: tp ? tp.i : 'key', done: function () { openCard('endCard'); } }); };
+    // The recap first (D68); its Full review button opens the whole review.
+    $('replayBtn').onclick = function () { startRecap(rec, function () { openCard('endCard'); }); };
     setTimeout(function () { openCard('endCard'); }, 500);
   }
 
@@ -676,6 +677,7 @@
   }
 
   function closeReview() {
+    if (recap) endRecap();
     var d = replay && replay.done;
     replay = null; selected = -1;
     $('replayBar').classList.remove('open');
@@ -695,19 +697,121 @@
     showFrame();
     if (v) pumpWhatIf();
   }
-  function stepBy(d) { if (replay) stepTo((replay.alt ? replay.alt.i : replay.i) + d); }
+  function stepBy(d) { if (recap) endRecap(); if (replay) stepTo((replay.alt ? replay.alt.i : replay.i) + d); }
   function navNow() {
     if (replay.alt) return window.ChessReview.nav(replay.alt.i, replay.alt.P.length, [], false);
     var onKey = replay.tab === 'key'; return window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, onKey);
   }
   function stepMoment(dir) {
     if (!replay || replay.alt || !replay.marks.length) return;
+    if (recap) endRecap();
     var t = window.ChessReview.nav(replay.i, replay.frames.length, replay.marks, true)[dir > 0 ? 'next' : 'prev'];
     if (t != null) stepTo(t);
   }
   // Each step button: first, prev, next, last, on the tab in view.
-  function go(which) { if (!replay) return; var t = navNow()[which]; if (t != null) stepTo(t); }
+  function go(which) { if (!replay) return; if (recap) endRecap(); var t = navNow()[which]; if (t != null) stepTo(t); }
   function setTab(t) { if (!replay) return; replay.tab = t; renderStrip(); showFrame(); }
+
+  // ---------- game recap (D68) ----------
+  // A short narrated walk through the game's 5-7 moments (coach.js recap):
+  // the board plays forward to each moment, the arrows show the idea, the
+  // caption says it, and the device's own voice reads it when Sound is on.
+  // Nothing leaves the device. Pause, Next, and Full review are on the bar.
+  var recap = null;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function canSpeak() { return soundOn() && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function'; }
+  function hush() { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* none */ } }
+  function recapLines(rec, list) {
+    var score = rec.score, n = Math.ceil((rec.moves || []).length / 2);
+    var who = rec.external ? 'your opponent' : 'Guava';
+    var how = { checkmate: ' by checkmate', resign: ' by resignation', stalemate: ', stalemate', repetition: ', by repetition', fifty: ', by the fifty-move rule', insufficient: ', not enough pieces to mate' }[rec.reason] || '';
+    var head = score === 1 ? 'You won' + how : score === 0 ? capital(who) + ' won' + how : score === 0.5 ? 'A draw' + how : 'Your game';
+    var intro = head + ', in ' + n + (n === 1 ? ' move' : ' moves') + '. ' +
+      (list.length ? 'Here ' + (list.length === 1 ? 'is the moment' : 'are the ' + list.length + ' moments') + ' that mattered.' : 'No single moment stood out: a clean game.');
+    var f = rec.coach && rec.coach.focus, outro = 'That\'s the recap.';
+    if (f) {
+      var ch = (rec.plies || []).filter(function (x) { return x.opp && x.opp.concept === f; });
+      var got = ch.filter(function (x) { return x.opp.found; }).length;
+      outro = 'Your focus, ' + coachName(f) + ': ' + (ch.length ? 'you found ' + got + ' of ' + ch.length + ' this game.' : 'it did not come up this game.') + ' ' + outro;
+    }
+    var out = [{ at: 0, text: intro, say: intro }];
+    list.forEach(function (m) { out.push({ at: m.i, say: m.say, moment: m }); });
+    var last = (rec.moves || []).length;
+    out.push({ at: last, text: outro, say: outro });
+    return out;
+  }
+  function startRecap(rec, done) {
+    if (!rec || !rec.moves || !rec.moves.length) return;
+    var list = Co.recap(rec, { analyse: analyse });
+    openReview(rec, { at: 0, done: done });
+    if (!replay) return;
+    // On the moments tab a moment's frame shows its words and arrows.
+    replay.tab = 'key';
+    recap = { lines: recapLines(rec, list), k: -1, paused: false, token: 0, timer: null };
+    document.body.classList.add('recapping');
+    $('recapPause').textContent = 'Pause';
+    recapGo(0);
+  }
+  function endRecap() {
+    if (!recap) return;
+    recap.token++; clearTimeout(recap.timer); hush();
+    recap = null;
+    document.body.classList.remove('recapping');
+    if (replay) { renderStrip(); showFrame(); }
+  }
+  function recapCaption(line) {
+    $('recapCount').textContent = (recap.k + 1) + ' / ' + recap.lines.length;
+    if (line.text) { $('replayMsg').textContent = line.text; $('replayMsg').className = 'msg'; }
+  }
+  function recapGo(k) {
+    if (!recap || !replay) return;
+    var t = ++recap.token;
+    clearTimeout(recap.timer); hush();
+    recap.k = k;
+    var line = recap.lines[k];
+    if (!line) { endRecap(); return; }
+    var from = replay.i, to = Math.max(0, Math.min(replay.frames.length - 1, line.at));
+    // Play the moves up to the moment, a beat each, like a video.
+    function arrive() {
+      if (!recap || t !== recap.token) return;
+      stepTo(to); recapCaption(line); speakLine(line, t);
+    }
+    if (REDUCED || to <= from || to - from > 30) { arrive(); return; }
+    (function walk(i) {
+      if (!recap || t !== recap.token) return;
+      if (i >= to) { arrive(); return; }
+      // The board moves on; the last caption stays until the next one.
+      var keep = $('replayMsg').textContent;
+      stepTo(i); $('replayMsg').textContent = keep; $('recapCount').textContent = (k + 1) + ' / ' + recap.lines.length;
+      recap.timer = setTimeout(function () { walk(i + 1); }, 260);
+    })(from + 1);
+  }
+  function speakLine(line, t) {
+    var words = String(line.say || '').split(/\s+/).length;
+    // Reading time when there is no voice, and a safety net when a voice
+    // never reports that it finished (some phones).
+    var wait = Math.max(3500, words * 380 + 1200);
+    function next() { if (recap && t === recap.token && !recap.paused) recap.timer = setTimeout(function () { recapGo(recap.k + 1); }, 700); }
+    if (canSpeak() && line.say) {
+      try {
+        var u = new window.SpeechSynthesisUtterance(line.say);
+        u.lang = 'en'; u.rate = 1;
+        var doneOnce = false;
+        u.onend = function () { if (doneOnce) return; doneOnce = true; clearTimeout(recap && recap.timer); next(); };
+        window.speechSynthesis.speak(u);
+        recap.timer = setTimeout(function () { if (!doneOnce) { doneOnce = true; next(); } }, wait + 4000);
+        return;
+      } catch (e) { /* fall through to reading time */ }
+    }
+    recap.timer = setTimeout(function () { if (recap && t === recap.token && !recap.paused) recapGo(recap.k + 1); }, wait);
+  }
+  function recapPause() {
+    if (!recap) return;
+    if (recap.paused) { recap.paused = false; $('recapPause').textContent = 'Pause'; recapGo(recap.k); return; }
+    recap.paused = true; recap.token++; clearTimeout(recap.timer); hush();
+    $('recapPause').textContent = 'Play';
+  }
+  function recapNext() { if (recap) { recap.paused = false; $('recapPause').textContent = 'Pause'; recapGo(recap.k + 1); } }
 
   // ---------- what if (D64) ----------
   // A move on the review board starts the player's own line from the
@@ -718,6 +822,7 @@
   function viewPos() { return replay.alt ? replay.alt.P[replay.alt.i] : replay.frames[replay.i].pos; }
   function whatIfMove(m) {
     if (!replay) return;
+    if (recap) endRecap();   // playing a line of your own ends the recap
     selected = -1;
     var uci = E.toUCI(m), Rv = window.ChessReview;
     // The move the game went on with: just step on through the game.
@@ -2391,6 +2496,10 @@
   };
   setTimeout(pumpImport, 1500);   // resume an import a reload interrupted
   $('rFirst').onclick = function () { go('first'); };
+  $('recapPause').onclick = recapPause;
+  $('recapNext').onclick = recapNext;
+  $('recapDone').onclick = closeReview;
+  $('recapFull').onclick = function () { var at = replay ? replay.i : 0; endRecap(); if (replay) { replay.tab = replay.marks.indexOf(at) >= 0 ? 'key' : 'all'; renderStrip(); showFrame(); } };
   $('rPrev').onclick = function () { go('prev'); };
   $('rNext').onclick = function () { go('next'); };
   $('rLast').onclick = function () { go('last'); };
@@ -2441,7 +2550,7 @@
       endRec = lastRec && lastRec.moves && lastRec.moves.length ? lastRec : null;
       $('endShare').style.display = endRec ? '' : 'none';
       showRecap(lastRec);
-      if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { openReview(lastRec, { at: 'key', done: function () { openCard('endCard'); } }); };
+      if (lastRec && lastRec.moves && lastRec.moves.length) $('replayBtn').onclick = function () { startRecap(lastRec, function () { openCard('endCard'); }); };
       else $('replayBtn').style.display = 'none';
       openCard('endCard');
     } else if (pos.turn !== store.game.player) {

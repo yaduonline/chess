@@ -63,6 +63,18 @@
     // the first 10 plies of each game (maia2 config first_n_moves: 10), so
     // its opening moves are not human; before this ply we keep the prior above.
     maiaFromPly: 10,
+    // D66: while the position is in the opening book (book.js), the prior
+    // is how often people at the opponent's strength play each move, and
+    // only book moves are candidates. A bait among them pulls with this
+    // weight instead of wBait, so a 2% sideline that allows a chance is
+    // not played 20 times as often as people play it. Checked in
+    // tests/sim.js (docs/SIMULATIONS.md, 2026-12-17). Guess.
+    wBaitBook: 1,
+    // D66: once the game has left the book (the player went off the main
+    // lines), Maia-2 predicts people's moves far better than the search
+    // softmax even before maiaFromPly (held-out Lichess games, tools/book/
+    // eval.js: see DECISIONS D66), so it is the prior from then on.
+    maiaOffBook: true,
     // Maia-2's lowest bucket is "under 1100". Below maiaFloor we flatten its
     // probabilities as p^(1/τ), τ = 1 + (maiaFloor - s) / maiaFlatten, so a
     // 400 plays looser than an 1000. maiaFlatten from tests/sim.js calibrate
@@ -209,11 +221,12 @@
   // search.scoreMoves(pos). `prior` (optional) maps UCI → Maia-2 probability
   // for this position at this strength. Returns [{ move, uci, score, logp, p }]
   // in the same order as `scored`.
-  function humanPolicy(pos, scored, strength, lastMove, opts, prior) {
+  // `exact` (the opening book) uses the prior as it is, with no flattening.
+  function humanPolicy(pos, scored, strength, lastMove, opts, prior, exact) {
     var cfg = merge(DEFAULTS, opts);
     var logits;
     if (prior) {
-      var tau = strength < cfg.maiaFloor ? 1 + (cfg.maiaFloor - strength) / cfg.maiaFlatten : 1;
+      var tau = !exact && strength < cfg.maiaFloor ? 1 + (cfg.maiaFloor - strength) / cfg.maiaFlatten : 1;
       logits = scored.map(function (s) {
         return Math.log(Math.max(cfg.maiaMinProb, prior[s.uci] || 0)) / tau;
       });
@@ -238,8 +251,12 @@
   // Plies played so far in this game (0 at the start position).
   function plyOf(pos) { return (pos.fullmove - 1) * 2 + (pos.turn === E.BLACK ? 1 : 0); }
 
-  // Whether the Maia-2 prior applies in this position.
-  function usesMaia(pos, opts) { return plyOf(pos) >= merge(DEFAULTS, opts).maiaFromPly; }
+  // Whether the Maia-2 prior applies in this position. `offBook`: the
+  // position is not in the opening book (D66).
+  function usesMaia(pos, opts, offBook) {
+    var cfg = merge(DEFAULTS, opts);
+    return plyOf(pos) >= cfg.maiaFromPly || (!!offBook && cfg.maiaOffBook);
+  }
 
   function sample(items, weightOf, rand) {
     var total = 0, i;
@@ -262,7 +279,8 @@
 
   // The opponent's move.
   // ctx: { strength, frustration (0..1), cruising (bool), rand, lastMove,
-  //        scored?, prior? (UCI → Maia-2 probability),
+  //        scored?, prior? (UCI → Maia-2 or book probability),
+  //        book? (prior is the opening book: only its moves are played),
   //        bait? (move → cp gain of a focus-concept chance it allows, or 0) }
   // Returns { move, uci, scored, why } — `why` is for tests and debugging.
   function chooseMove(pos, ctx, opts) {
@@ -278,16 +296,22 @@
       return { move: best.move, uci: best.uci, scored: scored, why: 'mate-in-one' };
     }
 
-    var pol = humanPolicy(pos, scored, strength, ctx.lastMove, cfg, ctx.prior);
+    var pol = humanPolicy(pos, scored, strength, ctx.lastMove, cfg, ctx.prior, !!ctx.book);
     var gift = interp(cfg.giftTable, strength);
     var f = Math.max(0, Math.min(1, ctx.frustration || 0));
     var cap = ctx.cruising ? Infinity : cfg.capMax - (cfg.capMax - cfg.capMin) * f;
 
+    var inBook = ctx.book && ctx.prior ? function (x) { return ctx.prior[x.uci] > 0; } : null;
     var pool = pol
-      .filter(function (x) { return x.p >= cfg.minHumanProb || x === pol[0]; })
+      .filter(function (x) { return inBook ? inBook(x) : x.p >= cfg.minHumanProb || x === pol[0]; })
       .filter(function (x) { return S.isMateScore(best.score) ? true : best.score - x.score <= gift; })
       .sort(function (a, b) { return b.p - a.p; })
       .slice(0, cfg.candidates);
+    if (!pool.length && inBook) {
+      // Every book move gives away too much (never, in practice): play as
+      // if there were no book.
+      return chooseMove(pos, merge(ctx, { prior: null, book: false, scored: scored }), opts);
+    }
     if (!pool.length) pool = [pol[0]];
 
     pool.forEach(function (x) {
@@ -302,12 +326,12 @@
       pool.slice().sort(function (a, b) { return b.u - a.u; }).slice(0, cfg.baitCandidates).forEach(function (x) {
         if (Date.now() > until) return;
         var g = ctx.bait(x.move);
-        if (g >= cfg.baitMin && g <= cfg.baitMax) { x.bait = 1; x.u += cfg.wBait * (ctx.bait.edge ? ctx.bait.edge(x.move) : 1); baited++; }
+        if (g >= cfg.baitMin && g <= cfg.baitMax) { x.bait = 1; x.u += (inBook ? cfg.wBaitBook : cfg.wBait) * (ctx.bait.edge ? ctx.bait.edge(x.move) : 1); baited++; }
       });
     }
     var maxU = Math.max.apply(null, pool.map(function (x) { return x.u; }));
     var pick = sample(pool, function (x) { return Math.exp((x.u - maxU) / cfg.temperature); }, rand);
-    return { move: pick.move, uci: pick.uci, scored: scored, why: pick.bait ? 'bait' : 'policy', maia: !!ctx.prior, baited: baited, cap: cap, gift: gift, pool: pool.length };
+    return { move: pick.move, uci: pick.uci, scored: scored, why: pick.bait ? 'bait' : 'policy', maia: !!ctx.prior && !inBook, book: !!inBook, baited: baited, cap: cap, gift: gift, pool: pool.length };
   }
 
   // Frustration after a player move that lost `loss` centipawns.

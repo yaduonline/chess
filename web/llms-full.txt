@@ -480,7 +480,7 @@ At a glance
 
 - Plays on: Any modern browser on a phone, tablet or computer. iPhone and iPad app coming.
 
-- Opponent: Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, plus Guava's own small search engine with a small evaluation network we trained on Lichess's public position evaluations, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.
+- Opponent: Maia-2, a neural network trained on human games (MIT licence, University of Toronto), for humanlike moves, and for its first few moves an opening book of how often people at each rating play each move, counted from millions of public Lichess games, plus Guava's own small search engine with a small evaluation network we trained on Lichess's public position evaluations, which checks moves and rates them in review. Both run on your device. No Stockfish, no large language model.
 
 - Levels: Beginner to around 2000, chosen automatically from how you play.
 

@@ -9,7 +9,9 @@
  *          focus (patterns still wanted this game: array of names, or one
  *          name, or null), keys (false: don't look for key moments) }
  * maia (optional): a loaded Maia-2 model (maia.js). When given, the
- *   opponent's human prior comes from Maia-2 from ply 10 on.
+ *   opponent's human prior comes from Maia-2 from ply 10 on, or as soon
+ *   as the game leaves the opening book (book.js, D66), which is the prior
+ *   while the position is in it.
  * result: { quality, evalBefore, after: pos, oppUci, oppLoss, oppScored0,
  *           seed, frustration }; opp.key = { concept, gain } when the
  *           opponent's move leaves the player a shortlist chance (D58)
@@ -27,6 +29,7 @@
   var MA = req ? require('./maia.js') : root.ChessMaia;
   var P = req ? require('./principles.js') : root.ChessPrinciples;
   var A = req ? require('./analysis.js') : root.ChessAnalysis;
+  var BK = req ? require('./book.js') : root.ChessBook;
 
   // A chance worth naming: the best move clearly beats the usual
   // alternatives and a detector can say why. Guess thresholds (cp).
@@ -75,11 +78,23 @@
   }
 
   // Maia-2's probabilities for the side to move, as { uci: p }, or null
-  // when there is no model or the game is still in the opening.
-  function maiaPrior(pos, ctx, maia) {
-    if (!maia || !M.usesMaia(pos)) return null;
+  // when there is no model or the game is still in the opening (unless it
+  // has left the book: offBook, D66).
+  function maiaPrior(pos, ctx, maia, offBook) {
+    if (!maia || !M.usesMaia(pos, null, offBook)) return null;
     var r = MA.policy(maia, pos, ctx.strength, ctx.playerStrength || ctx.strength), prior = {};
     r.moves.forEach(function (m) { prior[m.uci] = m.p; });
+    return prior;
+  }
+
+  // What people at the opponent's strength play here (book.js, D66), as
+  // { uci: p }, or null when the position is not in the book.
+  function bookPrior(pos, ctx) {
+    if (!BK) return null;
+    var b = BK.lookup(pos, ctx.strength);
+    if (!b) return null;
+    var prior = {};
+    b.forEach(function (m) { prior[m.uci] = m.p; });
     return prior;
   }
 
@@ -122,13 +137,14 @@
 
   function opponent(pos, ctx, rand, lastMove, maia) {
     var bait = baitFor(pos, ctx.focus, { rating: ctx.playerStrength || ctx.strength });
+    var book = bookPrior(pos, ctx);
     var r = M.chooseMove(pos, {
       strength: ctx.strength, frustration: ctx.frustration, cruising: ctx.cruising,
-      rand: rand, lastMove: lastMove, prior: maiaPrior(pos, ctx, maia), bait: bait
+      rand: rand, lastMove: lastMove, prior: book || maiaPrior(pos, ctx, maia, !!(BK && BK.ready())), book: !!book, bait: bait
     });
     if (!r) return null;
     var chosen = r.scored.filter(function (x) { return x.uci === r.uci; })[0];
-    var out = { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, bait: r.why === 'bait', top: r.scored[0] };
+    var out = { uci: r.uci, best: r.scored[0].score, score: chosen.score, loss: Math.max(0, r.scored[0].score - chosen.score), maia: !!r.maia, book: !!book, bait: r.why === 'bait', top: r.scored[0] };
     // Key moment (D58): the move played leaves the player a chance on this
     // game's shortlist, whether or not the bait pull chose it. The pattern
     // stays in the record; the game never names it before the player moves.
@@ -171,7 +187,7 @@
     return out;
   }
 
-  var api = { handle: handle, opportunity: opportunity, captureSquare: captureSquare, isRecapture: isRecapture, maiaPrior: maiaPrior, baitFor: baitFor, analysisBudget: analysisBudget };
+  var api = { handle: handle, opportunity: opportunity, captureSquare: captureSquare, isRecapture: isRecapture, maiaPrior: maiaPrior, bookPrior: bookPrior, baitFor: baitFor, analysisBudget: analysisBudget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuavaTurn = api;
 })(typeof self !== 'undefined' ? self : this);

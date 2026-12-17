@@ -6,6 +6,7 @@
 //                                      player meets patterns on the shortlist
 // Add --maia to give both sides the Maia-2 prior from ply 10 (slow: ~0.25 s a
 // move; run one strength per process with --only=1500 to use every core).
+// Add --book to open from the opening book (D66).
 // Synthetic players use mentor.humanMove at a fixed "true" strength, so they
 // are only as human as our prior. Results go in docs/SIMULATIONS.md.
 'use strict';
@@ -35,7 +36,14 @@ if (args.indexOf('--maia') >= 0) {
 var onlyArg = args.filter(function (a) { return a.indexOf('--only=') === 0; })[0];
 var ONLY = onlyArg ? onlyArg.slice(7).split(',').map(Number) : null;
 function pick(list) { return ONLY ? ONLY : list; }
-function prior(pos, self, oppo) { return T.maiaPrior(pos, { strength: self, playerStrength: oppo }, MAIA); }
+// --book: both sides play from the opening book while in it, and (with
+// --maia) Maia-2 as soon as they leave it, as the game does (D66).
+var BOOK = args.indexOf('--book') >= 0;
+function priorCtx(pos, self, oppo) {
+  var b = BOOK ? T.bookPrior(pos, { strength: self }) : null;
+  return b ? { prior: b, book: true } : { prior: T.maiaPrior(pos, { strength: self, playerStrength: oppo }, MAIA, BOOK), book: false };
+}
+function prior(pos, self, oppo) { return priorCtx(pos, self, oppo).prior; }
 
 var BUDGET = { searchNodes: 25000, searchDepth: 3 };
 var MAX_PLIES = 160;
@@ -152,9 +160,9 @@ function bait(games) {
         var player = synthetic(truth, rand, oppStrength);
         var mentor = function (pos, scored, last) {
           var want = met.length >= M.DEFAULTS.chancesPerGame ? null : list.filter(function (k) { return met.indexOf(k) < 0; });
-          var t0 = Date.now();
+          var t0 = Date.now(), pc = priorCtx(pos, oppStrength, profile.strength);
           var r = M.chooseMove(pos, { strength: oppStrength, frustration: frustration, cruising: cruising, rand: rand, lastMove: last, scored: scored,
-            prior: prior(pos, oppStrength, profile.strength), bait: T.baitFor(pos, want, process.env.SIM_EDGE === '0' ? null : { rating: profile.strength }) }, Object.assign({}, SIM_OPTS.mentor, { wBait: wBait }));
+            prior: pc.prior, book: pc.book, bait: T.baitFor(pos, want, process.env.SIM_EDGE === '0' ? null : { rating: profile.strength }) }, Object.assign({}, SIM_OPTS.mentor, { wBait: wBait }));
           oppMs += Date.now() - t0; oppMoves++;
           if (r.why === 'bait') {
             baitPicks++;

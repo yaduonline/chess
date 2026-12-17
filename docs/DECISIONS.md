@@ -1097,3 +1097,48 @@ _Alternatives:_ collapsing the not-come-up patterns behind "show more"
 board half dimmed for no gain); keeping sentences but scrolling (the
 button would still hide). _Revisit_ if players ask what was planned but
 never came up: then add one muted "Also planned: …" line.
+
+**D66. Openings from a human opening book, then Maia-2 (2026-12-17).**
+Yadnyesh (about 1500) found Guava's first four or five moves off-putting.
+Before ply 10 (Maia-2 starts there, D24) the prior was a softmax over a
+depth-4 search, and opening moves score within a few dozen centipawns of
+each other, so the opponent picked almost at random among ~20 moves. His
+real games (coach audit, D50) opened 1.Nc3 2.h3 3.b4 4.b5 5.g4 at 1976,
+1.a4 2.Nc3 3.Na2 4.h3 5.Rh2 at 1647, 1...Nh6 2...b6 3...g5 4...f6 at 1227.
+Now:
+- *Opening book* (`web/book.js`, data `web/book-data.js`, built by
+  `tools/book/`): how often people of each rating band (800–2400, steps of
+  200, mixed by a Gaussian of 150 points) played each move in the first 14
+  plies of 4M rated blitz/rapid/classical Lichess games (November 2026,
+  database.lichess.org, CC0). While the position has ≥40 weighted games at
+  the opponent's strength, the prior is that frequency and only moves
+  played by ≥2% are candidates. Moves are sampled as often as people play
+  them: after 1.e4 e5 a 1500 plays 2.Nf3 65%, 2.Bc4 12%, 2.Nc3 7%, 2.d4
+  7%, 2.f4 6%. The
+  gift bound still applies. A teaching bait among book moves pulls with
+  `wBaitBook` 1 (×2.7) instead of `wBait` 3 (×20), so a 2% sideline isn't
+  played a third of the time.
+- *Maia-2 off the book*: once the position leaves the book (the player
+  went off the main lines), Maia-2 is the prior even before ply 10
+  (`maiaOffBook`).
+- *Evidence* (`tools/book/eval.js`, 2,000 positions from October 2026
+  games, one per game, plies 0–13): how often each prior's top move is the
+  move the person played, and mean log-likelihood. In the book, before
+  ply 10 (989 positions): book 52.8% / −1.54, Maia-2 30.2% / −2.23, old
+  softmax 26.1% / −2.68. Off the book, before ply 10 (448): Maia-2 43.5% /
+  −1.77, old softmax 25.0% / −2.68. The book covers 69% of held-out
+  positions before ply 10.
+- *Size*: 3,643 positions, 640 KB (300 KB gzipped), loaded with the
+  worker and the main-thread fallback like `nnue-weights.js`. A 1.6 MB
+  book would cover 76% instead of 69%; Maia-2 covers the rest well, so the
+  smaller file wins.
+_Licence:_ the data is CC0 and the counting and lookup are ours; no
+opening-book file or GPL tool (Polyglot books, python-chess) is used.
+_Alternatives:_ Maia-2 from ply 0 (its opening play is odd, 30% in the
+book, and it prefers 1.Nf3/1.Na3 at the start, D24); a named-openings list
+(lichess-org/chess-openings, CC0) without frequencies (no rating feel,
+equal weight to rare lines); a bigger book (above); fixing the softmax
+with more opening nudges (still not human: 26%).
+_Revisit_ if players at the extremes (under 800, over 2200) find openings
+odd (thin bands), if the file must shrink for the apps, or if we want the
+book to follow the player's own repertoire.

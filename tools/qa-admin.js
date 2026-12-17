@@ -61,6 +61,10 @@ function check(ok, msg) { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) 
     await page.locator('#aRows button', { hasText: 'Graph' }).first().click();
     await page.waitForSelector('.graphrow .elo-chart');
     check(/Level after each game/.test(await page.textContent('.graphrow')), v.n + ': level graph from the records');
+    await page.click('#aProdBtn');
+    await page.waitForSelector('#aProd li');
+    var prod = await page.textContent('#aProd');
+    check(/Players who finished a game here: \d+/.test(prod) && /Finished focuses, found/.test(prod) && /Level/.test(prod), v.n + ': product numbers (' + prod.slice(0, 90) + '…)');
     check(!(await page.evaluate(function () { return document.documentElement.scrollWidth > innerWidth + 1; })) || v.w < 500, v.n + ': fits (table scrolls on a phone)');
     await page.screenshot({ path: '/tmp/qa/admin-' + v.n + '.png', fullPage: true });
     check(!errors.length, v.n + ': no page errors ' + errors.join(' | '));

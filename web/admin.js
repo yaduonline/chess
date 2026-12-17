@@ -10,7 +10,7 @@
  */
 (function () {
   'use strict';
-  var Rep = window.ChessReport, KY = window.ChessKeys;
+  var Rep = window.ChessReport, KY = window.ChessKeys, Co = window.ChessCoach;
   var $ = function (id) { return document.getElementById(id); };
   var token = null;
   try { var s = JSON.parse(localStorage.getItem('guavachess.v1')); token = s && s.account && s.account.token; } catch (e) { /* none */ }
@@ -46,6 +46,30 @@
         if (i >= who.length) { $('aKeys').textContent = 'All players (' + who.length + '): ' + KY.line(tot); return; }
         b.textContent = 'Counting ' + (i + 1) + ' of ' + who.length + '…';
         records(who[i++]).then(function (r) { KY.add(tot, KY.stats(r.records)); next(); }, next);
+      })();
+    };
+    // Product numbers (D75): the coach's numbers over every player's records,
+    // plus how levels moved for players with 15+ games here.
+    $('aProdBtn').onclick = function () {
+      var b = $('aProdBtn'), who = d.players.filter(function (p) { return p.username && p.played > 0; }), got = [], i = 0;
+      b.disabled = true;
+      (function next() {
+        if (i < who.length) {
+          b.textContent = 'Counting ' + (i + 1) + ' of ' + who.length + '…';
+          records(who[i++]).then(function (r) { got.push(r); next(); }, next);
+          return;
+        }
+        var box = $('aProd'); box.innerHTML = '';
+        var ul = el('ul');
+        Co.productLines(Co.product(got)).forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        var gains = [];
+        got.forEach(function (r) {
+          var h = Rep.history(r.identity, r.records.filter(function (x) { return !x.external; }));
+          if (h.length >= 15) gains.push(h[h.length - 1].value - h[4].value);
+        });
+        gains.sort(function (a, b) { return a - b; });
+        ul.appendChild(el('li', null, gains.length ? 'Level from game 5 to now, players with 15+ games (' + gains.length + '): median ' + (gains[Math.floor(gains.length / 2)] >= 0 ? '+' : '') + gains[Math.floor(gains.length / 2)] + '.' : 'Level change: no player has 15 games here yet.'));
+        box.appendChild(ul);
       })();
     };
     d.players.forEach(function (p) {

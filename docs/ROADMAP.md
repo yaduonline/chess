@@ -124,7 +124,8 @@ Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
 - [x] Phase 3c: save the recap as a video (D73).
 - [x] Phase 3d: rating calibrated with imported site ratings (D74; the
   Maia-2 population fit waits for phase 4 numbers).
-- [ ] Phase 4: product numbers from synced records; real-player check.
+- [x] Phase 4: product numbers from synced records; real-player check
+  defined (D75). Running it needs real players (owner).
 
 ## M5 — Polish and ship
 - Sounds, animations, accessibility pass, site listing, sitemap.

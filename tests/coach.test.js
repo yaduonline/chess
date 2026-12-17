@@ -142,6 +142,15 @@
       assert.equal(q[0].passes, 0); assert.equal(q[0].dueIn, 2);
     },
 
+    'a won position thrown away comes back as a replay too (D71)': function () {
+      var p = profile(), recs = [];
+      for (var g = 0; g < 3; g++) recs.push(rec([{ i: 40, loss: 600, best: 700, of: 20, bu: 'a1a8', prin: [{ concept: 'convert', found: false, difficulty: 1200, detail: 'let a winning position slip' }] }]));
+      var l = CO.leaks(p, recs);
+      assert.equal(l[0].id, 'convert', JSON.stringify(l.map(function (x) { return x.id; })));
+      var q = CO.replays(p, recs);
+      assert.ok(q.length >= 1 && q[0].concept === 'convert' && q[0].due, JSON.stringify(q[0]));
+    },
+
     'three passes in a row retire a replay': function () {
       var p = profile(), recs = [rec([chance(10, 'fork', false, 400, { bu: 'g1f3' })], { coach: { focus: 'fork' } })], from = recs[0].id;
       for (var k = 0; k < 3; k++) recs.push(rec([], { replay: { from: from, i: 10, concept: 'fork', pass: true } }));

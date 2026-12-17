@@ -118,8 +118,9 @@ Yadnyesh 2026-12-17 with one change: no weeks, players go at their pace.
 - [x] Phase 1c: randomised feedback per key moment (reveal / retry / silent, D69).
 - [x] Phase 2: Replays from your own positions, spaced by games; hint
   ladder; stars; Replay queue on the coach page (D70).
-- [ ] Phase 3: next skills live by cost (careless moves, converting won
-  positions, basic endgames); skill map, milestones, focus recap; save the
+- [x] Phase 3a: next skills live by cost (careless moves, converting won
+  positions, basic endgames) (D71).
+- [ ] Phase 3: skill map, milestones, focus recap; save the
   recap as a video; rating calibrated with imported site ratings.
 - [ ] Phase 4: product numbers from synced records; real-player check.
 

@@ -64,6 +64,35 @@
       assert.ok(o && !o.found && o.detail === 'walked into a fork', JSON.stringify(o));
       assert.equal(seen(fen, 'f1g2')['blunder-check'], undefined, 'a quiet safe move says nothing');
     },
+    'king and queen against a lone king: mate, stalemate, or a hung queen': function () {
+      // White Kf6, Qg1; Black Kh8. Qg7 mates; Qg6 stalemates; Qa1 keeps it.
+      var fen = '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1';
+      assert.equal(seen(fen, 'g1g7')['mate-kq'], true);
+      assert.equal(seen(fen, 'g1g6')['mate-kq'], false);
+      assert.equal(seen(fen, 'g1a1')['mate-kq'], undefined, 'a quiet move that keeps the win says nothing');
+    },
+    'king and rook: the rook left hanging gives the win away': function () {
+      // White Kc1, Rb2; Black Ka3: Rb7 is fine, Rb3+?? hangs it to Kxb3.
+      var fen = '8/8/8/8/8/k7/1R6/2K5 w - - 0 1';
+      assert.equal(seen(fen, 'b2b3')['mate-kr'], false);
+      assert.equal(seen(fen, 'b2h2')['mate-kr'], undefined);
+    },
+    'converting: an even trade while ahead, and a win thrown away': function () {
+      // White is a rook up; Rxd8+ trades rooks. Rd2?? walks into a fork that loses the rook back.
+      var fen = '3r2k1/5ppp/8/8/8/8/5PPP/3R1RK1 w - - 0 1';
+      assert.equal(seen(fen, 'd1d8').convert, true);
+      // A queen against a knight: Qd5?? puts the queen where the knight takes it.
+      var fen2 = '6k1/5ppp/8/8/8/2n5/5PPP/3Q2K1 w - - 0 1';
+      var o = seen(fen2, 'd1d5');
+      assert.equal(o.convert, false, JSON.stringify(o));
+      assert.equal(o['blunder-check'], undefined, 'said once, as converting');
+    },
+    'an active king in a quiet ending': function () {
+      // Rook ending, kings at home: Kf2 heads for the middle.
+      var fen = '6k1/1r4pp/8/8/8/6P1/R6P/6K1 w - - 0 1';
+      var o = seen(fen, 'g1f2');
+      assert.equal(o['king-active'], true, JSON.stringify(o));
+    },
     'every principle id is a live curriculum entry rated from the curriculum': function () {
       P.IDS.forEach(function (id) {
         assert.equal(K.byId[id].status, 'live', id);

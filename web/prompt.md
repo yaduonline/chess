@@ -75,7 +75,7 @@ no ratings to chase.
 - `curriculum.js`: every skill the brain teaches (74, from standard courses; D32); the shortlist draws from its live entries (no DOM).
 - `coach.js`: the coach (D67): leaks ranked by cost and learnability, strengths, the focus path and its stages folded from records (`rec.coach`), the next focus, and the 5-7 moments for a game recap (no DOM).
 - `keys.js`: key moments (D58): the alert, the honest outcome text, and the next-chance stats (no DOM).
-- `principles.js`: judges each player move on opening principles and defence (threats, walking into tactics) against the engine's scores, for the per-concept ratings (D34; no DOM).
+- `principles.js`: judges each player move on opening principles, defence (threats, walking into tactics), converting a winning position and basic endings (D71) against the engine's scores, for the per-concept ratings (D34; no DOM).
 - `report.js`: the Your progress report card computed from game records: rating with a range, a graph of the level after each game, phase scores, patterns and principles, the brain's reasons, past games, and the Your games list (D36, D55, D64; no DOM).
 - `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows, and what-if lines (D38, D64; no DOM).
 - `analysis.js`: move ratings for game review (brilliant to blunder, by the drop in winning chances) and the eval bar's numbers (D41; no DOM).

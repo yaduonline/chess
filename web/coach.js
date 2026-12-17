@@ -335,13 +335,18 @@
     games.forEach(function (r) {
       var at = gamesBefore(recs, r.ended) + 1;
       (r.plies || []).forEach(function (x) {
-        if (!x.opp || x.opp.found || !want[x.opp.concept] || !x.bu) return;
+        if (!x.bu) return;
+        // A missed tactic, or a principle or ending the move broke (D71:
+        // a won position thrown away comes back to be won again).
+        var concept = x.opp && !x.opp.found && want[x.opp.concept] ? x.opp.concept : null;
+        if (!concept) (x.prin || []).forEach(function (o) { if (!concept && !o.found && want[o.concept]) concept = o.concept; });
+        if (!concept) return;
         var t = tries[r.id + ':' + x.i] || [], level = 0, last = at;
         t.forEach(function (a) { level = a.pass ? level + 1 : 0; last = a.at; });
         if (level >= cfg.replaySpacing.length) return;   // learned: retired
         var gap = cfg.replaySpacing[level], dueIn = Math.max(0, last + gap - now);
-        out.push({ rec: r.id, i: x.i, concept: x.opp.concept, name: name(x.opp.concept), passes: level, tries: t.length,
-          due: dueIn === 0, dueIn: dueIn, last: last, focus: x.opp.concept === pt.focus });
+        out.push({ rec: r.id, i: x.i, concept: concept, name: name(concept), passes: level, tries: t.length,
+          due: dueIn === 0, dueIn: dueIn, last: last, focus: concept === pt.focus });
       });
     });
     out.sort(function (a, b) { return (b.due - a.due) || (b.focus - a.focus) || (a.dueIn - b.dueIn) || (a.last - b.last); });

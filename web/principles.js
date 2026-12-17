@@ -110,6 +110,58 @@
     return out;
   }
 
+  // ---------- converting and basic endings (D71) ----------
+
+  var VAL = [0, 100, 300, 300, 500, 900, 0];
+  function material(pos, side) {
+    var m = { pieces: 0, pawns: 0, n: [0, 0, 0, 0, 0, 0, 0] };
+    for (var s = 0; s < 128; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      var p = pos.board[s];
+      if (!p || (p & 8) !== side) continue;
+      var t = p & 7;
+      m.n[t]++;
+      if (t === E.PAWN) m.pawns += 100; else m.pieces += VAL[t];
+    }
+    return m;
+  }
+  function centreDist(sq) { var f = sq & 7, r = sq >> 4; return Math.max(Math.abs(2 * f - 7), Math.abs(2 * r - 7)); }
+  // A king move towards the middle of the board.
+  function kingUp(pos, m) { return (pos.board[m.from] & 7) === E.KING && !(m.flags & E.FLAG_CASTLE) && centreDist(m.to) < centreDist(m.from); }
+  // An even trade: a piece (not a pawn) takes one of the same value.
+  function evenTrade(pos, m) {
+    if (!(m.flags & E.FLAG_CAPTURE) || (m.flags & E.FLAG_EP)) return false;
+    var a = pos.board[m.from] & 7, b = pos.board[m.to] & 7;
+    return a !== E.PAWN && a !== E.KING && VAL[a] === VAL[b];
+  }
+
+  // King and queen or rook against a lone king; a won game to convert;
+  // a quiet ending where the king belongs in the middle.
+  function ending(pos, played, scored) {
+    var out = [], us = pos.turn, them = us ^ 8, best = scored[0].score, m = played.move;
+    var mine = material(pos, us), theirs = material(pos, them), loss = best - played.score;
+    var after = E.status(E.play(pos, played.uci));
+    if (!theirs.pieces && !theirs.pawns && (mine.n[E.QUEEN] || mine.n[E.ROOK])) {
+      var id = mine.n[E.QUEEN] ? 'mate-kq' : 'mate-kr';
+      if (after.reason === 'checkmate') out.push(obs(id, true, 'delivered checkmate'));
+      else if (after.reason === 'stalemate') out.push(obs(id, false, 'stalemate: the win became a draw'));
+      else if (played.score < T.winning) out.push(obs(id, false, 'gave the win away'));
+      return out;
+    }
+    var lead = mine.pieces + mine.pawns - theirs.pieces - theirs.pawns;
+    if (best >= T.winning && lead >= T.ahead) {
+      if (played.score < T.slipped && loss >= T.cost && after.reason !== 'checkmate') out.push(obs('convert', false, 'let a winning position slip'));
+      else if (evenTrade(pos, m) && loss < T.near && theirs.pieces > 0) out.push(obs('convert', true, 'traded pieces while ahead'));
+    }
+    var quiet = !mine.n[E.QUEEN] && !theirs.n[E.QUEEN] && mine.pieces <= T.endgame && theirs.pieces <= T.endgame && !E.inCheck(pos, us);
+    var ks = pos.kings[us ? 1 : 0], rank = us === E.WHITE ? ks >> 4 : 7 - (ks >> 4);
+    if (quiet && rank <= 1 && scored.some(function (s) { return best - s.score <= T.near && kingUp(pos, s.move); })) {
+      if (kingUp(pos, m)) out.push(obs('king-active', true, 'brought the king into play'));
+      else if (loss >= T.cost && kingUp(pos, scored[0].move)) out.push(obs('king-active', false, 'the king belonged in the game'));
+    }
+    return out;
+  }
+
   // ---------- defence ----------
 
   // What the opponent threatens: their best move if it were their turn,
@@ -166,11 +218,16 @@
   function observe(pos, playerUci, scored, reply) {
     if (!scored || scored.length < 2) return [];
     var played = scored.filter(function (s) { return s.uci === playerUci; })[0];
-    if (!played || S.isMateScore(scored[0].score)) return [];
-    return opening(pos, played, scored).concat(defence(pos, played, scored, reply));
+    if (!played) return [];
+    var end = ending(pos, played, scored);
+    if (S.isMateScore(scored[0].score)) return end;
+    var def = defence(pos, played, scored, reply);
+    // A slipped win is the lesson; "walked into" would say it twice.
+    if (end.some(function (o) { return !o.found && o.concept === 'convert'; })) def = def.filter(function (o) { return o.concept !== 'blunder-check' || o.found; });
+    return opening(pos, played, scored).concat(def, end);
   }
 
-  var api = { observe: observe, threat: threat, T: T, IDS: ['develop', 'castle', 'early-queen', 'tempo', 'centre', 'threats', 'defend-double', 'defend-pin', 'defend-mate', 'blunder-check'] };
+  var api = { observe: observe, threat: threat, T: T, IDS: ['develop', 'castle', 'early-queen', 'tempo', 'centre', 'threats', 'defend-double', 'defend-pin', 'defend-mate', 'blunder-check', 'convert', 'mate-kq', 'mate-kr', 'king-active'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChessPrinciples = api;
 })(typeof self !== 'undefined' ? self : this);

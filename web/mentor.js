@@ -171,6 +171,26 @@
       slipped: 100,       // ...and the move played leaves less than this: the win slipped
       ahead: 200,         // material lead (pawn = 100) that makes trading down the plan
       endgame: 800        // each side's pieces (not pawns or king) worth at most a rook and a minor
+    },
+    // Why a move gained or lost points in review (why.js, D76). Budgets are
+    // for the worker while the player reads one move; thresholds in cp.
+    // Guesses checked on the tests/why.test.js positions and on games from
+    // tools/qa-why.js (2026-12-18); they change only words, never play.
+    why: {
+      rootNodes: 120000, replyNodes: 80000, depth: 24,
+      rootMs: 600, replyMs: 500,          // ~1-2 s for the whole explanation on a phone
+      line: { nodes: 30000, depth: 12, timeMs: 150 },   // each move of a line
+      minPlies: 2,        // the move and at least the reply
+      maxPlies: 8,        // four moves each at most: a line, not a game
+      replies: 3,         // the other side's best replies looked at
+      alts: 3,            // good moves named instead
+      close: 50,          // a move this close to best is "good here" (half a pawn)
+      alsoHurts: 100,     // another reply that keeps a loss this big also punishes the move
+      tactic: 80,         // below this loss a tactic isn't the reason (search noise)
+      openingMoves: 12,   // same as principles.openingMoves
+      kingMoves: 20,      // a king walk before this move gives up castling for real
+      cramped: 8,         // this many fewer legal moves at the end of the line: less room
+      cap: 2000           // mate scores count as this much (20 points) when sizing a loss
     }
   };
 

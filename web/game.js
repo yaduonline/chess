@@ -1967,19 +1967,97 @@
 
   function moveLabel(p) { return p.fullmove + (p.turn === E.BLACK ? '…' : '.'); }
 
+  // ---------- why a move gained or lost points (D76) ----------
+  // Every rated slip in the review says why: a principle when one names it,
+  // the line that follows (step through it on the board), the better move's
+  // line, other replies that punish it too, and the other good moves.
+  var Why = window.ChessWhy;
+  function whyNames(rec, j, P) {
+    var mine = P[j].turn === rec.player, who = (rec.external && IM.opponentName(rec)) || 'Guava';
+    var nm = { mover: mine ? 'you' : who, other: mine ? who : 'you', player: mine };
+    var x = mine && (rec.plies || []).filter(function (q) { return q.i === j; })[0];
+    var o = x && (x.prin || []).filter(function (q) { return !q.found && q.detail; })[0];
+    if (o) nm.prin = o.detail;
+    return nm;
+  }
+  function whyFor(j, bu) {
+    var a = replay.an, all = a.why || (a.why = {}), key = j + ':' + (bu || ''), it = all[key];
+    if (it) return it.x || null;
+    if (!a.P[j] || !a.rec.moves[j]) return null;
+    all[key] = { running: true };
+    runAnalysis({ kind: 'why', pos: a.P[j], uci: a.rec.moves[j], entry: a.list[j] || null, bu: bu || null, ctx: {} }, function (r) {
+      if (!r || !r.line) { delete all[key]; return; }
+      var x = null;
+      try { x = Why.explain(a.P[j], r, whyNames(a.rec, j, a.P)); } catch (e) { diag('why', { e: String(e && e.message || e).slice(0, 80) }); }
+      all[key] = { x: x || { reason: '' } };
+      if (replay && replay.an === a && !replay.alt && replay.view && replay.view.why === j) showFrame(true);
+    });
+    return null;
+  }
+  function renderWhy(v) {
+    if (v.why == null || !Why) return;
+    var box = $('replayMsg'), j = v.why, x = whyFor(j, v.whyBest);
+    if (!x) { box.appendChild(el('span', 'muted', ' Working out why…')); return; }
+    if (!x.reason) return;
+    var P = replay.an.P, rec = replay.rec, ps = E.toSAN(P[j], E.fromUCI(P[j], rec.moves[j]));
+    if (v.whyMode === 'replace') box.textContent = 'Move ' + v.moment.move + ' ' + v.moment.title + ': ' + ps + ' (orange).';
+    if (v.whyMode !== 'lines') {
+      box.appendChild(document.createTextNode(' '));
+      box.appendChild(el('b', null, 'Why: '));
+      box.appendChild(document.createTextNode(x.reason));
+    }
+    if (v.whyMode === 'replace' && x.bestLine && x.bestLine.length) box.appendChild(document.createTextNode(' ' + E.toSAN(P[j], E.fromUCI(P[j], x.bestLine[0])) + ' (green) was better.'));
+    // Lines are for a finished game: in the mid-game reveal they would be
+    // an engine assistant on the live game (same rule as what-if, D64).
+    if (!replay.live) {
+      var walkBtn = function (label, moves, intro, end) {
+        var b = el('button', 'link why', label);
+        b.type = 'button';
+        b.onclick = function () { walkLine(j, moves, intro, end); };
+        box.appendChild(document.createTextNode(' '));
+        box.appendChild(b);
+      };
+      if (x.line && x.line.length > 1) walkBtn('See what happens', x.line, 'What happens after ' + ps + ': ' + x.lineSan + '.', capital(x.lineWords) + '.');
+      if (x.bestLine && x.bestLine.length) {
+        var bs = E.toSAN(P[j], E.fromUCI(P[j], x.bestLine[0]));
+        walkBtn('See ' + bs, x.bestLine, 'The better move, ' + bs + ': ' + x.bestSan + '.', capital(x.bestWords) + '.');
+      }
+    }
+    if (x.others) box.appendChild(document.createTextNode(' ' + x.others));
+    if (x.alts) box.appendChild(document.createTextNode(' ' + x.alts));
+  }
+  // Step through a line on the board, as a what-if line (D64) that starts
+  // before the move it explains.
+  function walkLine(j, moves, intro, end) {
+    if (!replay || replay.live) return;
+    if (recap) endRecap();
+    var Rv = window.ChessReview, v = Rv.line(replay.an.P[j]);
+    for (var n = 0; n < moves.length; n++) if (!Rv.extend(v, moves[n])) break;
+    v.i = 0; v.k = replay.i; v.walk = { intro: intro, end: end, n: v.moves.length };
+    replay.alt = v; selected = -1;
+    document.body.classList.add('whatif');
+    renderStrip(); showFrame(); pumpWhatIf();
+  }
+
   // What the review shows for the current frame: the text, the arrows, and
   // the rating badge on the square the last move went to.
   function frameView() {
     var f = replay.frames[replay.i], k = replay.i, rec = replay.rec, a = replay.an;
     var v = { msg: '', arrows: null, badge: null, cls: 'msg' };
     if (replay.alt) {
-      var w = window.ChessReview.whatIf(replay.alt, rec, A);
+      var w = window.ChessReview.whatIf(replay.alt, rec, A), wk = replay.alt.walk;
       v.msg = w.msg; v.arrows = w.arrows; v.badge = w.badge;
+      // A line from "why" (D76): say what it shows, and how it ends.
+      if (wk && replay.alt.i === 0) v.msg = wk.intro + ' Step through it with the arrows, or move a piece to try something else.';
+      else if (wk && replay.alt.i === wk.n && replay.alt.P.length === wk.n + 1) v.msg += ' ' + wk.end;
       v.cls = 'msg whatif' + (w.good == null ? '' : ' moment ' + (w.good ? 'good' : 'bad'));
       return v;
     }
     if (replay.tab === 'key' && f.moment) {
       v.msg = f.msg; v.arrows = f.arrows; v.cls = 'msg moment ' + (f.moment.good ? 'good' : 'bad');
+      // A costly move's text gives way to the reason; a chance, a slip or a
+      // principle already names its idea, so only the lines are added.
+      if (!f.moment.good) { v.why = f.moment.i; v.whyBest = f.moment.bu; v.whyMode = f.moment.kind === 'mistake' ? 'replace' : 'lines'; v.moment = f.moment; }
       return v;
     }
     if (k === 0) {
@@ -2002,6 +2080,7 @@
       if (!info.good && e.bu && e.bu !== uci) {
         var bm = E.fromUCI(prev, e.bu);
         if (bm) { v.msg += ' ' + E.toSAN(prev, bm) + ' was best.'; v.arrows = [{ from: bm.from, to: bm.to, kind: 'best' }]; }
+        v.why = k - 1; v.whyBest = e.bu;
       }
     } else if (a.next < a.P.length) v.msg += ' Rating…';
     return v;
@@ -2091,6 +2170,7 @@
     replay.view = v;
     $('replayMsg').textContent = v.msg;
     $('replayMsg').className = v.cls;
+    renderWhy(v);
     // Until the player first tries a line of their own, say they can (D64).
     var tried = true; try { tried = !!localStorage.getItem(WHATIF_KEY); } catch (e) { /* private mode */ }
     $('rHint').hidden = tried || !!replay.alt || replay.live;

@@ -93,7 +93,9 @@
     // only need to be known as worse (D49).
     var b = budget || { nodes: 300000, depth: 24 };
     var scored = S.scoreMoves(pos, { nodes: b.nodes, depth: b.depth, timeMs: b.timeMs, multiPV: b.multiPV || 4, exact: [uci] });
-    var out = { bu: scored[0].uci, best: scored[0].score, score: null, second: scored.length > 1 ? scored[1].score : null, sac: false, n: scored.length, over: false };
+    var out = { bu: scored[0].uci, best: scored[0].score, score: null, second: scored.length > 1 ? scored[1].score : null, sac: false, n: scored.length, over: false,
+      // The exactly scored best few, for "good moves here" (D76).
+      top: scored.slice(0, b.multiPV || 4).map(function (x) { return { uci: x.uci, score: x.score }; }) };
     if (uci) {
       var hit = scored.filter(function (x) { return x.uci === uci; })[0];
       out.score = hit ? hit.score : null;

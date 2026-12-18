@@ -61,6 +61,12 @@ no ratings to chase.
   follows. The strip shows the line; steps and arrow keys move along it;
   Back to game or Esc returns. With a board square focused, arrows and
   Enter move pieces instead of stepping.
+- Why (D76): a rated slip or a costly move in review says why: the
+  principle (a fork it allowed, a piece left unprotected, a missed mate,
+  castling given up, pieces left at home, a pawn weakness), or plainly that
+  no single idea explains it. "See what happens" and "See <better move>"
+  open that line on the board to step through, ending with what changed
+  hands; other replies that punish it and the other good moves are named.
 - Your games (D64): menu → Your games, every past game newest first; a tap
   opens its review and Done comes back to the list.
 
@@ -81,6 +87,7 @@ no ratings to chase.
 - `principles.js`: judges each player move on opening principles, defence (threats, walking into tactics), converting a winning position and basic endings (D71) against the engine's scores, for the per-concept ratings (D34; no DOM).
 - `report.js`: the Your progress report card computed from game records: rating with a range, a graph of the level after each game, phase scores, patterns and principles, the brain's reasons, past games, and the Your games list (D36, D55, D64; no DOM).
 - `review.js`: game review: every position of a finished game, with the moments (chances, slips, costly moves, principles) and green/orange analysis arrows, and what-if lines (D38, D64; no DOM).
+- `why.js`: why a move gained or lost points: the principle, the line that follows, the better line, other punishing replies and good moves (D76; no DOM).
 - `analysis.js`: move ratings for game review (brilliant to blunder, by the drop in winning chances) and the eval bar's numbers (D41; no DOM).
 - `sync.js`: accounts and sync on the device side: links a profile to a passkey account, sends and merges records and the game in progress (D27-D29, D33; no DOM), and posts each game's anonymous technical log to /api/diag (D39).
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.

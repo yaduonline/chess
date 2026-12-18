@@ -363,6 +363,10 @@
     #replayBar.open { display: flex; }
     #replayBar .msg { margin: 0; font-size: 1rem; line-height: 1.4; flex: none; height: calc(3 * 1.4em + 18px); overflow-y: auto; padding: 8px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--edge); border-left: 4px solid var(--edge); }
     #replayBar .msg.moment.good { border-left-color: var(--arrow-best); }
+    /* Why a move gained or lost points (D76): links that step through a line. */
+    #replayBar .msg button.link.why { color: var(--accent); font-weight: 650; padding: 2px 0; white-space: nowrap; }
+    /* Room for the reason on taller screens; a fixed height so the board never jumps. */
+    @media (min-height: 760px) { #replayBar .msg { height: calc(4 * 1.4em + 18px); } }
     #replayBar .msg.moment.bad { border-left-color: var(--arrow-played); }
     #replayBar .ctl { display: flex; align-items: center; gap: 6px; }
     /* The step buttons are tapped most: big, side by side, at thumb height. */
@@ -656,6 +660,7 @@
   <script src="curriculum.js"></script>
   <script src="principles.js"></script>
   <script src="analysis.js"></script>
+  <script src="why.js"></script>
   <script src="records.js"></script>
   <script src="sync.js"></script>
   <script src="report.js"></script>

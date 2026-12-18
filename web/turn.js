@@ -30,6 +30,7 @@
   var P = req ? require('./principles.js') : root.ChessPrinciples;
   var A = req ? require('./analysis.js') : root.ChessAnalysis;
   var BK = req ? require('./book.js') : root.ChessBook;
+  var W = req ? require('./why.js') : root.ChessWhy;
 
   // A chance worth naming: the best move clearly beats the usual
   // alternatives and a detector can say why. Guess thresholds (cp).
@@ -161,6 +162,8 @@
     // Game review (D41): the engine's view of one position, off the main thread.
     // A what-if line (D64) has the player waiting: the in-play time cap.
     if (q.kind === 'analyse') return A.ply(q.pos, q.uci || null, analysisBudget(q.quick ? true : 'review'));
+    // Why a move gained or lost points (D76): its lines and replies.
+    if (q.kind === 'why') return W.compute(q.pos, q.uci, { entry: q.entry || null, bu: q.bu || null });
     var rand = M.rng(q.ctx.seed);
     var pos = q.pos;
     var out = { frustration: q.ctx.frustration || 0 };

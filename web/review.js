@@ -97,7 +97,7 @@
       var arrows = [];
       var a = arrow(pos, best, 'best'); if (a) arrows.push(a);
       if (!same) { var b = arrow(pos, played, 'played'); if (b) arrows.push(b); }
-      var m = { i: x.i, move: moveLabel(pos), side: 'you', arrows: arrows };
+      var m = { i: x.i, move: moveLabel(pos), side: 'you', arrows: arrows, bu: best };
       var bs = san(pos, best), ps = san(pos, played);
       if (x.opp) {
         // Today's detector words the idea with squares and may draw the line

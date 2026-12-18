@@ -1355,3 +1355,41 @@ tracking; synced records already hold everything, D27); a server-side
 nightly job (needs nothing yet at this scale; the admin page is enough).
 _Revisit_ past a few hundred players, when one request a player gets slow:
 then compute the numbers in the Worker with SQL.
+
+**D76. Review says why a move gained or lost points (2026-12-18).**
+Yadnyesh: the review said "cost 2 points" or "was better" with no reason;
+it should name a general principle, or walk through a few moves, or show
+the top few lines so other moves are ruled out. `why.js` (no DOM) does all
+three for every rated slip in the review (inaccuracy, mistake, missed
+chance, blunder, either side) and every Highlight that wasn't good. In the
+worker it searches the other side's best 3 replies to the move and plays
+the engine's best line on until the material settles (no checks, no
+winning capture by static exchange; 2 to 8 plies), and the same from the
+better move. It reuses the review's own rating of the move (analysis.js
+`ply` now keeps its best 4 moves) and the better move the screen names, so
+words, arrows and rating agree. **Reason, in order:** a missed mate; a
+mate the move walks into; a tactic the reply has (fork, pin, skewer,
+discovered attack, back-rank mate, a piece left unprotected, a losing
+trade), plus the tactic the better move had; material the two lines trade
+differently, with the principle behind it; a principle the game recorded
+for the move (principles.js); else king safety (king walks while it could
+castle, castling was better), development (pieces at home in the first 12
+moves, same piece twice), pawn weaknesses (doubled, isolated), room to
+move (8+ fewer legal moves at the end of the line). If nothing names it,
+it says so plainly and gives the size: we never invent a reason. **Lines:**
+"See what happens" and "See <better move>" open the line on the board as
+a what-if line (D64) that starts before the move: step through it, the
+end says what changed hands ("You lose a knight"). **Others:** other
+replies that punish it as hard ("Not just one reply: …") and the other
+moves within half a pawn of best ("Also good here: …", or "Only X kept
+it"). A costly-move Highlight's text becomes the reason itself; chances,
+slips and principles already name their idea, so they get the lines only.
+Not in the mid-game Reveal review: lines there would be an engine assistant
+on a live game (same rule as D64). Tunables in mentor.js `DEFAULTS.why`
+(guesses; words only, never play). _Alternatives:_ a language model
+writing the reason (needs a server and can invent reasons; against "no
+chess on servers" and "be honest"); Stockfish lines (GPL, D3); a separate
+explanation card (hides the board while you read the line). _Revisit_ when
+players report a wrong or vague reason: add detectors (trapped piece,
+overloaded defender, passed pawns) before loosening the "say so plainly"
+fallback, and consider the reason in the recap captions (D68).

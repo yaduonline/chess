@@ -20,7 +20,8 @@ function serve(link) {
       if (!f.startsWith(WEB) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
       var body = fs.readFileSync(f);
-      if (link && path.basename(f) === 'tip.js') body = String(body).replace("var URL = '';", "var URL = '" + link + "';");
+      // Swap in this run's link (or none) whatever tip.js ships with.
+      if (link !== undefined && path.basename(f) === 'tip.js') body = String(body).replace(/var URL = '[^']*';/, "var URL = '" + link + "';");
       res.end(body);
     }).listen(0, function () { resolve(s); });
   });

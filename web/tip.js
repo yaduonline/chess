@@ -7,7 +7,7 @@
   'use strict';
 
   // Paste the Stripe Payment Link here (https://buy.stripe.com/...).
-  var URL = 'https://buy.stripe.com/test_9B69AMb2uf7c6qE9dvf3a00';
+  var URL = 'https://buy.stripe.com/00wdR29V3dYo4OM8iw2VG01';
 
   var CFG = {
     // End card shows the line only from this many finished games (guess:

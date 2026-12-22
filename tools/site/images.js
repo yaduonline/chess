@@ -132,7 +132,8 @@ function serve() {
 // --cards=a,b: make only those link-preview cards (no icons, no screenshots).
 var ONLY = (process.argv.filter(function (a) { return a.indexOf('--cards=') === 0; })[0] || '').slice(8).split(',').filter(Boolean);
 
-(async function () {
+module.exports = { playStore: playStore, reviewStore: reviewStore, progressStore: progressStore, serve: serve };
+if (require.main === module) (async function () {
   fs.mkdirSync(path.join(WEB, 'og'), { recursive: true });
   fs.mkdirSync(path.join(WEB, 'img'), { recursive: true });
   var server = await serve(), base = 'http://localhost:' + server.address().port + '/';

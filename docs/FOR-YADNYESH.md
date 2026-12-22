@@ -2,14 +2,15 @@
 
 Things only you can do, batched. Each has a recommendation; newest last.
 
-1. **Build the iOS app once on your Mac** (about 10 minutes). Open
-   `apps/ios/GuavaChess.xcodeproj`, pick your team under Signing, and run it
-   on your iPhone. It was written without Xcode, so if the build fails, paste
-   the error into the thread and I'll fix it.
-2. **App Store listing** (when you're happy with the game): create
-   "Guava Chess" in App Store Connect as a paid app, with
-   `com.strawberryguavalabs.guavachess`. I'd recommend the same price as
-   Guava Merge.
+1. **Make the app record in App Store Connect** (3 minutes, once the
+   signed build has registered the app ID).
+   https://appstoreconnect.apple.com/apps → + → New App: iOS, "Guava
+   Chess", English (U.S.), `com.strawberryguavalabs.guavachess`, SKU
+   `guavachess-ios`, Full Access.
+2. **App Store business forms** at https://appstoreconnect.apple.com/business:
+   Paid Apps agreement, tax, bank and EU trader status. Not needed for
+   TestFlight; needed to sell the app. The listing itself is written in
+   `docs/APPSTORE.md`.
 3. **Preview builds on Cloudflare fail on branches** while production
    builds on `main` succeed. This is harmless, but to clear the red check,
    go to Workers & Pages → chess → Settings → Builds and turn off "Builds for
@@ -22,8 +23,8 @@ Things only you can do, batched. Each has a recommendation; newest last.
 5. **Try sign-in on guavachess.com** (Who's playing → Create account) on
    your Mac, then *Sign in* on your iPhone in Safari: your games and the
    game you're playing should be there. Passkeys sync through iCloud
-   Keychain, so no password or email. The iOS app will get native sign-in
-   once the Apple developer account is approved.
+   Keychain, so no password or email. The iOS app signs in
+   with the same passkeys (D77).
 6. **Let guavachess.com send sign-in emails** (for the optional email
    recovery you chose, D35; about 5 minutes). Cloudflare dashboard →
    Compute → Email Service → Email Sending → Onboard Domain →

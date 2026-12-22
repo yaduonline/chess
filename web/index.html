@@ -423,6 +423,11 @@
     #evalBar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 7px; font-weight: 700; line-height: 1; writing-mode: horizontal-tb; }
     body.reviewing #evalBar { display: block; }
     body.reviewing #board { width: min(calc(100% - 18px), 640px); width: min(calc(100cqw - 18px), 100cqh, 640px); }
+    /* The iPad app: fill the screen (D77). */
+    .in-app #board { width: min(100cqw, 100cqh, 960px); }
+    .in-app .bar, .in-app .player, .in-app .plan, .in-app #replayBar { max-width: 960px; }
+    @media (min-width: 900px) and (orientation: landscape) { .in-app .bar, .in-app .player, .in-app .plan, .in-app #replayBar { max-width: min(960px, calc(100vh - 215px)); } }
+    .in-app body.reviewing #board { width: min(calc(100cqw - 18px), 100cqh, 960px); }
     @media (prefers-reduced-motion: reduce) { #evalBar i { transition: none; } }
     body.reviewing #undoBtn, body.reviewing #resignBtn, body.reviewing #progressBtn { display: none; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

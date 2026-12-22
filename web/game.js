@@ -246,7 +246,7 @@
   window.addEventListener('pagehide', function () { sendDiag(store.game, true); });
   function uaShort() {
     var ua = navigator.userAgent || '', m;
-    var os = /iPhone|iPad/.test(ua) ? 'iOS' + ((m = /OS (\d+)_/.exec(ua)) ? m[1] : '') : /Android (\d+)/.test(ua) ? 'Android' + /Android (\d+)/.exec(ua)[1] : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : 'other';
+    var os = /iPhone|iPad/.test(ua) ? 'iOS' + ((m = /OS (\d+)_/.exec(ua)) ? m[1] : '') : isPad() ? 'iPadOS' : /Android (\d+)/.test(ua) ? 'Android' + /Android (\d+)/.exec(ua)[1] : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : 'other';
     var br = /CriOS|Chrome\/(\d+)/.test(ua) ? 'Chrome' : /Firefox\/(\d+)/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' + ((m = /Version\/(\d+)/.exec(ua)) ? m[1] : '') : 'other';
     return os + ' ' + br + (inAppShell() ? ' app' : '');
   }
@@ -626,9 +626,11 @@
     if (store.account) syncSoon(0);
   }
 
+  // An iPad asks for desktop pages and says it is a Mac; only it has touch.
+  function isPad() { var ua = navigator.userAgent || ''; return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); }
   function deviceName() {
     var ua = navigator.userAgent || '';
-    return /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'web';
+    return isPad() ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'web';
   }
 
   function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }

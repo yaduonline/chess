@@ -10,7 +10,7 @@ var C = require('./pages.js');
 var WEB = path.join(__dirname, '..', '..', 'web');
 // Bump when the pages' words change (sitemap lastmod). Kept by hand so the
 // output does not change with the day it was built.
-var UPDATED = '2026-12-09';
+var UPDATED = '2026-12-22';
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function text(html) {
@@ -92,7 +92,7 @@ function page(p) {
     C.more(p.slug),
     '</main>',
     '<footer class="foot"><nav aria-label="More">' + C.NAV.map(function (n) { return '<a href="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
-      '<a href="personal-chess-coach">Personal coach</a><a href="chess-for-beginners">For beginners</a><a href="chess-rating-estimate">Your rating</a><a href="faq">Questions</a></nav>' +
+      '<a href="personal-chess-coach">Personal coach</a><a href="chess-for-beginners">For beginners</a><a href="chess-rating-estimate">Your rating</a><a href="faq">Questions</a><a href="privacy">Privacy</a><a href="support">Support</a></nav>' +
       '<p>Guava Chess is made by <a href="https://strawberryguavalabs.com/games">Strawberry Guava Labs</a>. No ads, no tracking.</p></footer>',
     '</body>',
     '</html>',

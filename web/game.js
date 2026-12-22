@@ -120,6 +120,7 @@
     closeCards();
     rebuild(); save(); render();
     if (pos.turn !== store.game.player) askOpponent('opening', null);
+    askLogs();
   }
 
   // ---------- opponent (worker or main thread) ----------
@@ -214,7 +215,22 @@
       return id;
     } catch (e) { return null; }
   }
-  function diagOn() { try { return localStorage.getItem(DIAG_OFF_KEY) !== '1'; } catch (e) { return false; } }
+  // In the app nothing is sent until the player says yes (App Store 5.1.1,
+  // D77); on the site logs are on until turned off (D39).
+  var DIAG_ON_KEY = 'guavachess.diagon';
+  function diagAnswer() { try { return localStorage.getItem(DIAG_ON_KEY); } catch (e) { return '0'; } }
+  function diagOn() {
+    if (inAppShell()) return diagAnswer() === '1';
+    try { return localStorage.getItem(DIAG_OFF_KEY) !== '1'; } catch (e) { return false; }
+  }
+  function setDiag(on) {
+    try {
+      if (inAppShell()) localStorage.setItem(DIAG_ON_KEY, on ? '1' : '0');
+      else if (on) localStorage.removeItem(DIAG_OFF_KEY);
+      else localStorage.setItem(DIAG_OFF_KEY, '1');
+    } catch (e) { /* storage off */ }
+    renderDiagToggle();
+  }
   function sendDiag(g, keepalive) {
     if (!g || !g.diag || !g.diag.ev.length || !diagOn()) return;
     var base = Y.diagBase(location, inAppShell()), id = base && installId();
@@ -1013,6 +1029,7 @@
   function saveVideo() {
     if (!video || !video.blob) return;
     var f = new File([video.blob], video.name, { type: video.blob.type });
+    if (N.has('share')) { N.share({ files: [f] }).catch(function () {}); return; }
     if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) { navigator.share({ files: [f] }).catch(function () {}); return; }
     var u = URL.createObjectURL(video.blob), l = document.createElement('a');
     l.href = u; l.download = video.name; document.body.appendChild(l); l.click(); l.remove();
@@ -1221,7 +1238,7 @@
     a.onstep = function () { if (a.next >= a.P.length || a.next % 8 === 0) refresh(); };
     a.keep = true;
     $('shareImg').removeAttribute('src');
-    $('shareGo').style.display = navigator.share ? '' : 'none';
+    $('shareGo').style.display = navigator.share || N.has('share') ? '' : 'none';
     $('shareCopy').textContent = 'Copy link';
     refresh();
     openCard('shareCard');
@@ -1306,18 +1323,23 @@
   $('shareCopy').onclick = function () {
     if (!shareState) return;
     var u = SH.url(shareState.g);
-    try { navigator.clipboard.writeText(u).then(function () { $('shareCopy').textContent = 'Link copied'; }, function () { window.prompt('Copy this link', u); }); }
-    catch (e) { window.prompt('Copy this link', u); }
+    N.copy(u).then(function () { $('shareCopy').textContent = 'Link copied'; }, function () { window.prompt('Copy this link', u); });
   };
   $('shareSave').onclick = function () {
     if (!shareState || !shareState.png) return;
     var f = dataURLFile(shareState.png, 'guava-chess.png');
+    if (N.has('share')) { N.share({ files: [f] }).catch(function () {}); return; }
     if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/.test(navigator.userAgent)) { navigator.share({ files: [f] }).catch(function () {}); return; }
     var l = document.createElement('a'); l.href = shareState.png; l.download = 'guava-chess.png'; document.body.appendChild(l); l.click(); l.remove();
   };
   $('shareGo').onclick = function () {
-    if (!shareState || !navigator.share) return;
+    if (!shareState) return;
     var g = shareState.g, data = { title: 'Guava Chess', text: SH.shareText(g), url: SH.url(g) };
+    if (N.has('share')) {
+      N.share({ text: data.text, url: data.url, files: shareState.png ? [dataURLFile(shareState.png, 'guava-chess.png')] : [] }).catch(function () {});
+      return;
+    }
+    if (!navigator.share) return;
     if (shareState.png) {
       var f = dataURLFile(shareState.png, 'guava-chess.png');
       if (navigator.canShare && navigator.canShare({ files: [f], text: data.text, url: data.url })) data.files = [f];
@@ -2541,8 +2563,11 @@
 
   // ---------- account and sync (D27-D29, sync.js) ----------
 
-  var client = new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '', renaming = false, recovering = false;
-  var canAccount = Y.available(location, navigator);
+  var N = window.GuavaNative, nativeKeys = N.has('passkey'), RP_ID = 'guavachess.com';
+  var client = nativeKeys ? new Y.Client('https://' + RP_ID + '/api', null, N.credentials) : new Y.Client('/api'), syncTimer = 0, syncing = false, acctMsg = '', renaming = false, recovering = false;
+  var canAccount = Y.available(location, navigator, nativeKeys);
+
+  client.noLogs = function () { return !diagOn(); };
 
   function syncSoon(ms) {
     clearTimeout(syncTimer);
@@ -2561,7 +2586,7 @@
     }, function (e) {
       syncing = false;
       diag('sync', { s: e && e.status || 0 });
-      if (e && e.status === 401) { Y.unlink(store); save(); welcomeMsg = 'You were signed out. Sign in again to keep playing.'; renderAccount(); gate(); }
+      if (e && e.status === 401) { Y.unlink(store); store.askedAccount = false; save(); welcomeMsg = 'You were signed out. Sign in again to keep playing.'; renderAccount(); gate(); }
       // Offline or the server is away: try again later; play goes on.
     });
   }
@@ -2594,7 +2619,7 @@
     $('codeText').textContent = code;
     $('copyCode').textContent = 'Copy';
     $('copyCode').onclick = function () {
-      try { navigator.clipboard.writeText(code).then(function () { $('copyCode').textContent = 'Copied'; }); } catch (e) { /* select it instead */ }
+      N.copy(code).then(function () { $('copyCode').textContent = 'Copied'; }, function () { /* select it instead */ });
     };
     closeCards();
     openCard('codeCard');
@@ -2621,12 +2646,24 @@
   function needsAccount() {
     if (!canAccount) return false;
     if (store.account) return !store.account.username;
-    // Imported games (D51) are not games played here.
-    return !!store.guestDone || (store.records || []).some(function (r) { return !r.external; });
+    // In the app the account stays optional (Yadnyesh, 2026-12-22, D77).
+    return !nativeKeys && playedHere();
   }
+  // Imported games (D51) are not games played here.
+  function playedHere() { return !!store.guestDone || (store.records || []).some(function (r) { return !r.external; }); }
+  // The app asks once, after the first game, whether it may send logs
+  // (D77), unless another page is already up.
+  function askLogs() {
+    if (!inAppShell() || diagAnswer() !== null || !playedHere() || document.querySelector('.card.open')) return;
+    openCard('logsCard');
+  }
+  // The app offers an account once, after the first game, and again when
+  // the player signs out or is signed out.
+  function offerAccount() { return nativeKeys && !store.account && !store.askedAccount && playedHere(); }
   var welcomeMode = 'create', welcomeMsg = '', checkTimer = 0, checkSeq = 0;
 
   function gate() {
+    if (offerAccount()) { store.askedAccount = true; save(); openWelcome(welcomeMsg); return true; }
     if (!needsAccount()) { $('welcomeCard').classList.remove('open'); return false; }
     welcomeMode = store.account ? 'username' : (welcomeMode === 'recover' ? 'recover' : 'create');
     closeCards();
@@ -2636,8 +2673,8 @@
   }
 
   // The welcome page by choice, during the free game: it can be closed.
-  function openWelcome() {
-    welcomeMode = 'create'; welcomeMsg = '';
+  function openWelcome(msg) {
+    welcomeMode = 'create'; welcomeMsg = msg || '';
     closeCards();
     renderWelcome();
     $('welcomeCard').classList.add('open');
@@ -2695,7 +2732,7 @@
       var f = usernameField(body, /^[A-Za-z]/.test(nameOf) && nameOf.toLowerCase() !== 'you' ? nameOf : '', function (st) { save1.disabled = !st.ok; });
       var save1 = button('Save username', function () {
         save1.disabled = true;
-        client.rename(store, f.input.value.trim(), location.hostname.replace(/^www\./, '')).then(function () {
+        client.rename(store, f.input.value.trim(), nativeKeys ? RP_ID : location.hostname.replace(/^www\./, '')).then(function () {
           welcomeMsg = ''; save(); render(); gate(); afterSignIn();
         }, function (e) { welcomeMsg = e && e.status === 409 ? 'That username was just taken. Try another.' : 'That didn\'t work. Try again in a moment.'; renderWelcome(); });
       }, true);
@@ -2728,9 +2765,9 @@
       setTimeout(function () { ci.focus(); }, 0);
       return;
     }
-    var playedHere = store.records.some(function (r) { return !r.external; });
-    body.appendChild(el('h2', null, playedHere ? 'Create your account to keep playing' : 'Create your account'));
-    if (playedHere && !welcomeMsg) body.appendChild(p('Your first game was on the house. An account keeps your games, your progress and your opponent, which has been learning how you play, on every device.', 'muted'));
+    var played = store.records.some(function (r) { return !r.external; });
+    body.appendChild(el('h2', null, played && !nativeKeys ? 'Create your account to keep playing' : 'Create your account'));
+    if (played && !welcomeMsg) body.appendChild(p((nativeKeys ? 'It\'s free and optional.' : 'Your first game was on the house.') + ' An account keeps your games, your progress and your opponent, which has been learning how you play, on every device.', 'muted'));
     var g = usernameField(body, '', function (st) { create.disabled = !st.ok; });
     var create = button('Create account', function () {
       var n = g.input.value.trim();
@@ -2744,7 +2781,7 @@
     create.classList.add('big'); create.disabled = !g.state.ok;
     g.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !create.disabled) create.onclick(); });
     body.appendChild(create);
-    body.appendChild(p('No password: your device saves a passkey you unlock with your face, fingerprint or PIN (iCloud Keychain, Google Password Manager or Windows Hello). Your games then follow you to every device.' +
+    body.appendChild(p('No password: your device saves a passkey you unlock with your face, fingerprint or PIN (' + (nativeKeys ? 'kept in iCloud Keychain' : 'iCloud Keychain, Google Password Manager or Windows Hello') + '). Your games then follow you to every device.' +
       (games ? ' The ' + games + (games === 1 ? ' game' : ' games') + ' already played on this device come with you.' : ''), 'muted'));
     var alt = el('div', 'alt');
     alt.appendChild(p('Already have an account?', 'muted'));
@@ -2755,7 +2792,7 @@
       });
     }));
     alt.appendChild(button('Use a recovery code', function () { welcomeMode = 'recover'; welcomeMsg = ''; renderWelcome(); }));
-    if (!needsAccount()) alt.appendChild(button('Not now: play your first game', function () { $('welcomeCard').classList.remove('open'); }));
+    if (!needsAccount()) alt.appendChild(button(playedHere() ? 'Not now' : 'Not now: play your first game', function () { $('welcomeCard').classList.remove('open'); }));
     body.appendChild(alt);
     setTimeout(function () { g.input.focus(); }, 0);
   }
@@ -2789,7 +2826,7 @@
     }
     var a = store.account;
     if (!a) {
-      t.textContent = 'You are playing your free game without an account. An account keeps your games and progress on every device.';
+      t.textContent = (nativeKeys ? 'You are playing without an account.' : 'You are playing your free game without an account.') + ' An account keeps your games and progress on every device.';
       row.appendChild(button('Create account or sign in', function () { openWelcome(); }, true));
       return;
     }
@@ -2798,13 +2835,13 @@
     t.appendChild(document.createTextNode('Signed in as '));
     var b = document.createElement('b'); b.textContent = a.name; t.appendChild(b);
     t.appendChild(document.createTextNode('. Your games follow you to any device where you sign in with your passkey.' + when +
-      ' Signed in by scanning a QR code with your phone, or switching between Apple, Google and Windows? Add a passkey here so this device can sign in on its own.' + (acctMsg ? ' ' + acctMsg : '')));
+      (nativeKeys ? '' : ' Signed in by scanning a QR code with your phone, or switching between Apple, Google and Windows? Add a passkey here so this device can sign in on its own.') + (acctMsg ? ' ' + acctMsg : '')));
     if (renaming) {
       var holder = el('div', 'welcome'); holder.style.padding = '0'; holder.style.width = '100%';
       var f = usernameField(holder, a.name, function (st) { saveName.disabled = !st.ok; });
       row.appendChild(holder);
       var saveName = button('Save', function () {
-        client.rename(store, f.input.value.trim(), location.hostname.replace(/^www\./, '')).then(function () { renaming = false; acctMsg = ''; save(); renderAccount(); render(); },
+        client.rename(store, f.input.value.trim(), nativeKeys ? RP_ID : location.hostname.replace(/^www\./, '')).then(function () { renaming = false; acctMsg = ''; save(); renderAccount(); render(); },
           function (e) { acctMsg = e && e.status === 409 ? 'That username was just taken.' : 'That didn\'t work. Try again in a moment.'; renaming = false; renderAccount(); });
       }, true);
       saveName.disabled = true;
@@ -2903,17 +2940,18 @@
     };
   });
   $('closeHelp').onclick = closeCards;
+  $('logsYes').onclick = function () { setDiag(true); closeCards(); };
+  $('logsNo').onclick = function () { setDiag(false); closeCards(); };
   $('codeDone').onclick = function () { closeCards(); afterSignIn(); };
-  function renderDiagToggle() { $('diagToggle').textContent = diagOn() ? 'Stop sending logs' : 'Start sending logs again'; }
+  function renderDiagToggle() { $('diagToggle').textContent = diagOn() ? 'Stop sending logs' : inAppShell() ? 'Send logs' : 'Start sending logs again'; }
   $('diagToggle').onclick = function () {
-    try { if (diagOn()) localStorage.setItem(DIAG_OFF_KEY, '1'); else localStorage.removeItem(DIAG_OFF_KEY); } catch (e) { /* storage off */ }
-    renderDiagToggle();
+    setDiag(!diagOn());
   };
   renderDiagToggle();
   $('copyDiag').onclick = function () {
     var recent = store.records.slice(-5).map(function (r) { return { id: r.id, ended: r.ended, device: r.device, moves: (r.moves || []).length, diag: r.diag || null }; });
     var text = JSON.stringify({ ua: uaShort(), maia: document.documentElement.getAttribute('data-maia'), game: store.game ? store.game.diag || null : null, recent: recent });
-    try { navigator.clipboard.writeText(text).then(function () { $('copyDiag').textContent = 'Copied'; }); } catch (e) { /* no clipboard */ }
+    N.copy(text).then(function () { $('copyDiag').textContent = 'Copied'; }, function () { /* no clipboard */ });
   };
   $('newBtn').onclick = confirmNew;
   $('againBtn').onclick = newGame;

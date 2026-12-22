@@ -46,12 +46,15 @@
 
   // What to send: records of the linked profile not yet acknowledged, and
   // the game in progress if it has a move and changed since the last push.
-  function outgoing(store) {
+  // `noLogs`: leave out each game's technical log (the app, until the player
+  // agrees to send logs, D77).
+  function outgoing(store, noLogs) {
     var a = store.account;
     // Up to 200 records and about 1.5 MB a round (the server takes 2 MB).
     var recs = [], size = 0;
     store.records.some(function (r) {
       if (r.profile !== a.profile || a.sent[r.id]) return false;
+      if (noLogs) r = without(r, 'diag');
       var n = JSON.stringify(r).length;
       if (recs.length && (recs.length >= 200 || size + n > 1500000)) return true;
       recs.push(r); size += n;
@@ -59,9 +62,14 @@
     });
     var out = { cursor: a.cursor, records: recs };
     if (store.current === a.profile && hasMoves(store.game) && (store.gameAt || 0) > (a.gameSent || 0)) {
-      out.game = { at: store.gameAt, body: { profile: a.profile, game: store.game } };
+      out.game = { at: store.gameAt, body: { profile: a.profile, game: noLogs ? without(store.game, 'diag') : store.game } };
     }
     return out;
+  }
+  function without(o, key) {
+    var c = {};
+    Object.keys(o).forEach(function (k) { if (k !== key) c[k] = o[k]; });
+    return c;
   }
 
   // Fold a /api/sync reply into the store. Returns what changed.
@@ -114,7 +122,9 @@
   // Accounts work where passkeys for guavachess.com work: on the site
   // itself (and localhost while developing). Copies of the game elsewhere
   // play fine without them.
-  function available(loc, nav) {
+  // Inside the iOS app the shell does the passkeys (native.js, D77).
+  function available(loc, nav, native) {
+    if (native) return true;
     var host = loc && loc.hostname || '';
     var ok = /(^|\.)guavachess\.com$/.test(host) || host === 'localhost';
     return ok && !!(nav && nav.credentials && typeof root.PublicKeyCredential !== 'undefined');
@@ -135,7 +145,9 @@
     return b64url(u);
   }
 
-  function Client(base, fetchFn) {
+  // `creds` stands in for navigator.credentials (native.js in the iOS app).
+  function Client(base, fetchFn, creds) {
+    this.creds = creds || (typeof navigator !== 'undefined' ? navigator.credentials : null);
     this.base = base || '/api';
     this.fetch = fetchFn || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
   }
@@ -161,7 +173,7 @@
       var pk = o.publicKey;
       pk.challenge = unb64url(pk.challenge);
       pk.user.id = unb64url(pk.user.id);
-      return navigator.credentials.create({ publicKey: pk }).then(function (c) {
+      return self.creds.create({ publicKey: pk }).then(function (c) {
         var r = c.response;
         return self.call('POST', '/register/verify', {
           challengeId: o.challengeId, name: name, identity: identity,
@@ -180,7 +192,7 @@
     return self.call('POST', '/login/options', {}).then(function (o) {
       var pk = o.publicKey;
       pk.challenge = unb64url(pk.challenge);
-      return navigator.credentials.get({ publicKey: pk }).then(function (c) {
+      return self.creds.get({ publicKey: pk }).then(function (c) {
         var r = c.response;
         return self.call('POST', '/login/verify', {
           challengeId: o.challengeId,
@@ -193,7 +205,7 @@
   Client.prototype.sync = function (store, keepalive) {
     var self = this, total = { records: 0, game: false };
     function round(n) {
-      var sent = outgoing(store);
+      var noLogs = !!(self.noLogs && self.noLogs()), sent = outgoing(store, noLogs);
       return self.call('POST', '/sync', sent, store.account.token, keepalive).then(function (reply) {
         var c = merge(store, sent, reply);
         total.records += c.records; total.game = total.game || c.game;
@@ -212,7 +224,7 @@
       pk.challenge = unb64url(pk.challenge);
       pk.user.id = unb64url(pk.user.id);
       pk.excludeCredentials = (pk.excludeCredentials || []).map(function (c) { return { type: c.type, id: unb64url(c.id) }; });
-      return navigator.credentials.create({ publicKey: pk }).then(function (c) {
+      return self.creds.create({ publicKey: pk }).then(function (c) {
         var r = c.response;
         return self.call('POST', '/passkey/verify', {
           challengeId: o.challengeId,

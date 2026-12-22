@@ -1393,3 +1393,31 @@ explanation card (hides the board while you read the line). _Revisit_ when
 players report a wrong or vague reason: add detectors (trapped piece,
 overloaded defender, passed pawns) before loosening the "say so plainly"
 fallback, and consider the reason in the recap captions (D68).
+
+**D77. The iPhone and iPad app: native passkeys, optional account, logs only
+after a yes (2026-12-22).** The LLC's Apple account was approved, so the
+shell becomes a real app. `web/native.js` turns the app's message handlers
+into what a browser gives (`navigator.credentials`, clipboard, share), and
+`Bridge.swift` does them with AuthenticationServices, the pasteboard and
+the share sheet; the server is unchanged, because the page takes the public
+key out of Apple's attestation itself. The app and site trust each other
+through `webcredentials:guavachess.com` and
+`web/.well-known/apple-app-site-association` (team H9H9BSNCVB, the LLC; the
+personal team R5Y793Y975 can't publish).
+- **The account is optional in the app** (Yadnyesh's choice): offered once
+  after the first game, then under Your account. App Review 5.1.1(v) wants
+  apps to work without a login unless accounts are central. The website
+  still asks after one game (D44).
+- **Technical logs are off in the app until the player agrees**, asked once
+  after the first game: 5.1.1(ii) wants consent even for anonymous data.
+  Without a yes, logs are also left out of synced games. The website keeps
+  logs on by default (D39), and turning them off there now also keeps them
+  out of synced games.
+- No tip link (D57), no names of other phone platforms (2.3.10), and the
+  bundle leaves out the site's plain pages and the admin page (4.2).
+- `privacy` and `support` pages on guavachess.com; App Store Connect needs
+  both URLs.
+_Alternatives:_ loading guavachess.com in the web view (a repackaged site,
+4.2, and no offline play); Sign in with Apple (a second sign-in system;
+not required by 4.8 as we use only our own). _Revisit_ if review calls the
+app a repackaged website: add native touches (widgets, Game Center) first.

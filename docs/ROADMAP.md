@@ -44,7 +44,7 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 - [x] Below-1100 weakening on top of Maia's lowest bucket (D25, simulated).
 - [x] Opponent uses Maia-2 from ply 10, search prior before (D24).
 
-## M4 — Apps (iOS shell written 2026-12-08, awaiting first Xcode build)
+## M4 — Apps (iOS on its way to TestFlight, D77)
 - iOS and Android web-view shells (like Guava Merge), haptics bridge,
   paid once, no network permission. Store listings, privacy page on the site.
 
@@ -58,9 +58,8 @@ Out of scope for M1: concept bait, Maia-2, apps, sounds.
 ## M7 — Accounts and sync (D27, D29)
 - [x] Worker + D1 on `guavachess.com/api/*`; passkey sign-in; sync of game
   records and the game in progress on the web (PR: M7 web, D33).
-- [ ] iOS: native passkey sign-in (AuthenticationServices) and the
-  `webcredentials:guavachess.com` associated domain, once the Apple team
-  exists. Until then the app says to sign in at guavachess.com.
+- [x] iOS: native passkey sign-in (AuthenticationServices) and the
+  `webcredentials:guavachess.com` associated domain (D77).
 
 ## M8 — Report card and "why this game" (PLAN §6.3, D30)
 - Rating estimate with range (two methods), phase scores 0–10, pattern

@@ -93,6 +93,7 @@ no ratings to chase.
 - `records.js`: every finished game becomes an immutable record; a profile is rebuilt by folding its records (no DOM). Basis for sync and the report card.
 - `import.js`: reads PGN (Lichess, Chess.com, hand-written), picks your side, skips bullet/variants/duplicates, and judges a game into an `external` record (D51; no DOM). `import-worker.js` runs it off the main thread.
 - `turn.js`: one opponent turn (score the player's move, choose a reply); run by `worker.js`, or on the main thread from `file://`.
+- `native.js`: the bridge to the iOS app: passkeys, clipboard and share sheet in the shape a browser gives (D77; no DOM). In the app the account is optional and logs are sent only after a yes.
 - `tip.js`: the optional tip link (a Stripe Payment Link URL) and when to show it: menu, About page, a quiet line on the 3rd end card and every 5th after, never in the apps (D57; no DOM).
 - `game.js`: drawing, input, storage, profiles, the end-of-game moment, native bridge.
 - `admin.js` + `admin.html`: the owner's admin page (players, games per player, each player's level and level graph, key-moment and product numbers over all players, D58, D75); the API answers only for the account in `ADMINS` (D55).

@@ -3,9 +3,10 @@
 // A thin shell, like Guava Merge: the whole game is the web/ folder from the
 // repo, bundled into the app at build time and served to a WKWebView from a
 // private "guava://" scheme so that localStorage and the web worker behave
-// as they do on the website. Native code does three things only: serve the
-// bundled files, play haptics the page asks for, and keep the screen calm.
-// No network, no accounts, no analytics.
+// as they do on the website. Native code serves the bundled files, plays the
+// haptics the page asks for, and does what a web view can't: passkeys, the
+// clipboard and the share sheet (Bridge.swift). The game itself talks to
+// guavachess.com for accounts, sync and, if the player agrees, technical logs.
 
 import SwiftUI
 import WebKit
@@ -28,6 +29,7 @@ struct GameView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(BundleSchemeHandler(), forURLScheme: BundleSchemeHandler.scheme)
         config.userContentController.add(context.coordinator, name: "haptic")
+        for name in Bridge.names { config.userContentController.addScriptMessageHandler(context.coordinator.bridge, contentWorld: .page, name: name) }
         config.websiteDataStore = .default() // keeps localStorage (profiles, saved game)
 
         let web = WKWebView(frame: .zero, configuration: config)
@@ -38,6 +40,7 @@ struct GameView: UIViewRepresentable {
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
         web.navigationDelegate = context.coordinator
+        context.coordinator.bridge.webView = web
         #if DEBUG
         if #available(iOS 16.4, *) { web.isInspectable = true }
         #endif
@@ -48,6 +51,7 @@ struct GameView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        let bridge = Bridge()
         private let light = UIImpactFeedbackGenerator(style: .light)
         private let medium = UIImpactFeedbackGenerator(style: .medium)
         private let notify = UINotificationFeedbackGenerator()
@@ -66,6 +70,11 @@ struct GameView: UIViewRepresentable {
             default: break
             }
         }
+
+        // iOS may end the page's process while the app is in the background;
+        // load it again (the game saves after every move) instead of showing
+        // an empty screen.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 
         // Stay inside the bundled game; anything else opens in Safari.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

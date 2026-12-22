@@ -30,6 +30,8 @@ Guava Chess is a chess game at https://guavachess.com/ made by Strawberry Guava 
 - [A chess bot that plays into your weak spots](https://guavachess.com/chess-bot-that-plays-your-weaknesses): Most chess bots only change their strength. Guava Chess learns which patterns you miss and steers real games toward them, then shows where each came up. Free.
 - [Learn chess without puzzles](https://guavachess.com/learn-chess-without-puzzles): Tired of puzzle streaks? Guava Chess puts the practice in real games: a humanlike opponent at your level steers toward the patterns you miss. Free.
 - [About Guava Chess](https://guavachess.com/about): Guava Chess is a free chess game by Strawberry Guava Labs with a humanlike opponent (Maia-2) that adapts to you, free game review and progress reports.
+- [Privacy policy](https://guavachess.com/privacy): What Guava Chess keeps on the website and in the iPhone and iPad app, why, for how long, and how to delete it. No ads, no tracking, no selling of data.
+- [Support](https://guavachess.com/support): Get help with Guava Chess on the web, iPhone or iPad: how to contact us, get back into your account, move your games to a new device or delete your data.
 - [Guava Chess: questions and answers](https://guavachess.com/faq): Answers about Guava Chess, the free chess game whose humanlike opponent coaches you by adapting to your games: how it works, what it costs, privacy and more.
 
 ## Optional

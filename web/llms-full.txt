@@ -546,6 +546,73 @@ All the chess runs on your device, so once the page and the opponent model (abou
 
 Email support@guavachess.com with questions, problems or ideas. A person reads every message.
 
+## Privacy policy
+
+URL: https://guavachess.com/privacy
+
+This covers guavachess.com and the Guava Chess app for iPhone and iPad, both made by Strawberry Guava Labs LLC. In short: the chess runs on your device, there are no ads and no tracking, and we never sell your data.
+
+Last updated 22 December 2026.
+
+On your device
+
+Your games, your progress and your settings are stored on your device. If you play without an account, your games stay there. Deleting the app, or clearing the site's data in your browser, deletes them.
+
+If you create an account
+
+We store your username, your passkey's public key (never your face, fingerprint or PIN, which stay on your device), a scrambled form of your recovery code, your finished games including any you import, the game you are playing, the kind of device each was played on, and when you last used your account. We use this only to sign you in, to bring your games and progress to your other devices, and to see whether the game is helping players improve. We do not ask for your real name or email address.
+
+Technical logs
+
+Each game keeps a short technical log: how long the opponent took to move, errors, and the kind of device and browser. It helps us find and fix problems. Logs we receive carry a random number made on your device, not your name or your moves, and are deleted after 30 days. If you have an account, a copy is also kept with your games until you delete the account.
+
+- In the iPhone and iPad app, no log is sent unless you agree. You can change your mind at any time under How to play.
+- On the website, logs are sent unless you turn them off under How to play.
+
+Who else is involved
+
+- Cloudflare hosts the website, the accounts and the logs for us. Like any host, it handles your IP address to deliver pages; we do not store it.
+
+- Lichess and Chess.com: if you choose to import games, your device asks them directly for the public games of the username you type.
+
+- Stripe: the website has an optional tip link to a Stripe page. Stripe handles the payment under its own policy; we never see your card details. The app has no such link.
+
+We share data with no one else, and we use no advertising or analytics services.
+
+Deleting your data
+
+Open the menu, then Your account, then Delete account. That deletes your account, your games and everything stored with them from our database straight away. To take back your agreement to technical logs, open How to play and choose Stop sending logs. If you can't get into your account, or have any question about your data, write to support@guavachess.com.
+
+Children
+
+Guava Chess suits all ages. It has no chat and no contact between players, and asks for no personal details; please don't use your real name as a username.
+
+Changes
+
+If this policy changes, the new version appears on this page with a new date.
+
+## Support
+
+URL: https://guavachess.com/support
+
+Write to support@guavachess.com with a question, a problem or an idea. A person reads every message.
+
+If something went wrong in a game, open How to play, choose Copy diagnostics and paste the result into your message. It tells us what the game was doing.
+
+Common questions
+
+### How do I get my games on another device?
+
+Create an account under Your account in the menu, then sign in with the same passkey on the other device. Passkeys sync between Apple devices through iCloud Keychain.
+
+### I lost my passkey. How do I get back in?
+
+On the sign-in page choose Use a recovery code and enter the code you saved when you made your account. You then get a new code and can add a new passkey.
+
+### How do I delete my account?
+
+Open the menu, choose Your account, then Delete account. Your account and all its games are deleted straight away.
+
 ## Guava Chess: questions and answers
 
 URL: https://guavachess.com/faq

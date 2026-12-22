@@ -1,41 +1,42 @@
 # Guava Chess for iOS
 
-A thin shell around `web/`, the same game as guavachess.com, like Guava
-Merge. The app has no network use at all: the game is bundled.
+A thin shell around `web/`, the same game as guavachess.com. The game is
+bundled and plays offline; the network is used only for accounts and sync,
+importing games when asked, and technical logs if the player agrees (D77).
 
-- `GuavaChess/GuavaChessApp.swift`: SwiftUI app with one `WKWebView`. It
-  serves the bundled game from `guava://app/` so `localStorage` (profiles,
-  the saved game) and the web worker work as on the site. It handles the page's
-  `haptic` messages (move, capture, win, end) and opens any outside link
-  in Safari.
-- The build phase "Bundle the web game" copies `../../web/` into the app at
-  build time, so the app always ships the game as it is in the repo.
-- `PrivacyInfo.xcprivacy`: no tracking, no data collected.
-- The bundle id is `com.strawberryguavalabs.guavachess`, the display name is "Guava Chess",
-  and it needs iOS 16 or later. It runs on iPhone (portrait) and iPad.
-- The icon is a placeholder (`Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
+- `GuavaChess/GuavaChessApp.swift`: one `WKWebView`. It serves the bundled
+  game from `guava://app/` so `localStorage` and the web worker work as on
+  the site, plays haptics, and opens outside links in Safari.
+- `GuavaChess/Bridge.swift`: passkeys, clipboard and share sheet for the
+  page (`web/native.js` is the other side).
+- `GuavaChess.entitlements`: `webcredentials:guavachess.com`. The matching
+  file on the site is `web/.well-known/apple-app-site-association`.
+- The build phase "Bundle the web game" copies `web/` into the app without
+  the site's plain pages and the admin page.
+- `PrivacyInfo.xcprivacy`: user ID, gameplay content and diagnostics, no
+  tracking. Keep it, the App Store privacy answers and the `privacy` page
+  in `tools/site/pages.js` saying the same.
+- Bundle id `com.strawberryguavalabs.guavachess`, team H9H9BSNCVB
+  (Strawberry Guava Labs LLC), iOS 16 or later, iPhone (portrait) and iPad.
 
-## Build and run (needs a Mac with Xcode 16 or later)
+## Build and run
 
-1. Open `apps/ios/GuavaChess.xcodeproj`.
-2. Target GuavaChess → Signing & Capabilities → choose the Strawberry Guava
-   Labs team.
-3. Pick a simulator or your iPhone and press Run.
+Open `GuavaChess.xcodeproj` in Xcode 26 or later, pick a simulator or your
+iPhone, press Run. `node tools/qa-app.js` checks the page's side of the
+bridge without a Mac.
 
-## Ship to the App Store (paid once)
+## Upload to TestFlight
 
-1. App Store Connect → new app "Guava Chess", bundle id above, category
-   Games → Board, price tier of your choice. Use the same paid model as
-   Guava Merge: no in-app purchases.
-2. App Privacy: "Data Not Collected".
-3. Product → Archive → Distribute App → App Store Connect.
-4. The privacy policy URL is a page on strawberryguavalabs.com. That page
-   doesn't exist yet: add `privacy/guava-chess/` to the site, modelled on
-   Guava Merge's.
+`./testflight.sh` on a Mac with Xcode signed in to the LLC's Apple account.
+It archives, signs and uploads; the build number is the commit count. The
+app record must exist in App Store Connect first.
 
-## Not done yet
+## App Store answers
 
-- Not yet built on a Mac. It was written without access to Xcode, so the
-  first build may need small fixes.
-- iPad landscape layout check.
-- A real icon.
+- Category Games → Board (second: Education). Price: see D7.
+- Privacy URL `https://guavachess.com/privacy`, support URL
+  `https://guavachess.com/support`.
+- App Privacy: User ID and Gameplay Content (linked, app functionality;
+  gameplay also analytics) and Other Diagnostic Data (linked, app
+  functionality). No tracking.
+- Encryption: only the system's HTTPS, so exempt.

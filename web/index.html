@@ -292,7 +292,7 @@
     .welcome .sitelinks { margin-top: 28px; font-size: .95rem; color: var(--muted); }
     .welcome .sitelinks a { color: inherit; }
     /* The plain pages are web pages: not inside the apps (D44). */
-    .in-app .sitelinks { display: none; }
+    .in-app .sitelinks, .in-app .web-only, :root:not(.in-app) .app-only { display: none; }
     .welcome label { display: block; font-weight: 600; margin: 0 0 6px; }
     .imp textarea { width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--edge); background: var(--page); color: var(--ink); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; }
     .pagebody.imp { max-width: 640px; }
@@ -423,6 +423,11 @@
     #evalBar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 7px; font-weight: 700; line-height: 1; writing-mode: horizontal-tb; }
     body.reviewing #evalBar { display: block; }
     body.reviewing #board { width: min(calc(100% - 18px), 640px); width: min(calc(100cqw - 18px), 100cqh, 640px); }
+    /* The iPad app: fill the screen (D77). */
+    .in-app #board { width: min(100cqw, 100cqh, 960px); }
+    .in-app .bar, .in-app .player, .in-app .plan, .in-app #replayBar { max-width: 960px; }
+    @media (min-width: 900px) and (orientation: landscape) { .in-app .bar, .in-app .player, .in-app .plan, .in-app #replayBar { max-width: min(960px, calc(100vh - 215px)); } }
+    .in-app body.reviewing #board { width: min(calc(100cqw - 18px), 100cqh, 960px); }
     @media (prefers-reduced-motion: reduce) { #evalBar i { transition: none; } }
     body.reviewing #undoBtn, body.reviewing #resignBtn, body.reviewing #progressBtn { display: none; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -549,8 +554,14 @@
         <h2 id="codeTitle">Your recovery code</h2>
         <p id="codeLead"></p>
         <p class="code" id="codeText"></p>
-        <p class="muted">Save it somewhere safe: a password manager, a note, or on paper. If you ever lose every passkey (a lost phone, a switch from iPhone to Android), this code gets you back in. It is shown only now; you can make a new one any time under Your account.</p>
+        <p class="muted">Save it somewhere safe: a password manager, a note, or on paper. If you ever lose every passkey (a lost phone, say), this code gets you back in. It is shown only now; you can make a new one any time under Your account.</p>
         <div class="row"><button class="btn" id="copyCode">Copy</button><button class="btn primary" id="codeDone">I've saved it</button></div>
+      </div></div>
+      <div class="card" id="logsCard" role="dialog" aria-labelledby="logsTitle"><div class="box">
+        <h2 id="logsTitle">Help fix problems?</h2>
+        <p>Guava Chess can send us a short technical log of each game: how long the opponent took to move, errors, and the kind of device.</p>
+        <p class="muted">It carries a random number made on this device, not your name or your moves, and is deleted after 30 days. If you have an account, a copy also stays with your games there. The game is the same either way, and you can change this any time under How to play.</p>
+        <div class="row"><button class="btn" id="logsNo">Don't send</button><button class="btn" id="logsYes">Send logs</button></div>
       </div></div>
       <div class="card" id="helpCard" role="dialog" aria-labelledby="helpTitle"><div class="box">
         <h2 id="helpTitle">How to play</h2>
@@ -565,10 +576,11 @@
         <p><b>Your games</b> (in the menu) lists every game you have played; tap one to go through it again. While you review a game, move any piece to try your own line: you play both sides, the other side's best reply is shown as an arrow but never played for you, and <b>Back to game</b> returns.</p>
         <p><b>Your coach</b> reads your games and picks one thing to work on: what costs you the most that you are close to learning. You see it in moments from your own games, practise it, then prove it in real games, at your own pace. Swap it any time.</p>
         <p>After each game you get one moment worth a second look. No lessons. If you want to know how you are doing, <b>Progress</b> shows your level, your phases, the patterns you find and miss, and why the game gives you the chances it does.</p>
-        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. Its first few moves follow how often people at its level play each opening move in public Lichess games. It downloads once (about 20&nbsp;MB) and runs on your device.</p>
-        <p class="muted">You play with your own account, so your games and progress follow you to every device. The account keeps your username, your passkey's public key, your finished games and the game you are playing: no email, no tracking, no ads. All the chess runs on your device. You can delete the account and everything in it under Your account.</p>
-        <p class="muted">Each game also keeps a short technical log (how long the opponent took to move, errors, the app restarting its engine, the kind of device and browser). Whether or not you sign in, that log is sent to us so we can find and fix problems before anyone has to report them. It carries a random number made on this device, not your name, your moves or your account, and is deleted after 30 days. <button class="link" id="diagToggle" type="button">Stop sending logs</button></p>
-        <p class="muted sitelinks">More: <a href="about">About Guava Chess</a> · <a href="chess-bot-that-plays-your-weaknesses">How it steers</a> · <a href="ai-chess-coach">AI chess coach</a> · <a href="learn-chess-by-playing">Learn by playing</a> · <a href="free-chess-game-review">Game review</a> · <a href="chess-rating-estimate">Your rating</a> · <a href="faq">Questions</a></p>
+        <p class="muted">Its moves come from <a href="https://github.com/CSSLab/maia2" target="_blank" rel="noopener">Maia-2</a> (MIT licence, CSSLab, University of Toronto), a model of how people at each rating play, learned from millions of real games. Its first few moves follow how often people at its level play each opening move in public Lichess games. It <span class="web-only">downloads once (about 20&nbsp;MB) and </span>runs on your device.</p>
+        <p class="muted"><span class="web-only">You play with your own account, so your games and progress follow you to every device.</span><span class="app-only">With an account, which is optional here, your games and progress follow you to every device.</span> The account keeps your username, your passkey's public key, your finished games and the game you are playing: no email, no tracking, no ads. All the chess runs on your device. You can delete the account and everything in it under Your account.</p>
+        <p class="muted">Each game also keeps a short technical log (how long the opponent took to move, errors, the app restarting its engine, the kind of device and browser). <span class="web-only">Whether or not you sign in, that log is sent to us</span><span class="app-only">If you agree, that log is sent to us</span> so we can find and fix problems before anyone has to report them. It carries a random number made on this device, not your name or your moves, and is deleted after 30 days. If you have an account, a copy stays with your games there until you delete it. <button class="link" id="diagToggle" type="button">Stop sending logs</button></p>
+        <p class="muted app-only"><a href="https://guavachess.com/privacy">Privacy policy</a> · <a href="https://guavachess.com/support">Support</a></p>
+        <p class="muted sitelinks">More: <a href="about">About Guava Chess</a> · <a href="chess-bot-that-plays-your-weaknesses">How it steers</a> · <a href="ai-chess-coach">AI chess coach</a> · <a href="learn-chess-by-playing">Learn by playing</a> · <a href="free-chess-game-review">Game review</a> · <a href="chess-rating-estimate">Your rating</a> · <a href="faq">Questions</a> · <a href="privacy">Privacy</a> · <a href="support">Support</a></p>
         <p class="muted">Keys: arrows move, Enter picks up and drops, Esc cancels, U takes back, F flips, N new game.</p>
         <div class="row"><button class="btn" id="copyDiag" title="Copies a short technical log of your recent games, to paste in a bug report">Copy diagnostics</button><button class="btn primary" id="closeHelp">Play</button></div>
       </div></div>
@@ -669,6 +681,7 @@
   <script src="coach.js"></script>
   <script src="share.js"></script>
   <script src="tip.js"></script>
+  <script src="native.js"></script>
   <script src="book-data.js"></script>
   <script src="book.js"></script>
   <script src="turn.js"></script>

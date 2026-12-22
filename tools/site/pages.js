@@ -482,6 +482,60 @@ var PAGES = [
   }
 ];
 
+// What the App Store and players need in plain words (D77). Keep both true
+// to api/worker.mjs and the app's PrivacyInfo.xcprivacy.
+PAGES.push({
+  slug: 'privacy',
+  title: 'Guava Chess privacy policy: what is kept and why',
+  h1: 'Privacy policy',
+  description: 'What Guava Chess keeps on the website and in the iPhone and iPad app, why, for how long, and how to delete it. No ads, no tracking, no selling of data.',
+  image: 'og/about.png',
+  imageAlt: 'Guava Chess: chess against an opponent that adapts to you.',
+  body: [
+    '<p class="lead">This covers guavachess.com and the Guava Chess app for iPhone and iPad, both made by Strawberry Guava Labs LLC. In short: the chess runs on your device, there are no ads and no tracking, and we never sell your data.</p>',
+    '<p class="muted">Last updated 22 December 2026.</p>',
+    '<h2>On your device</h2>',
+    '<p>Your games, your progress and your settings are stored on your device. If you play without an account, your games stay there. Deleting the app, or clearing the site\'s data in your browser, deletes them.</p>',
+    '<h2>If you create an account</h2>',
+    '<p>We store your username, your passkey\'s public key (never your face, fingerprint or PIN, which stay on your device), a scrambled form of your recovery code, your finished games including any you import, the game you are playing, the kind of device each was played on, and when you last used your account. We use this only to sign you in, to bring your games and progress to your other devices, and to see whether the game is helping players improve. We do not ask for your real name or email address.</p>',
+    '<h2>Technical logs</h2>',
+    '<p>Each game keeps a short technical log: how long the opponent took to move, errors, and the kind of device and browser. It helps us find and fix problems. Logs we receive carry a random number made on your device, not your name or your moves, and are deleted after 30 days. If you have an account, a copy is also kept with your games until you delete the account.</p>',
+    '<ul><li><b>In the iPhone and iPad app</b>, no log is sent unless you agree. You can change your mind at any time under How to play.</li><li><b>On the website</b>, logs are sent unless you turn them off under How to play.</li></ul>',
+    '<h2>Who else is involved</h2>',
+    '<ul>',
+    '<li><b>Cloudflare</b> hosts the website, the accounts and the logs for us. Like any host, it handles your IP address to deliver pages; we do not store it.</li>',
+    '<li><b>Lichess and Chess.com</b>: if you choose to import games, your device asks them directly for the public games of the username you type.</li>',
+    '<li><b>Stripe</b>: the website has an optional tip link to a Stripe page. Stripe handles the payment under its own policy; we never see your card details. The app has no such link.</li>',
+    '</ul>',
+    '<p>We share data with no one else, and we use no advertising or analytics services.</p>',
+    '<h2>Deleting your data</h2>',
+    '<p>Open the menu, then Your account, then Delete account. That deletes your account, your games and everything stored with them from our database straight away. To take back your agreement to technical logs, open How to play and choose Stop sending logs. If you can\'t get into your account, or have any question about your data, write to <a href="mailto:support@guavachess.com">support@guavachess.com</a>.</p>',
+    '<h2>Children</h2>',
+    '<p>Guava Chess suits all ages. It has no chat and no contact between players, and asks for no personal details; please don\'t use your real name as a username.</p>',
+    '<h2>Changes</h2>',
+    '<p>If this policy changes, the new version appears on this page with a new date.</p>'
+  ],
+  faq: []
+});
+PAGES.push({
+  slug: 'support',
+  title: 'Guava Chess support: get help or report a problem',
+  h1: 'Support',
+  description: 'Get help with Guava Chess on the web, iPhone or iPad: how to contact us, get back into your account, move your games to a new device or delete your data.',
+  image: 'og/faq.png',
+  imageAlt: 'Guava Chess: questions and answers.',
+  body: [
+    '<p class="lead">Write to <a href="mailto:support@guavachess.com">support@guavachess.com</a> with a question, a problem or an idea. A person reads every message.</p>',
+    '<p>If something went wrong in a game, open How to play, choose <b>Copy diagnostics</b> and paste the result into your message. It tells us what the game was doing.</p>',
+    '<h2>Common questions</h2>'
+  ],
+  faq: [
+    ['How do I get my games on another device?', 'Create an account under Your account in the menu, then sign in with the same passkey on the other device. Passkeys sync between Apple devices through iCloud Keychain.'],
+    ['I lost my passkey. How do I get back in?', 'On the sign-in page choose Use a recovery code and enter the code you saved when you made your account. You then get a new code and can add a new passkey.'],
+    ['How do I delete my account?', 'Open the menu, choose Your account, then Delete account. Your account and all its games are deleted straight away.']
+  ]
+});
+
 // The questions page: its own general questions (marked up as FAQPage),
 // then every other page's questions with their answers, open in place, so
 // one page answers the lot. Only its own questions are marked up, so no

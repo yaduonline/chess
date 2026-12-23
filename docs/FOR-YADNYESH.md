@@ -8,8 +8,9 @@ Things only you can do, batched. Each has a recommendation; newest last.
    Chess", English (U.S.), `com.strawberryguavalabs.guavachess`, SKU
    `guavachess-ios`, Full Access.
 2. **App Store business forms** at https://appstoreconnect.apple.com/business:
-   Paid Apps agreement, tax, bank and EU trader status. Not needed for
-   TestFlight; needed to sell the app. The listing itself is written in
+   EU trader status is needed before review. The Paid Apps agreement, tax
+   and bank wait until the app has a price (D78). Not needed for
+   TestFlight. The listing itself is written in
    `docs/APPSTORE.md`.
 3. **Preview builds on Cloudflare fail on branches** while production
    builds on `main` succeed. This is harmless, but to clear the red check,

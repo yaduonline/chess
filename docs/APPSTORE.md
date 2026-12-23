@@ -57,4 +57,4 @@ The whole game is inside the app and works in aeroplane mode: its own chess engi
 
 **Encryption**: only the system's HTTPS, so exempt (already in the app).
 
-**Price**: Yadnyesh's decision, see D7.
+**Price**: free at launch (D78). Release: manually, after approval.

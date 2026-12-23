@@ -38,7 +38,7 @@ being built now, and `docs/DECISIONS.md` before changing anything it records.
   `.game-back` link (guavachess.com stands alone, D40), full screen, soothing desaturated colours, keyboard + mouse + touch, works on a
   phone at 360px wide, respects `prefers-reduced-motion`.
 - **Apps are thin shells.** iOS and Android wrap `web/` in a web view, like
-  Guava Merge. The apps are paid once: no subscriptions, no ads; network
+  Guava Merge. The iOS app is free at launch and may become paid once later (D78): no subscriptions, no ads; network
   only for account sync (D27). Native code only for haptics, storage and passkey sign-in (D29).
 - **Cloud only when needed, and then Cloudflare.** The game is static files
   on guavachess.com. The only backend is accounts and sync: a Worker + D1

@@ -31,7 +31,7 @@ licence (Maia-1 GPL, Maia-3 AGPL excluded). Running it needs onnxruntime-web
 (MIT, a vendored dependency) or our own inference code (no dependency, more
 work). Decide at M3 with a size/latency spike.
 
-**D7. Web is free to play; apps are paid once.** (Assumed.) Matches the other
+**D7. Web is free to play; apps are paid once.** (Assumed; the iOS app launches free, D78.) Matches the other
 games on the site. _Revisit:_ if the web version should be a demo instead.
 
 **D8. No cloud in v1; Google Cloud when a server or large file host is
@@ -1421,3 +1421,11 @@ _Alternatives:_ loading guavachess.com in the web view (a repackaged site,
 4.2, and no offline play); Sign in with Apple (a second sign-in system;
 not required by 4.8 as we use only our own). _Revisit_ if review calls the
 app a repackaged website: add native touches (widgets, Game Center) first.
+
+**D78. The iPhone and iPad app launches free (2026-12-22, amends D7).**
+Yadnyesh's choice: early players and reviews matter more than early sales,
+the website is free too, a free app needs no tax or bank forms, and a
+licence expert is wanted before charging. No ads, no subscription, no tip
+link. The licence rule stands (no GPL), so a price stays possible.
+_Alternatives:_ $2.99 or $4.99 once. _Revisit_ once real players stay
+(D75); people who already have the app keep it for free.
